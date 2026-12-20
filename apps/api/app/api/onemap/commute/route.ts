@@ -49,7 +49,7 @@ export async function GET(request: Request) {
   }
   await Promise.all(Array.from({ length: PARALLEL }, worker));
   if (failed === points.length) {
-    return NextResponse.json({ error: "Commute times are unavailable right now." }, { status: 502 });
+    return NextResponse.json({ error: "Commute times are unavailable right now." }, { status: 502, headers: { "Cache-Control": "no-store" } });
   }
   return NextResponse.json(
     { results },

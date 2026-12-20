@@ -17,6 +17,6 @@ export async function GET(request: Request) {
     );
   } catch (err) {
     console.error(err);
-    return NextResponse.json({ error: "Address search is unavailable right now." }, { status: 502 });
+    return NextResponse.json({ error: "Address search is unavailable right now." }, { status: 502, headers: { "Cache-Control": "no-store" } });
   }
 }

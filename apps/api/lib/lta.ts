@@ -1,5 +1,5 @@
-import { compareService } from "@transport/shared";
-import type { AlertsResponse, ArrivalsResponse, Load, NextBus, ServiceArrivals } from "@transport/shared";
+import { compareService } from "@transport/shared/services";
+import type { AlertsResponse, ArrivalsResponse, Load, NextBus, ServiceArrivals } from "@transport/shared/types";
 
 // Server-only: reads LTA_ACCOUNT_KEY. Never import from client code.
 const BASE = "https://datamall2.mytransport.sg/ltaodataservice/";
@@ -10,7 +10,7 @@ export async function datamall(path: string, params?: Record<string, string>): P
   if (!key) throw new Error("LTA_ACCOUNT_KEY is not set");
   const url = new URL(path, BASE);
   for (const [k, v] of Object.entries(params ?? {})) url.searchParams.set(k, v);
-  const res = await fetch(url, { headers: { AccountKey: key, accept: "application/json" }, cache: "no-store" });
+  const res = await fetch(url, { headers: { AccountKey: key, accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(8000) });
   if (res.status !== 200) throw new Error(`DataMall ${path} failed (${res.status})`);
   return res.json();
 }
