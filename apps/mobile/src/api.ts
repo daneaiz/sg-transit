@@ -1,11 +1,16 @@
 import type { AlertsResponse, ArrivalsResponse, PlaceResult } from '@transport/shared';
 
-const BASE = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+// Read lazily so a missing value shows up as a normal error state, not an import-time crash.
+function baseUrl(): string {
+  const url = process.env.EXPO_PUBLIC_API_URL;
+  if (!url) throw new Error('EXPO_PUBLIC_API_URL is not set');
+  return url.replace(/\/+$/, '');
+}
 
 const TIMEOUT_MS = 10_000;
 
 async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const res = await fetch(`${baseUrl()}${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) {
     let detail = '';
     try {

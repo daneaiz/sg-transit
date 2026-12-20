@@ -10,6 +10,17 @@ export function isStale(now: number, lastSuccess: number | undefined): boolean {
   return lastSuccess !== undefined && now - lastSuccess > STALE_MS;
 }
 
+/** Short line for a card whose latest refresh failed but still shows older data. */
+export function couldntUpdateLabel(now: number, lastSuccess: number | undefined): string {
+  if (lastSuccess === undefined) return "Couldn't update";
+  return `Couldn't update · ${Math.floor(Math.max(0, now - lastSuccess) / 60000)} min ago`;
+}
+
+/** Grey out times that may no longer be live. */
+export function timesGrey(now: number, lastSuccess: number | undefined, error: Error | undefined): boolean {
+  return error !== undefined || isStale(now, lastSuccess);
+}
+
 export function updatedLabel(now: number, lastSuccess: number | undefined, error: Error | undefined): string {
   const ms = lastSuccess === undefined ? undefined : Math.max(0, now - lastSuccess);
   if (error) {

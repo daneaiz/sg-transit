@@ -1,7 +1,8 @@
 import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import * as Location from 'expo-location';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { stops, theme } from '@transport/shared';
 import { AlertBanner } from '../../components/AlertBanner';
@@ -21,6 +22,26 @@ export default function MapScreen() {
   const [locating, setLocating] = useState(false);
   const [sheetHeight, setSheetHeight] = useState(0);
   const lastStopPress = useRef(0);
+
+  // Centre on the user at start, only if permission was already granted (never prompts here).
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const perm = await Location.getForegroundPermissionsAsync();
+        if (perm.status !== 'granted') return;
+        const loc = await getDeviceLocation();
+        if (cancelled || !loc) return;
+        const target = locateTarget(loc);
+        camera.current?.flyTo({ center: target.center, zoom: target.zoom, duration: 1000 });
+      } catch {
+        // stay on the Singapore overview
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function locate() {
     if (locating) return;

@@ -1,19 +1,35 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { formatKm, mergeServices, stopServices, theme } from '@transport/shared';
 import type { BusStop } from '@transport/shared';
 import { useArrivals } from '../hooks/useArrivals';
 import { useNow } from '../hooks/useNow';
 import { nextPerService } from '../lib/nextPerService';
-import { stopTitle } from '../lib/stopView';
+import { couldntUpdateLabel, stopTitle, timesGrey } from '../lib/stopView';
 
 /** Pass `stop`, or `code` alone for a saved stop that is no longer in stops.json. */
-export function StopCard({ stop, code: codeProp, km }: { stop?: BusStop; code?: string; km?: number }) {
+export function StopCard({
+  stop,
+  code: codeProp,
+  km,
+  refreshToken,
+}: {
+  stop?: BusStop;
+  code?: string;
+  km?: number;
+  /** Change this value to force an immediate refresh (pull-to-refresh). */
+  refreshToken?: number;
+}) {
   const code = stop?.code ?? codeProp ?? '';
   const title = stopTitle(stop, code);
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
-  const { data, error } = useArrivals(code);
+  const { data, error, lastSuccess, refresh } = useArrivals(code);
   const now = useNow();
+  useEffect(() => {
+    if (refreshToken) void refresh();
+  }, [refreshToken]); // eslint-disable-line react-hooks/exhaustive-deps
+  const grey = timesGrey(now, lastSuccess, error);
   const next = data ? nextPerService(mergeServices(data.services, stopServices[code]), now) : [];
   const line = data
     ? next.length > 0
@@ -39,9 +55,12 @@ export function StopCard({ stop, code: codeProp, km }: { stop?: BusStop; code?: 
       <Text style={{ color: p.mute }}>
         {stop ? `${stop.code} · ${stop.road}` : code}
       </Text>
-      <Text style={[styles.line, { color: data ? p.ink : p.mute }]} numberOfLines={2}>
+      <Text style={[styles.line, { color: data && !grey ? p.ink : p.mute }]} numberOfLines={2}>
         {line}
       </Text>
+      {data && error ? (
+        <Text style={{ color: p.mute, fontSize: 13 }}>{couldntUpdateLabel(now, lastSuccess)}</Text>
+      ) : null}
     </Pressable>
   );
 }

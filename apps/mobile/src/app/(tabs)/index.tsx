@@ -1,12 +1,13 @@
-import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, RefreshControl, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { nearestStops, stops, theme } from '@transport/shared';
 import type { PlaceResult, Point } from '@transport/shared';
 import { AlertBanner } from '../../components/AlertBanner';
 import { SearchBar } from '../../components/SearchBar';
 import { StopCard } from '../../components/StopCard';
 import { getDeviceLocation } from '../../lib/deviceLocation';
+import { useAppActive } from '../../hooks/useAppActive';
 import { resolveOrigin } from '../../lib/origin';
 
 export default function Nearby() {
@@ -15,15 +16,38 @@ export default function Nearby() {
   const [device, setDevice] = useState<Point | null>(null);
   const [searchKey, setSearchKey] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    void getDeviceLocation().then((loc) => {
-      if (!cancelled) setDevice(loc);
-    });
-    return () => {
-      cancelled = true;
-    };
+  const [locating, setLocating] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const askedOnce = useRef(false);
+  const lookupSeq = useRef(0);
+  const active = useAppActive();
+
+  // Looks up the device position. The first lookup may show the permission prompt; later
+  // automatic ones (tab focus, app back in foreground) never prompt again.
+  const locate = useCallback(async (forceAsk = false) => {
+    const mine = ++lookupSeq.current;
+    const ask = forceAsk || !askedOnce.current;
+    askedOnce.current = true;
+    setLocating(true);
+    const loc = await getDeviceLocation({ ask });
+    if (mine !== lookupSeq.current) return;
+    setDevice((prev) => loc ?? prev);
+    setLocating(false);
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (active) void locate();
+    }, [active, locate]),
+  );
+
+  useEffect(() => () => void lookupSeq.current++, []);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await locate(true);
+    setRefreshing(false);
+  }, [locate]);
 
   const origin = resolveOrigin(place, device);
   const point = origin.kind === 'none' ? null : origin.point;
@@ -52,7 +76,9 @@ export default function Nearby() {
         </Pressable>
       )}
       {origin.kind === 'none' && (
-        <Text style={[styles.prompt, { color: p.mute }]}>Search for a stop or place to see buses nearby.</Text>
+        <Text style={[styles.prompt, { color: p.mute }]}>
+          {locating ? 'Finding stops near you…' : 'Search for a stop or place to see buses nearby.'}
+        </Text>
       )}
     </View>
   );
@@ -64,6 +90,7 @@ export default function Nearby() {
       keyExtractor={(s) => s.code}
       renderItem={({ item }) => <StopCard stop={item} km={item.km} />}
       ListHeaderComponent={header}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
     />
