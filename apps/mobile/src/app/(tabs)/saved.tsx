@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { FlatList, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { stops, theme } from '@transport/shared';
+import { AlertBanner } from '../../components/AlertBanner';
 import { StopCard } from '../../components/StopCard';
 import { useFavourites } from '../../hooks/useFavourites';
 import { savedEntries } from '../../lib/saved';
@@ -14,6 +15,7 @@ export default function Saved() {
     <FlatList
       style={{ backgroundColor: p.bg }}
       data={entries}
+      ListHeaderComponent={<AlertBanner />}
       keyExtractor={(e) => e.code}
       renderItem={({ item }) => <StopCard code={item.code} stop={item.stop} />}
       contentContainerStyle={entries.length === 0 ? styles.emptyWrap : undefined}

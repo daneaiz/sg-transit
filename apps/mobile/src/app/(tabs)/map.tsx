@@ -4,12 +4,14 @@ import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { stops, theme } from '@transport/shared';
+import { AlertBanner } from '../../components/AlertBanner';
 import { getDeviceLocation } from '../../lib/deviceLocation';
 import { locateTarget, oneMapStyle, stopsGeoJSON } from '../../lib/mapData';
 
 type Selected = { code: string; name: string };
 
 const mapStyle = oneMapStyle();
+const SHEET_CLEARANCE = 170;
 const SG = locateTarget(null);
 
 export default function MapScreen() {
@@ -30,6 +32,8 @@ export default function MapScreen() {
 
   return (
     <View style={styles.fill}>
+      <AlertBanner />
+      <View style={styles.fill}>
       <Map
         style={styles.fill}
         mapStyle={mapStyle}
@@ -75,6 +79,13 @@ export default function MapScreen() {
         <Text style={{ color: p.ink, fontWeight: '600' }}>{locating ? 'Locating…' : 'Locate me'}</Text>
       </Pressable>
 
+      <Text
+        style={[styles.credit, { color: p.ink, backgroundColor: p.panel, bottom: selected ? SHEET_CLEARANCE : 8 }]}
+        accessibilityLabel="Map data © OneMap, © Singapore Land Authority"
+      >
+        © OneMap © Singapore Land Authority
+      </Text>
+
       {selected && (
         <View style={[styles.sheet, { backgroundColor: p.panel, borderColor: p.line }]}>
           <Text style={[styles.name, { color: p.ink }]}>{selected.name}</Text>
@@ -88,6 +99,7 @@ export default function MapScreen() {
           </Pressable>
         </View>
       )}
+      </View>
     </View>
   );
 }
@@ -102,6 +114,15 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderWidth: 1,
     borderRadius: 999,
+  },
+  credit: {
+    position: 'absolute',
+    left: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    fontSize: 11,
+    opacity: 0.9,
   },
   sheet: {
     position: 'absolute',

@@ -1,57 +1,73 @@
-# JobsMap
+# Transport
 
-A map of Singapore's most sought-after local and foreign employers: where they are, the nearest MRT, and a link to their careers page.
+A Singapore bus app. Search for a bus stop or a place, see live arrival times for every bus service that calls at the stop (services not running are marked "Not operating now"), browse stops on a map, save favourites under "My stops", and see MRT/LRT service alerts at the top of every screen.
 
-Next.js (App Router) + Leaflet, on the OneMap basemap. Company data lives in the JobsMap Sheet and is exported to JSON in this repo.
+Live data comes from LTA DataMall; search and map tiles come from OneMap (map © OneMap © Singapore Land Authority).
 
-## Run it
+The project has two parts: a small **API server** (hosts the secret keys and talks to LTA and OneMap) and the **phone app** (Android and iPhone, built with Expo).
 
-```bash
+## For the owner
+
+These steps need your own accounts, so only you can do them. Do them in order.
+
+### 1. Create the new GitHub repository
+1. Sign in at https://github.com and click the **+** at the top right, then **New repository**.
+2. Name it (for example `transport-app`). Leave "Add a README" **unticked**. Click **Create repository**.
+3. Copy the address shown (it ends in `.git`) and give it to your developer/assistant to connect and upload the code. Do not reuse the JobsMap repository.
+
+### 2. Create the new Vercel project (the API server)
+1. Sign in at https://vercel.com and click **Add New… → Project**.
+2. Pick the new GitHub repository from step 1 and click **Import**.
+3. Under **Root Directory** click **Edit**, choose `apps/api`, and confirm.
+4. Open **Environment Variables** and add these three (name on the left, your value on the right):
+   - `ONEMAP_EMAIL` — the email of your OneMap account
+   - `ONEMAP_PASSWORD` — the password of your OneMap account
+   - `LTA_ACCOUNT_KEY` — your LTA DataMall AccountKey
+5. Click **Deploy** and wait for it to finish. Copy the address Vercel shows (like `https://transport-xxxx.vercel.app`).
+6. Check it works: open `<that address>/api/lta/arrivals?stop=83139` in a browser. You should see bus arrival data, not an error.
+7. Keep the address; it goes into the app as `EXPO_PUBLIC_API_URL` (see step 3).
+
+### 3. Create a free Expo account and make the first Android build
+1. Sign up at https://expo.dev/signup and verify your email.
+2. On your computer open the **Terminal** app and go to the project folder.
+3. Install the build tool and sign in: run `npm install -g eas-cli`, then `eas login` and enter your Expo details.
+4. In the Terminal, run `cd apps/mobile`, then `eas init` and accept the prompts (it links the project to your account).
+5. Tell the app where the server is: run `eas env:create --name EXPO_PUBLIC_API_URL --value <your Vercel address> --environment development --visibility plaintext`.
+6. Run `eas build -p android --profile development`. The build happens on Expo's servers and takes about 15–30 minutes.
+7. When it finishes, Expo prints a link and a QR code. Open it on your Android phone, download the file and install it (allow "install from this source" if asked).
+8. Open the app on the phone. This is a *development* build: it shows a screen asking for a development server, which your developer starts with `npx expo start --dev-client`. A standalone release build for everyday use is a later step.
+
+**iPhone:** installing on a real iPhone needs a paid Apple Developer account (about US$99 per year). Without one, the iPhone build only runs in the Mac's iOS simulator (`eas build -p ios --profile development` produces a simulator build; it needs Expo's free account only).
+
+## For developers
+
+### Layout
+- `apps/api` — Next.js API-only server: `/api/lta/arrivals`, `/api/lta/alerts`, `/api/onemap/search`, `/api/onemap/commute`.
+- `apps/mobile` — Expo (SDK 58) app using Expo Router; screens in `src/app`, components in `src/components`, hooks in `src/hooks`, pure helpers and tests in `src/lib`.
+- `packages/shared` — `@transport/shared`: shared logic, theme, and the generated data `data/stops.json` and `data/stop-services.json`.
+- `scripts/build-stops.mjs` — generates the stop data.
+
+### Environment variables
+- `apps/api/.env.local` (see `.env.example`): `ONEMAP_EMAIL`, `ONEMAP_PASSWORD` (or a hand-made `ONEMAP_TOKEN`, expires in 3 days), `LTA_ACCOUNT_KEY`. Server-only; never prefix with `NEXT_PUBLIC_`.
+- `apps/mobile/.env` (see `.env.example`): `EXPO_PUBLIC_API_URL`.
+
+### Stop data (refresh monthly)
+`npm run stops` regenerates `packages/shared/data/*.json` from LTA DataMall (reads `apps/api/.env.local`). Commit the result.
+
+### Run locally
+```
 npm install
-cp .env.example .env.local   # add your OneMap email and password
-npm run dev                  # http://localhost:3000
+npm run dev -w apps/api            # API on http://localhost:3000
+cd apps/mobile
+EXPO_PUBLIC_API_URL=http://<computer-LAN-IP>:3000 npx expo start
 ```
+The map library needs a custom build, so Expo Go will not work; use a development build.
 
-The map tiles need no login. The OneMap account is only used on the server, for:
+### Tests and types
+`npm run typecheck && npm test` (runs vitest for scripts, shared and api, and jest for mobile).
 
-- **Distance from**: visitors type a postcode or address, `/api/onemap/search` looks it up, and the list sorts by distance.
-- **Geocoding**: `npm run geocode` (below).
+### EAS development builds
+From `apps/mobile`: `eas build -p android --profile development` (APK), or `eas build -p ios --profile development` (simulator). Profiles are in `apps/mobile/eas.json`. Then `npx expo start --dev-client`.
 
-OneMap tokens last 3 days, so the server signs in with `ONEMAP_EMAIL` / `ONEMAP_PASSWORD` and renews the token itself. Never put these in a `NEXT_PUBLIC_` variable.
-
-## Deploy (Vercel)
-
-1. Import this repo in Vercel (framework: Next.js, no other settings).
-2. In Project → Settings → Environment Variables add `ONEMAP_EMAIL` and `ONEMAP_PASSWORD`.
-3. Deploy. Every push to `main` redeploys.
-
-## Updating the data
-
-The Sheet is the source of truth.
-
-1. In the Sheet, download the **Companies** and **Other sites** tabs as CSV.
-2. Save them as `data/source/companies.csv` and `data/source/other-sites.csv`.
-3. `npm run data` rebuilds `data/companies.json` and `data/sites.json`. It stops on duplicates, unknown companies in Other sites, or companies without coordinates.
-4. `npm run geocode` geocodes any row not yet placed with OneMap and writes `data/geocode-report.csv`. Check rows flagged `REVIEW` (no postcode, or moved more than 300 m), then copy the new Lat/Lng into the Sheet.
-5. Commit and push.
-
-Rows already geocoded keep their OneMap coordinates on the next import as long as their address and postcode haven't changed.
-
-## Layout
-
-```
-app/page.tsx                    page (static)
-app/api/onemap/search/route.ts  server proxy for OneMap search
-components/JobsMap.tsx          filters, list, detail panel / bottom sheet
-components/MapView.tsx          Leaflet map, clustering, OneMap tiles
-lib/onemap.js                   token handling + search (server only)
-scripts/build-data.mjs          Sheet CSV → JSON
-scripts/geocode.mjs             OneMap geocoding
-data/                           companies.json, sites.json, source/
-```
-
-## Notes
-
-- Logos come from Google's favicon service, with a monogram fallback. Swap in official brand assets if you get permission.
-- OneMap attribution is required on the map and is included.
-- Addresses marked "Check" in the Sheet show a "To confirm" pill.
+### Deploy
+Vercel project with root directory `apps/api` and the three env vars above. Verify: `curl -i <url>/api/lta/arrivals?stop=83139` returns 200 with a 15 s cache header.

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { nearestStops, stops, theme } from '@transport/shared';
 import type { PlaceResult, Point } from '@transport/shared';
+import { AlertBanner } from '../../components/AlertBanner';
 import { SearchBar } from '../../components/SearchBar';
 import { StopCard } from '../../components/StopCard';
 import { getDeviceLocation } from '../../lib/deviceLocation';
@@ -30,6 +31,7 @@ export default function Nearby() {
 
   const header = (
     <View>
+      <AlertBanner />
       {/* key remounts the search box after a pick, which clears it and its results */}
       <SearchBar
         key={searchKey}
