@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import { compareService } from "@transport/shared";
+import { normaliseAlerts, normaliseArrivals } from "@/lib/lta";
+import full from "./fixtures/arrival-83139.json";
+import sparse from "./fixtures/arrival-01012-sparse.json";
+import normal from "./fixtures/alerts-normal.json";
+import disrupted from "./fixtures/alerts-disrupted.json";
+
+const t = "2026-12-20T00:00:00Z";
+
+describe("normaliseArrivals", () => {
+  it("drops empty NextBus entries", () => {
+    const r = normaliseArrivals(sparse, t);
+    expect(r.stop).toBe("01012");
+    expect(r.fetchedAt).toBe(t);
+    expect(r.services[0].next).toHaveLength(1);
+  });
+  it("sorts services and maps fields", () => {
+    const r = normaliseArrivals(full, t);
+    expect(r.services.length).toBeGreaterThanOrEqual(3);
+    expect(r.services.map((s) => s.service)).toEqual([...r.services.map((s) => s.service)].sort(compareService));
+    const s15 = r.services.find((s) => s.service === "15")!;
+    expect(s15.operator).toBe("GAS");
+    expect(s15.next[0]).toEqual({ eta: "2026-12-20T16:41:48+08:00", load: "SEA", wheelchair: true, type: "SD" });
+    expect(s15.next[2].wheelchair).toBe(false);
+  });
+});
+
+describe("normaliseAlerts", () => {
+  it("normal", () => {
+    expect(normaliseAlerts(normal, t)).toEqual({ status: "normal", lines: [], message: "", fetchedAt: t });
+  });
+  it("disrupted", () => {
+    const r = normaliseAlerts(disrupted, t);
+    expect(r).toMatchObject({ status: "disrupted", lines: ["NEL"] });
+    expect(r.message).toContain("signalling fault");
+  });
+});
