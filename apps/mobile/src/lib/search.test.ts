@@ -1,0 +1,51 @@
+import { stops } from '@transport/shared';
+import { createRequestGate, localStopResults, shouldSearchPlaces } from './search';
+
+describe('shouldSearchPlaces', () => {
+  it('rejects empty and 1-char', () => {
+    expect(shouldSearchPlaces('')).toBe(false);
+    expect(shouldSearchPlaces('a')).toBe(false);
+    expect(shouldSearchPlaces('  a  ')).toBe(false);
+  });
+  it('accepts 2 to 80 chars (trimmed)', () => {
+    expect(shouldSearchPlaces('ab')).toBe(true);
+    expect(shouldSearchPlaces(' orchard ')).toBe(true);
+    expect(shouldSearchPlaces('x'.repeat(80))).toBe(true);
+  });
+  it('rejects 81 chars', () => expect(shouldSearchPlaces('x'.repeat(81))).toBe(false));
+});
+
+describe('localStopResults', () => {
+  it('01012 gives exactly stop 01012', () => {
+    const r = localStopResults('01012');
+    expect(r.map((s) => s.code)).toEqual(['01012']);
+    expect(r[0]).toBe(stops.find((s) => s.code === '01012'));
+  });
+  it('caps at 8', () => expect(localStopResults('road').length).toBeLessThanOrEqual(8));
+  it('empty gives none', () => expect(localStopResults('   ')).toEqual([]));
+});
+
+describe('createRequestGate', () => {
+  it('a later response for an older query is not current', () => {
+    const gate = createRequestGate();
+    const results: string[] = [];
+    let resolveOld!: (v: string) => void;
+    const old = new Promise<string>((r) => (resolveOld = r));
+    const isOldCurrent = gate.next();
+    old.then((v) => isOldCurrent() && results.push(v));
+    const isNewCurrent = gate.next();
+    Promise.resolve('new').then((v) => isNewCurrent() && results.push(v));
+    return Promise.resolve()
+      .then(() => resolveOld('old'))
+      .then(() => old)
+      .then(() => {
+        expect(results).toEqual(['new']);
+      });
+  });
+  it('invalidate makes pending requests stale', () => {
+    const gate = createRequestGate();
+    const cur = gate.next();
+    gate.invalidate();
+    expect(cur()).toBe(false);
+  });
+});
