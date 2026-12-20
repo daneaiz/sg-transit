@@ -11,7 +11,6 @@ import { locateTarget, oneMapStyle, stopsGeoJSON } from '../../lib/mapData';
 type Selected = { code: string; name: string };
 
 const mapStyle = oneMapStyle();
-const SHEET_CLEARANCE = 170;
 const SG = locateTarget(null);
 
 export default function MapScreen() {
@@ -20,6 +19,7 @@ export default function MapScreen() {
   const data = useMemo(() => stopsGeoJSON(stops), []);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [locating, setLocating] = useState(false);
+  const [sheetHeight, setSheetHeight] = useState(0);
   const lastStopPress = useRef(0);
 
   async function locate() {
@@ -80,14 +80,17 @@ export default function MapScreen() {
       </Pressable>
 
       <Text
-        style={[styles.credit, { color: p.ink, backgroundColor: p.panel, bottom: selected ? SHEET_CLEARANCE : 8 }]}
+        style={[styles.credit, { color: p.ink, backgroundColor: p.panel, bottom: selected ? sheetHeight + 8 : 8 }]}
         accessibilityLabel="Map data © OneMap, © Singapore Land Authority"
       >
         © OneMap © Singapore Land Authority
       </Text>
 
       {selected && (
-        <View style={[styles.sheet, { backgroundColor: p.panel, borderColor: p.line }]}>
+        <View
+          onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}
+          style={[styles.sheet, { backgroundColor: p.panel, borderColor: p.line }]}
+        >
           <Text style={[styles.name, { color: p.ink }]}>{selected.name}</Text>
           <Text style={{ color: p.mute }}>Stop {selected.code}</Text>
           <Pressable

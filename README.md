@@ -25,17 +25,18 @@ These steps need your own accounts, so only you can do them. Do them in order.
    - `LTA_ACCOUNT_KEY` — your LTA DataMall AccountKey
 5. Click **Deploy** and wait for it to finish. Copy the address Vercel shows (like `https://transport-xxxx.vercel.app`).
 6. Check it works: open `<that address>/api/lta/arrivals?stop=83139` in a browser. You should see bus arrival data, not an error.
-7. Keep the address; it goes into the app as `EXPO_PUBLIC_API_URL` (see step 3).
+7. Keep the address; it goes into the app as `EXPO_PUBLIC_API_URL` (see "Create a free Expo account", step 6).
 
 ### 3. Create a free Expo account and make the first Android build
 1. Sign up at https://expo.dev/signup and verify your email.
-2. On your computer open the **Terminal** app and go to the project folder.
-3. Install the build tool and sign in: run `npm install -g eas-cli`, then `eas login` and enter your Expo details.
-4. In the Terminal, run `cd apps/mobile`, then `eas init` and accept the prompts (it links the project to your account).
-5. Tell the app where the server is: run `eas env:create --name EXPO_PUBLIC_API_URL --value <your Vercel address> --environment development --visibility plaintext`.
-6. Run `eas build -p android --profile development`. The build happens on Expo's servers and takes about 15–30 minutes.
-7. When it finishes, Expo prints a link and a QR code. Open it on your Android phone, download the file and install it (allow "install from this source" if asked).
-8. Open the app on the phone. This is a *development* build: it shows a screen asking for a development server, which your developer starts with `npx expo start --dev-client`. A standalone release build for everyday use is a later step.
+2. Install Node.js (the "LTS" version) from https://nodejs.org if you don't have it.
+3. Open the **Terminal** app, go to the project folder, then go into the app folder: `cd apps/mobile`.
+4. Install the build tool and sign in: run `npm install -g eas-cli`, then `eas login` and enter your Expo details.
+5. Run `eas init` and accept the prompts (it links the project to your account). It changes the file `apps/mobile/app.json`; have your developer commit that change.
+6. Tell the app where the server is: run `eas env:set --name EXPO_PUBLIC_API_URL --value <your Vercel address> --environment development --visibility plaintext`.
+7. Run `eas build -p android --profile development`. The build happens on Expo's servers and takes about 15–30 minutes.
+8. When it finishes, Expo prints a link and a QR code. Open it on your Android phone, download the file and install it (allow "install from this source" if asked).
+9. Open the app on the phone. This is a *development* build: it shows a screen asking for a development server, which your developer starts with `npx expo start --dev-client`. A standalone release build for everyday use is a later step.
 
 **iPhone:** installing on a real iPhone needs a paid Apple Developer account (about US$99 per year). Without one, the iPhone build only runs in the Mac's iOS simulator (`eas build -p ios --profile development` produces a simulator build; it needs Expo's free account only).
 
