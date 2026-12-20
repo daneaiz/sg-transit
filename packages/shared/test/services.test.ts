@@ -31,4 +31,10 @@ describe("services", () => {
     expect(minutesUntil("2026-12-20T08:04:10+08:00", now)).toBe(5);
     expect(minutesUntil("2026-12-20T07:59:30+08:00", now)).toBeNull();
   });
+  it("returns null for unparseable times", () => {
+    expect(minutesUntil("", now)).toBeNull();
+    expect(minutesUntil("garbage", now)).toBeNull();
+    expect(etaLabel("", now)).toBeNull();
+    expect(etaLabel("garbage", now)).toBeNull();
+  });
 });

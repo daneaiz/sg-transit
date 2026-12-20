@@ -32,7 +32,7 @@ export function mergeServices(live: ServiceArrivals[], scheduled: string[] | und
 
 export function minutesUntil(eta: string, now: number): number | null {
   const diff = Date.parse(eta) - now;
-  if (diff < 0) return null;
+  if (!Number.isFinite(diff) || diff < 0) return null;
   return Math.ceil(diff / 60000);
 }
 
