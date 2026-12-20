@@ -2,8 +2,10 @@ import type { AlertsResponse, ArrivalsResponse, PlaceResult } from '@transport/s
 
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
 
+const TIMEOUT_MS = 10_000;
+
 async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${BASE}${path}`);
+  const res = await fetch(`${BASE}${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) {
     let detail = '';
     try {

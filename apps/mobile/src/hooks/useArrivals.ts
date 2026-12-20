@@ -13,6 +13,7 @@ export function useArrivals(code: string) {
   const [focused, setFocused] = useState(false);
   const active = useAppActive();
   const seq = useRef(0);
+  const inFlight = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -23,6 +24,7 @@ export function useArrivals(code: string) {
 
   const refresh = useCallback(async () => {
     const mine = ++seq.current;
+    inFlight.current = true;
     try {
       const res = await api.arrivals(code);
       if (mine !== seq.current) return;
@@ -32,6 +34,8 @@ export function useArrivals(code: string) {
     } catch (e) {
       if (mine !== seq.current) return;
       setError(e instanceof Error ? e : new Error(String(e))); // keep last data
+    } finally {
+      if (mine === seq.current) inFlight.current = false;
     }
   }, [code]);
 
@@ -44,7 +48,9 @@ export function useArrivals(code: string) {
   useEffect(() => {
     if (!focused || !active) return;
     void refresh();
-    const id = setInterval(() => void refresh(), POLL_MS);
+    const id = setInterval(() => {
+      if (!inFlight.current) void refresh(); // skip tick while a request is pending
+    }, POLL_MS);
     return () => clearInterval(id);
   }, [focused, active, refresh]);
 
