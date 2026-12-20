@@ -1,0 +1,8 @@
+[
+  {"code":"01012","name":"Hotel Grand Pacific","road":"Victoria St","lat":1.2966,"lng":103.8531},
+  {"code":"01013","name":"St. Joseph's Church","road":"Victoria St","lat":1.2972,"lng":103.8540},
+  {"code":"04168","name":"Opp Raffles City","road":"North Bridge Rd","lat":1.3050,"lng":103.8520},
+  {"code":"43009","name":"Blk 100","road":"Ang Mo Kio Ave 3","lat":1.3700,"lng":103.8490},
+  {"code":"59009","name":"Jurong East Int","road":"Jurong Gateway Rd","lat":1.3330,"lng":103.7420},
+  {"code":"84009","name":"Tampines Int","road":"Tampines Ave 5","lat":1.3540,"lng":103.9450}
+]
