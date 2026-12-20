@@ -1,4 +1,3 @@
-import * as Location from 'expo-location';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
@@ -6,23 +5,8 @@ import { nearestStops, stops, theme } from '@transport/shared';
 import type { PlaceResult, Point } from '@transport/shared';
 import { SearchBar } from '../../components/SearchBar';
 import { StopCard } from '../../components/StopCard';
+import { getDeviceLocation } from '../../lib/deviceLocation';
 import { resolveOrigin } from '../../lib/origin';
-
-const LOCATION_TIMEOUT_MS = 10_000;
-
-async function getDeviceLocation(): Promise<Point | null> {
-  try {
-    const perm = await Location.requestForegroundPermissionsAsync();
-    if (perm.status !== 'granted') return null;
-    const pos = await Promise.race([
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), LOCATION_TIMEOUT_MS)),
-    ]);
-    return pos ? { lat: pos.coords.latitude, lng: pos.coords.longitude } : null;
-  } catch {
-    return null;
-  }
-}
 
 export default function Nearby() {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
