@@ -5,12 +5,16 @@ import type { BusStop } from '@transport/shared';
 import { useArrivals } from '../hooks/useArrivals';
 import { useNow } from '../hooks/useNow';
 import { nextPerService } from '../lib/nextPerService';
+import { stopTitle } from '../lib/stopView';
 
-export function StopCard({ stop, km }: { stop: BusStop; km?: number }) {
+/** Pass `stop`, or `code` alone for a saved stop that is no longer in stops.json. */
+export function StopCard({ stop, code: codeProp, km }: { stop?: BusStop; code?: string; km?: number }) {
+  const code = stop?.code ?? codeProp ?? '';
+  const title = stopTitle(stop, code);
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
-  const { data, error } = useArrivals(stop.code);
+  const { data, error } = useArrivals(code);
   const now = useNow();
-  const next = data ? nextPerService(mergeServices(data.services, stopServices[stop.code]), now) : [];
+  const next = data ? nextPerService(mergeServices(data.services, stopServices[code]), now) : [];
   const line = data
     ? next.length > 0
       ? next.map((n) => `${n.service} ${n.label}`).join('  ·  ')
@@ -21,19 +25,19 @@ export function StopCard({ stop, km }: { stop: BusStop; km?: number }) {
 
   return (
     <Pressable
-      onPress={() => router.push(`/stop/${stop.code}`)}
+      onPress={() => router.push(`/stop/${code}`)}
       accessibilityRole="button"
-      accessibilityLabel={`${stop.name}, stop ${stop.code}${km !== undefined ? `, ${formatKm(km)} away` : ''}`}
+      accessibilityLabel={`${title}, stop ${code}${km !== undefined ? `, ${formatKm(km)} away` : ''}`}
       style={[styles.card, { backgroundColor: p.panel, borderColor: p.line }]}
     >
       <View style={styles.head}>
         <Text style={[styles.name, { color: p.ink }]} numberOfLines={1}>
-          {stop.name}
+          {title}
         </Text>
         {km !== undefined ? <Text style={{ color: p.mute }}>{formatKm(km)}</Text> : null}
       </View>
       <Text style={{ color: p.mute }}>
-        {stop.code} · {stop.road}
+        {stop ? `${stop.code} · ${stop.road}` : code}
       </Text>
       <Text style={[styles.line, { color: data ? p.ink : p.mute }]} numberOfLines={2}>
         {line}
