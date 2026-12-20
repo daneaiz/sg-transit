@@ -40,7 +40,7 @@ These steps need your own accounts, so only you can do them. Do them in order.
    1. Tell the server where your API lives. Run `eas env:pull --environment development`. It saves your address from step 6 into a file called `.env.local` in `apps/mobile`. (Alternative: create a file named `.env` in `apps/mobile` containing one line, `EXPO_PUBLIC_API_URL=<your Vercel address>`.)
    2. Run `npx expo start --dev-client`.
    3. On the phone, open the app and pick the server shown (your phone and computer must be on the same Wi-Fi), or scan the QR code in the Terminal.
-   4. If the app says "EXPO_PUBLIC_API_URL is not set", the file in sub-step 1 is missing; create it and restart the command in sub-step 2.
+   4. If every stop says "Couldn't load arrivals", the app doesn't know the server's address: the file in sub-step 1 is probably missing. Create it and restart the command in sub-step 2.
 
    A standalone release build for everyday use is a later step.
 
