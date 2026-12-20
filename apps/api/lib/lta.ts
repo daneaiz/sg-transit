@@ -42,6 +42,9 @@ export function normaliseArrivals(raw: any, fetchedAt: string): ArrivalsResponse
 export function normaliseAlerts(raw: any, fetchedAt: string): AlertsResponse {
   // DataMall wraps the payload in `value`; tolerate an object or a one-element array.
   const v = Array.isArray(raw?.value) ? raw.value[0] : raw?.value;
+  // Fail closed: an unexpected envelope must not read as "normal service".
+  if (!v || typeof v !== "object") throw new Error("DataMall TrainServiceAlerts: unexpected response shape");
+  if (v.Status !== 1 && v.Status !== 2) throw new Error(`DataMall TrainServiceAlerts: unexpected Status (${String(v.Status)})`);
   const segments: { Line?: string }[] = v?.AffectedSegments ?? [];
   const lines = [...new Set(segments.map((s) => s.Line).filter((l): l is string => !!l))];
   const message: string = v?.Message?.[0]?.Content ?? "";

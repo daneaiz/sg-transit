@@ -30,6 +30,11 @@ describe("normaliseAlerts", () => {
   it("normal", () => {
     expect(normaliseAlerts(normal, t)).toEqual({ status: "normal", lines: [], message: "", fetchedAt: t });
   });
+  it("throws on an unexpected envelope or status", () => {
+    expect(() => normaliseAlerts({}, t)).toThrow();
+    expect(() => normaliseAlerts({ value: {} }, t)).toThrow();
+    expect(() => normaliseAlerts({ value: { Status: 3 } }, t)).toThrow();
+  });
   it("disrupted", () => {
     const r = normaliseAlerts(disrupted, t);
     expect(r).toMatchObject({ status: "disrupted", lines: ["NEL"] });

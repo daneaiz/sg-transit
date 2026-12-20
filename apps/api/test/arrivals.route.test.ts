@@ -54,6 +54,12 @@ describe("GET /api/lta/alerts", () => {
     expect(r.headers.get("cache-control")).toBe("public, s-maxage=60, stale-while-revalidate=120");
     expect((await r.json()).status).toBe("disrupted");
   });
+  it("502s (no-store) on a malformed upstream body", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ unexpected: true })));
+    const r = await GET_ALERTS();
+    expect(r.status).toBe(502);
+    expect(r.headers.get("cache-control")).toBe("no-store");
+  });
   it("502s on failure", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("net")));
     const r = await GET_ALERTS();
