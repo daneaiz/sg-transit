@@ -18,12 +18,12 @@ These steps need your own accounts, so only you can do them. Do them in order.
 ### 2. Create the new Vercel project (the API server)
 1. Sign in at https://vercel.com and click **Add New… → Project**.
 2. Pick the new GitHub repository from step 1 and click **Import**.
-3. Under **Root Directory** click **Edit**, choose `apps/api`, and confirm.
+3. Under **Root Directory** click **Edit**, choose `apps/api`, and confirm. Leave the option **Include source files outside of the Root Directory in the Build Step** (it may be worded "Include files outside the root directory") turned **on**; the server needs the shared code in `packages/shared`.
 4. Open **Environment Variables** and add these three (name on the left, your value on the right):
    - `ONEMAP_EMAIL` — the email of your OneMap account
    - `ONEMAP_PASSWORD` — the password of your OneMap account
    - `LTA_ACCOUNT_KEY` — your LTA DataMall AccountKey
-5. Click **Deploy** and wait for it to finish. Copy the address Vercel shows (like `https://transport-xxxx.vercel.app`).
+5. Click **Deploy** and wait for it to finish (the first install takes a few minutes). Copy the address Vercel shows (like `https://transport-xxxx.vercel.app`).
 6. Check it works: open `<that address>/api/lta/arrivals?stop=83139` in a browser. You should see bus arrival data, not an error.
 7. Keep the address; it goes into the app as `EXPO_PUBLIC_API_URL` (see "Create a free Expo account", step 6).
 
@@ -36,7 +36,13 @@ These steps need your own accounts, so only you can do them. Do them in order.
 6. Tell the app where the server is: run `eas env:set --name EXPO_PUBLIC_API_URL --value <your Vercel address> --environment development --visibility plaintext`.
 7. Run `eas build -p android --profile development`. The build happens on Expo's servers and takes about 15–30 minutes.
 8. When it finishes, Expo prints a link and a QR code. Open it on your Android phone, download the file and install it (allow "install from this source" if asked).
-9. Open the app on the phone. This is a *development* build: it shows a screen asking for a development server, which your developer starts with `npx expo start --dev-client`. A standalone release build for everyday use is a later step.
+9. Start the development server so the app can load. This is a *development* build, so on the phone it shows a screen asking for a development server. On your computer, in the Terminal, from the `apps/mobile` folder:
+   1. Tell the server where your API lives. Run `eas env:pull --environment development`. It saves your address from step 6 into a file called `.env.local` in `apps/mobile`. (Alternative: create a file named `.env` in `apps/mobile` containing one line, `EXPO_PUBLIC_API_URL=<your Vercel address>`.)
+   2. Run `npx expo start --dev-client`.
+   3. On the phone, open the app and pick the server shown (your phone and computer must be on the same Wi-Fi), or scan the QR code in the Terminal.
+   4. If the app says "EXPO_PUBLIC_API_URL is not set", the file in sub-step 1 is missing; create it and restart the command in sub-step 2.
+
+   A standalone release build for everyday use is a later step.
 
 **iPhone:** installing on a real iPhone needs a paid Apple Developer account (about US$99 per year). Without one, the iPhone build only runs in the Mac's iOS simulator (`eas build -p ios --profile development` produces a simulator build; it needs Expo's free account only).
 
@@ -50,7 +56,7 @@ These steps need your own accounts, so only you can do them. Do them in order.
 
 ### Environment variables
 - `apps/api/.env.local` (see `.env.example`): `ONEMAP_EMAIL`, `ONEMAP_PASSWORD` (or a hand-made `ONEMAP_TOKEN`, expires in 3 days), `LTA_ACCOUNT_KEY`. Server-only; never prefix with `NEXT_PUBLIC_`.
-- `apps/mobile/.env` (see `.env.example`): `EXPO_PUBLIC_API_URL`.
+- `apps/mobile/.env` or `.env.local` (see `.env.example`): `EXPO_PUBLIC_API_URL`. Required: the app has no default and shows errors if it is missing. `.env.local` is what `eas env:pull` writes.
 
 ### Stop data (refresh monthly)
 `npm run stops` regenerates `packages/shared/data/*.json` from LTA DataMall (reads `apps/api/.env.local`). Commit the result.
@@ -71,4 +77,4 @@ The map library needs a custom build, so Expo Go will not work; use a developmen
 From `apps/mobile`: `eas build -p android --profile development` (APK), or `eas build -p ios --profile development` (simulator). Profiles are in `apps/mobile/eas.json`. Then `npx expo start --dev-client`.
 
 ### Deploy
-Vercel project with root directory `apps/api` and the three env vars above. Verify: `curl -i <url>/api/lta/arrivals?stop=83139` returns 200 with a 15 s cache header.
+Vercel project with root directory `apps/api` (keep "Include source files outside of the Root Directory" on) and the three env vars above. `apps/api/vercel.json` pins functions to Singapore (`sin1`). Verify: `curl -i <url>/api/lta/arrivals?stop=83139` returns 200 with a 15 s cache header.
