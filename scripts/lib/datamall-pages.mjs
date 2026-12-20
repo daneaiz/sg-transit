@@ -32,3 +32,17 @@ export function buildStopServices(routes) {
   }
   return out;
 }
+
+export const MIN_STOPS = 4000;
+export const MIN_ROUTE_ROWS = 20000;
+
+/** Guard against writing a truncated download over the real stop data. */
+export function checkCounts(stops, routes) {
+  if (stops.length < MIN_STOPS) {
+    return { ok: false, reason: `only ${stops.length} stops (expected at least ${MIN_STOPS})` };
+  }
+  if (routes.length < MIN_ROUTE_ROWS) {
+    return { ok: false, reason: `only ${routes.length} route rows (expected at least ${MIN_ROUTE_ROWS})` };
+  }
+  return { ok: true };
+}

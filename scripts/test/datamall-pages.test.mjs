@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fetchAllPages, toStop, buildStopServices } from "../lib/datamall-pages.mjs";
+import { fetchAllPages, toStop, buildStopServices, checkCounts } from "../lib/datamall-pages.mjs";
 
 const rows = (n) => Array.from({ length: n }, (_, i) => ({ i }));
 
@@ -38,5 +38,27 @@ describe("buildStopServices", () => {
       { BusStopCode: "01012", ServiceNo: "7" },
       { BusStopCode: "01012", ServiceNo: "2" },
     ])).toEqual({ "01012": ["2", "7"] });
+  });
+});
+
+describe("checkCounts", () => {
+  it("accepts a full data set", () => {
+    expect(checkCounts(rows(5000), rows(30000))).toEqual({ ok: true });
+  });
+  it("accepts the exact minimums", () => {
+    expect(checkCounts(rows(4000), rows(20000)).ok).toBe(true);
+  });
+  it("refuses too few stops", () => {
+    const r = checkCounts(rows(3999), rows(30000));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/stops/);
+  });
+  it("refuses too few route rows", () => {
+    const r = checkCounts(rows(5000), rows(19999));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/route/);
+  });
+  it("refuses empty data", () => {
+    expect(checkCounts([], []).ok).toBe(false);
   });
 });

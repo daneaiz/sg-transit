@@ -1,5 +1,5 @@
 import { writeFileSync } from "node:fs";
-import { fetchAllPages, toStop, buildStopServices } from "./lib/datamall-pages.mjs";
+import { fetchAllPages, toStop, buildStopServices, checkCounts } from "./lib/datamall-pages.mjs";
 
 const BASE = "https://datamall2.mytransport.sg/ltaodataservice/";
 const key = process.env.LTA_ACCOUNT_KEY;
@@ -21,6 +21,9 @@ try {
   const stopRows = await fetchAllPages((s) => getPage("BusStops", s));
   const routeRows = await fetchAllPages((s) => getPage("BusRoutes", s));
   console.log(`Fetched ${stopRows.length} stops and ${routeRows.length} route rows.`);
+
+  const check = checkCounts(stopRows, routeRows);
+  if (!check.ok) throw new Error(`DataMall returned too little data: ${check.reason}`);
 
   const stops = stopRows.map(toStop).sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0));
   const services = buildStopServices(routeRows);
