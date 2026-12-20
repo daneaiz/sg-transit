@@ -1,0 +1,30 @@
+import type { BusStop, Load } from '@transport/shared';
+
+export const STALE_MS = 120_000;
+
+export function stopTitle(stop: BusStop | undefined, code: string): string {
+  return stop ? stop.name : `Stop ${code} (no longer listed)`;
+}
+
+export function isStale(now: number, lastSuccess: number | undefined): boolean {
+  return lastSuccess !== undefined && now - lastSuccess > STALE_MS;
+}
+
+export function updatedLabel(now: number, lastSuccess: number | undefined, error: Error | undefined): string {
+  const ms = lastSuccess === undefined ? undefined : Math.max(0, now - lastSuccess);
+  if (error) {
+    return ms === undefined
+      ? "Couldn't update."
+      : `Couldn't update. Last updated ${Math.floor(ms / 60000)} min ago`;
+  }
+  return ms === undefined ? '' : `Updated ${Math.floor(ms / 1000)} s ago`;
+}
+
+export function loadGlyph(load: Load): '●' | '◐' | '○' {
+  return load === 'SEA' ? '●' : load === 'SDA' ? '◐' : '○';
+}
+
+/** DataMall line codes (NSL, NEL, ...) → 2-letter codes used in mrt.ts. */
+export function lineCodeFromDataMall(line: string): string {
+  return line.slice(0, 2).toUpperCase();
+}

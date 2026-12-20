@@ -1,0 +1,80 @@
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { findStop, mergeServices, stopServices, stops, theme } from '@transport/shared';
+import { AlertBanner } from '../../components/AlertBanner';
+import { ServiceRow } from '../../components/ServiceRow';
+import { useArrivals } from '../../hooks/useArrivals';
+import { useFavourites } from '../../hooks/useFavourites';
+import { useNow } from '../../hooks/useNow';
+import { isStale, stopTitle, updatedLabel } from '../../lib/stopView';
+
+export default function StopRoute() {
+  const { code } = useLocalSearchParams<{ code: string }>();
+  // key remounts the hooks per stop, so a late response for a previous code cannot land.
+  return <StopScreen key={code} code={String(code)} />;
+}
+
+function StopScreen({ code }: { code: string }) {
+  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const { data, error, lastSuccess, refresh } = useArrivals(code);
+  const { isSaved, toggle } = useFavourites();
+  const now = useNow();
+  const [refreshing, setRefreshing] = useState(false);
+  const stop = findStop(stops, code);
+  const saved = isSaved(code);
+  const stale = isStale(now, lastSuccess);
+  const rows = data ? mergeServices(data.services, stopServices[code]) : [];
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const footer = updatedLabel(now, lastSuccess, error);
+
+  return (
+    <View style={[styles.flex, { backgroundColor: p.bg }]}>
+      <Stack.Screen options={{ title: stopTitle(stop, code) }} />
+      <View style={[styles.head, { borderBottomColor: p.line }]}>
+        <View style={styles.flex}>
+          <Text style={[styles.name, { color: p.ink }]}>{stopTitle(stop, code)}</Text>
+          <Text style={{ color: p.mute }}>{stop ? `${code} · ${stop.road}` : code}</Text>
+        </View>
+        <Pressable
+          onPress={() => toggle(code)}
+          accessibilityRole="button"
+          accessibilityLabel={saved ? 'Remove from My stops' : 'Save to My stops'}
+          hitSlop={12}
+        >
+          <Text style={{ fontSize: 28, color: saved ? theme.gold : p.mute }}>{saved ? '★' : '☆'}</Text>
+        </Pressable>
+      </View>
+      <FlatList
+        data={rows}
+        keyExtractor={(r) => r.service}
+        renderItem={({ item }) => <ServiceRow row={item} now={now} stale={stale} />}
+        ListHeaderComponent={<AlertBanner />}
+        ListEmptyComponent={
+          <Text style={[styles.empty, { color: p.mute }]}>
+            {data ? 'No buses due right now' : error ? "Couldn't load arrivals." : 'Loading…'}
+          </Text>
+        }
+        ListFooterComponent={footer ? <Text style={[styles.foot, { color: p.mute }]}>{footer}</Text> : undefined}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  head: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: StyleSheet.hairlineWidth },
+  name: { fontSize: 22, fontWeight: '700' },
+  empty: { padding: 24, textAlign: 'center' },
+  foot: { padding: 16, textAlign: 'center' },
+});
