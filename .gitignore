@@ -7,3 +7,10 @@ next-env.d.ts
 .vercel
 .playwright-mcp
 data/geocode-report.csv
+
+# mobile
+apps/mobile/.env
+.expo/
+dist/
+/apps/mobile/android
+/apps/mobile/ios
