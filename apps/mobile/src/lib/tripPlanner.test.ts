@@ -1,5 +1,5 @@
 import type { TripLeg, TripMode, TripPlan } from '@transport/shared';
-import { legLabel, lineColor, offerablePlans, shouldReplan } from './tripPlanner';
+import { chipText, legLabel, lineColor, offerablePlans, shouldReplan } from './tripPlanner';
 
 const leg = (mode: TripMode, service: string, minutes = 5): TripLeg => ({
   mode, service, minutes, towards: 'X', km: 1, line: [], stops: [],
@@ -18,6 +18,15 @@ describe('lineColor', () => {
   it('gives the line colour, or the fallback for an unknown code', () => {
     expect(lineColor('EW')).toBe('#009645');
     expect(lineColor('ZZ')).toBe('#5b6661');
+  });
+});
+
+describe('chipText', () => {
+  it('puts dark text on light line colours and white on dark ones', () => {
+    expect(chipText('#fa9e0d')).toBe('#101614'); // Circle Line orange
+    expect(chipText('#d42e12')).toBe('#fff'); // North-South red
+    expect(chipText('#005ec4')).toBe('#fff');
+    expect(chipText('#00463c')).toBe('#fff');
   });
 });
 

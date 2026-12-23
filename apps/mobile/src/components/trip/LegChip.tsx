@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { theme, type TripLeg } from '@transport/shared';
-import { legLabel, lineColor } from '../../lib/tripPlanner';
+import { chipText, legLabel, lineColor } from '../../lib/tripPlanner';
 
 export function LegChip({ leg }: { leg: TripLeg }) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
@@ -8,7 +8,7 @@ export function LegChip({ leg }: { leg: TripLeg }) {
   const fill = walk ? 'transparent' : leg.mode === 'mrt' ? lineColor(leg.service) : theme.accent;
   return (
     <View style={[styles.chip, { backgroundColor: fill, borderColor: walk ? p.line : fill }]}>
-      <Text style={[styles.text, { color: walk ? p.ink : '#fff' }]}>{legLabel(leg)}</Text>
+      <Text style={[styles.text, { color: walk ? p.ink : chipText(fill) }]}>{legLabel(leg)}</Text>
     </View>
   );
 }

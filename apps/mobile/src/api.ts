@@ -16,6 +16,9 @@ function baseUrl(): string {
 
 const TIMEOUT_MS = 10_000;
 
+/** "lat,lng" to 4 decimals (about 11 m), so nearby requests share the server's cache. */
+const place = (p: Point) => `${Number(p.lat.toFixed(4))},${Number(p.lng.toFixed(4))}`;
+
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(`${baseUrl()}${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) {
@@ -36,5 +39,5 @@ export const api = {
   searchPlaces: async (q: string) =>
     (await get<{ results: PlaceResult[] }>(`/api/onemap/search?q=${encodeURIComponent(q)}`)).results,
   tripPlans: async (from: Point, to: Point): Promise<TripPlan[]> =>
-    (await get<TripPlansResponse>(`/api/onemap/trip?from=${from.lat},${from.lng}&to=${to.lat},${to.lng}`)).plans,
+    (await get<TripPlansResponse>(`/api/onemap/trip?from=${place(from)}&to=${place(to)}`)).plans,
 };

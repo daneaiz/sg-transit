@@ -55,6 +55,43 @@ describe('questStore', () => {
     expect(saved(s, COLLECTION)).toEqual(emptyCollection());
   });
 
+  it.each(['{oops', '{}', '7', JSON.stringify({ ...emptyCollection(), version: 2 })])(
+    'backs up an unreadable saved value of %s before first writing over it', async (raw) => {
+      const s = fakeStorage({ [COLLECTION]: raw, [TRIP]: raw });
+      const store = createQuestStore(s);
+      await store.start(ONE, 'Home', T0);
+      expect(s.data.get('quest.collection.backup')).toBe(raw);
+      expect(s.data.get('quest.activeTrip.backup')).toBe(raw);
+      const keys = s.setItem.mock.calls.map(([k]) => k);
+      expect(keys.indexOf('quest.collection.backup')).toBeLessThan(keys.indexOf(COLLECTION));
+      expect(keys.indexOf('quest.activeTrip.backup')).toBeLessThan(keys.indexOf(TRIP));
+      // Only once: later saves leave the backup alone.
+      await store.dispatch({ type: 'board', at: T0, evidence: 'moving' });
+      expect(s.setItem.mock.calls.filter(([k]) => k.endsWith('.backup'))).toHaveLength(2);
+    });
+
+  it('backs up nothing for a missing or empty value', async () => {
+    const s = fakeStorage({ [TRIP]: 'null' });
+    await createQuestStore(s).start(ONE, 'Home', T0);
+    expect(s.setItem.mock.calls.filter(([k]) => k.endsWith('.backup'))).toEqual([]);
+  });
+
+  it('writes over unreadable data only once its backup is saved', async () => {
+    const s = fakeStorage({ [COLLECTION]: '{oops' });
+    let failing = true;
+    s.setItem.mockImplementation(async (k, v) => {
+      if (failing && k.endsWith('.backup')) throw new Error('write failed');
+      s.data.set(k, v);
+    });
+    const store = createQuestStore(s);
+    await store.start(ONE, 'Home', T0);
+    expect(s.data.get(COLLECTION)).toBe('{oops');
+    failing = false;
+    await store.dispatch({ type: 'board', at: T0, evidence: 'moving' });
+    expect(s.data.get('quest.collection.backup')).toBe('{oops');
+    expect(saved(s, COLLECTION)).toEqual(emptyCollection());
+  });
+
   it('drops a stored trip with another version', async () => {
     const trip = { ...startTrip(ONE, 'Home', T0, emptyCollection()), version: 2 };
     const store = createQuestStore(fakeStorage({ [TRIP]: JSON.stringify(trip) }));

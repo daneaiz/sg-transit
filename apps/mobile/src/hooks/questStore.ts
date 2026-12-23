@@ -7,6 +7,11 @@ import type { KeyValueStorage } from './favouritesStore';
 
 const COLLECTION_KEY = 'quest.collection.v1';
 const TRIP_KEY = 'quest.activeTrip.v1';
+/** Where a saved value this version cannot read is copied before it is first written over. */
+const BACKUP_KEYS: Record<string, string> = {
+  [COLLECTION_KEY]: 'quest.collection.backup',
+  [TRIP_KEY]: 'quest.activeTrip.backup',
+};
 
 /** What the trip just closed earned. newBadges: ids of the badges this close earned. */
 export type TripResultData = { entry: TripLogEntry; rows: ResultRow[]; newBadges: string[] };
@@ -29,6 +34,8 @@ export function createQuestStore(storage: KeyValueStorage) {
   let lastResult: TripResultData | null = null; // memory only: gone after a restart
   let loading: Promise<boolean> | undefined;
   let writing: Promise<void> = Promise.resolve();
+  // Unreadable saved values still to back up, by key: kept until their backup is written.
+  const backups = new Map<string, string>();
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((l) => l());
 
@@ -36,8 +43,12 @@ export function createQuestStore(storage: KeyValueStorage) {
     if (ready) return Promise.resolve(true);
     loading ??= Promise.all([storage.getItem(COLLECTION_KEY), storage.getItem(TRIP_KEY)]).then(
       ([rawCollection, rawTrip]) => {
-        collection = parse<Collection>(rawCollection) ?? emptyCollection();
+        const c = parse<Collection>(rawCollection);
         trip = parse<ActiveTrip>(rawTrip);
+        collection = c ?? emptyCollection();
+        // Something is saved but this version cannot read it (corrupt, or another version): keep a copy.
+        if (!c && rawCollection !== null && rawCollection !== 'null') backups.set(COLLECTION_KEY, rawCollection);
+        if (!trip && rawTrip !== null && rawTrip !== 'null') backups.set(TRIP_KEY, rawTrip);
         ready = true;
         loading = undefined;
         emit();
@@ -57,6 +68,10 @@ export function createQuestStore(storage: KeyValueStorage) {
     const t = JSON.stringify(trip);
     writing = writing.then(async () => {
       try {
+        for (const [key, raw] of backups) {
+          await storage.setItem(BACKUP_KEYS[key], raw);
+          backups.delete(key);
+        }
         await storage.setItem(COLLECTION_KEY, c);
         await storage.setItem(TRIP_KEY, t);
       } catch {

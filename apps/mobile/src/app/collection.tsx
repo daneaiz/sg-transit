@@ -1,4 +1,5 @@
 import { FlatList, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BADGES, LEVEL_SIZE, levelOf, theme, type TripLogEntry } from '@transport/shared';
 import { BadgeGrid } from '../components/trip/BadgeGrid';
 import { useQuest } from '../hooks/useQuest';
@@ -7,6 +8,7 @@ import { rideLabels } from '../lib/rideView';
 export default function CollectionScreen() {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const { ready, collection: c } = useQuest();
+  const insets = useSafeAreaInsets();
   // Zeros before the saved collection has loaded would look like it was lost.
   if (!ready) return <Text style={[styles.loading, { color: p.mute }]}>Loading your collection…</Text>;
 
@@ -22,7 +24,7 @@ export default function CollectionScreen() {
       data={c.trips}
       keyExtractor={(t, i) => `${t.at}-${i}`}
       renderItem={({ item }) => <TripRow trip={item} />}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingBottom: 16 + insets.bottom }]}
       ListHeaderComponent={
         <View style={styles.summary}>
           <View style={styles.level}>
