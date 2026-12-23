@@ -19,6 +19,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Nearby' }} />
       <Tabs.Screen name="map" options={{ title: 'Map' }} />
       <Tabs.Screen name="saved" options={{ title: 'My stops' }} />
+      <Tabs.Screen name="trips" options={{ title: 'Trips' }} />
     </Tabs>
   );
 }
