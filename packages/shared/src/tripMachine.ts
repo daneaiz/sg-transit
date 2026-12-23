@@ -33,8 +33,8 @@ const EXPIRE_MS = 6 * 3600_000;
 const FIX_FRESH_MS = 30_000;
 /**
  * A fix near the alighting stop confirms it only once the rider is within this of the leg's end along the line,
- * or when the fix is off the line ahead of the rider (it jumped there): a loop passing near its end early on
- * does not end the leg.
+ * or, late enough in the leg to be plausible (as "This is my stop" judges it), when the fix is off the line ahead
+ * of the rider (the phone was locked and woke there): a loop passing near its end early on does not end the leg.
  */
 const END_KM = 0.3;
 const ON_LINE_KM = 0.05;
@@ -115,7 +115,8 @@ class Step {
     const snap = snapOnLine(this.leg, f, Math.max(s.km, this.leg.stops[s.reached].km));
     s.km = snap.km;
     this.reach(indexAtKm(this.leg, s.km));
-    if (!nearEnd(this.leg, f) || (s.km < this.leg.km - END_KM && snap.distance <= ON_LINE_KM)) return this.t;
+    const atEnd = s.km >= this.leg.km - END_KM || (snap.distance > ON_LINE_KM && this.lateInLeg(now));
+    if (!nearEnd(this.leg, f) || !atEnd) return this.t;
     s.confirmed = true;
     this.reach(this.last);
     return this.endLeg(now);
@@ -134,10 +135,14 @@ class Step {
   private myStop(now: number): ActiveTrip | null {
     if (!this.vehicleRiding) return this.t;
     const s = this.state;
-    const plausible = s.confirmed || s.evidence === "dev"
-      || now - s.startedAt! >= PLAUSIBLE_SHARE * this.leg.minutes * 60_000;
+    const plausible = s.confirmed || s.evidence === "dev" || this.lateInLeg(now);
     this.reach(plausible ? this.last : timeIndex(this.leg, s.startedAt!, now));
     return this.endLeg(now);
+  }
+
+  /** At least the plausible share of the current leg's planned minutes has passed since boarding. */
+  private lateInLeg(now: number): boolean {
+    return now - this.state.startedAt! >= PLAUSIBLE_SHARE * this.leg.minutes * 60_000;
   }
 
   /** Moves the current vehicle leg's position on to index (never back), toasting each new stop passed. */

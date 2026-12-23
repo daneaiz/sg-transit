@@ -158,6 +158,41 @@ describe("riding on location", () => {
     expect(legFx(end.effects)[0].km).toBeCloseTo(4.06);
   });
 
+  describe("a fix off the line near the alighting stop", () => {
+    /** Out east 2 km, across `gap` km north (the other carriageway), back west to above the start. 20 min. */
+    const loopLeg = (gap: number, stopKm: number[]) => {
+      const l: TripLeg = { mode: "bus", service: "10", towards: "", minutes: 20, km: 4 + gap,
+        line: [pt(0, 0), pt(0, 2), pt(gap, 2), pt(gap, 0)], stops: [] };
+      l.stops = [...stopKm, l.km].map((k, i) => ({ code: `Q${i}`, name: `Q${i}`, km: k, ...pointAtKm(l, k) }));
+      return l;
+    };
+    const ride = (l: TripLeg, ...events: TripEvent[]) =>
+      run(startTrip(plan(l), "X", T0, emptyCollection()), board(T0), ...events);
+    const fixAt = (north: number, east: number, time: number, accuracy = 40): TripEvent =>
+      ({ type: "fix", fix: fix(at(north, east), time, accuracy), now: time });
+
+    it("does not end the leg early in it (reviewer's repro)", () => {
+      const l = loopLeg(0.04, [0, 2]);
+      const { trip } = ride(l, fixAt(0, 0.05, T0 + MIN), fixAt(0.095, 0.05, T0 + MIN + 1000));
+      expect(trip!.legs[0]).toMatchObject({ status: "riding", confirmed: false });
+    });
+
+    it("does not end the leg from an early pass outside the snap window after a phone lock", () => {
+      // The other carriageway is 80 m away, and the time estimate moved the window on to km 0.5.
+      const l = loopLeg(0.08, [0, 0.5, 1, 2]);
+      const { trip } = ride(l, { type: "tick", now: T0 + 3 * MIN }, fixAt(0, 0.05, T0 + 3 * MIN + 1000, 10));
+      expect(trip!.legs[0].reached).toBe(1);
+      expect(trip!.legs[0]).toMatchObject({ status: "riding", confirmed: false });
+    });
+
+    it("still confirms late in the leg", () => {
+      const l = loopLeg(0.04, [0, 2]);
+      const { trip, effects } = ride(l, fixAt(0.095, 0.05, T0 + 15 * MIN));
+      expect(trip).toBeNull();
+      expect(closeFx(effects)[0].entry.finished).toBe(true);
+    });
+  });
+
   it("snaps from the stop the time estimate reached, not an older fix", () => {
     const now = T0 + 10 * MIN;
     const { trip } = run(boarded(), { type: "tick", now }, { type: "fix", fix: fixOn(bus, 3.5, now + 1000), now: now + 1000 });
