@@ -11,6 +11,7 @@ export function useQuest() {
   const ready = useSyncExternalStore(questStore.subscribe, questStore.isReady);
   const collection = useSyncExternalStore(questStore.subscribe, questStore.getCollection);
   const trip = useSyncExternalStore(questStore.subscribe, questStore.getTrip);
+  const lastResult = useSyncExternalStore(questStore.subscribe, questStore.getLastResult);
   const [lastToast, setLastToast] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -31,5 +32,5 @@ export function useQuest() {
     return effects;
   }, []);
 
-  return { ready, collection, trip, start, dispatch, lastToast };
+  return { ready, collection, trip, start, dispatch, lastToast, lastResult, dismissResult: questStore.dismissResult };
 }

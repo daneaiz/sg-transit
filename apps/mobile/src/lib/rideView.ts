@@ -1,10 +1,10 @@
 import {
-  bearingAt, canAdvance, isGoodFix, legAward, lineColor, seenKey, theme, timeIndex,
-  type ActiveTrip, type Collection, type Fix, type TripLeg, type TripPlan,
+  bearingAt, canAdvance, isGoodFix, legAward, lineColor, POINTS, seenKey, theme, timeIndex,
+  type ActiveTrip, type Collection, type Fix, type LegAward, type TripEffect, type TripLeg, type TripPlan,
 } from '@transport/shared';
 import type { LocationState } from './tripLocation';
 
-// What the riding screen shows, worked out from the active trip. Pure, so it can be tested without a phone.
+// What the riding and result screens show, worked out from the trip. Pure, so it can be tested without a phone.
 
 export type RideSummary = {
   nextLabel: string; nextName: string; kmSoFar: number; pointsSoFar: number; underground: boolean;
@@ -182,4 +182,40 @@ export function legBounds(leg: TripLeg): [number, number, number, number] {
   const points = [...leg.line, ...leg.stops.map((s): [number, number] => [s.lat, s.lng])];
   const lats = points.map(([lat]) => lat), lngs = points.map(([, lng]) => lng);
   return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
+}
+
+/** "bus:155" → "155", "mrt:EW" → "EW". */
+export const rideLabels = (keys: string[]) => keys.map((k) => k.slice(k.indexOf(':') + 1));
+
+const andList = (items: string[]) =>
+  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+
+export type ResultRow = { label: string; points: number };
+
+/** The result screen's breakdown, from every effect of one trip. Rows worth nothing are left out. */
+export function resultRows(effects: TripEffect[]): ResultRow[] {
+  const awards = effects.flatMap((e) => (e.type === 'leg' ? [e.award] : []));
+  const close = effects.flatMap((e) => (e.type === 'close' ? [e] : []))[0];
+
+  const distance = (mode: LegAward['mode'], name: string): ResultRow => {
+    const legs = awards.filter((a) => a.mode === mode);
+    const km = legs.reduce((sum, a) => sum + a.km, 0);
+    return { label: `${km.toFixed(1)} km by ${name}`, points: legs.reduce((sum, a) => sum + a.distancePoints, 0) };
+  };
+  const newStops = awards.reduce((sum, a) => sum + a.newStops.length, 0);
+  const firstRides = awards.filter((a) => a.firstRide).map((a) => a.rideKey);
+  const changes = awards.filter((a) => a.change).length;
+
+  const rows = [
+    distance('bus', 'bus'),
+    distance('mrt', 'MRT'),
+    { label: `${newStops} new stops and stations`, points: newStops * POINTS.newStop },
+    { label: `First ride on ${andList(rideLabels(firstRides))}`, points: firstRides.length * POINTS.firstRide },
+    { label: `${changes} smooth change${changes === 1 ? '' : 's'}`, points: changes * POINTS.change },
+    { label: 'Finished the whole trip', points: close?.finishBonus ? POINTS.finish : 0 },
+  ].filter((row) => row.points > 0);
+
+  // Legs ridden before location went off keep their points; this row stands for the rest.
+  if (close?.entry.noPoints) rows.push({ label: 'No points: location was off', points: 0 });
+  return rows;
 }

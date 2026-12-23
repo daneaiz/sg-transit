@@ -166,4 +166,40 @@ describe('questStore', () => {
     expect(s.data.get(TRIP)).toBe('null');
     expect(saved(s, COLLECTION).trips).toHaveLength(1);
   });
+
+  it('keeps the result of a closed trip in memory until dismissed', async () => {
+    const s = fakeStorage();
+    const store = await riding(s, TWO);
+    await store.dispatch({ type: 'myStop', now: LATER });
+    expect(store.getLastResult()).toBeNull();
+    await store.dispatch({ type: 'board', at: LATER, evidence: 'moving' });
+    await store.dispatch({ type: 'myStop', now: LATER + 8 * 60_000 });
+
+    const result = store.getLastResult()!;
+    expect(result.entry).toEqual(store.getCollection().trips[0]);
+    // The first leg's award came from an earlier dispatch.
+    expect(result.rows).toContainEqual({ label: 'First ride on 155 and 7', points: 60 });
+    expect(result.rows.reduce((sum, r) => sum + r.points, 0)).toBe(result.entry.points);
+    expect(result.newBadges).toEqual(['first']);
+
+    const restarted = createQuestStore(s);
+    await restarted.load();
+    expect(restarted.getLastResult()).toBeNull();
+
+    const listener = jest.fn();
+    store.subscribe(listener);
+    store.dismissResult();
+    expect(store.getLastResult()).toBeNull();
+    expect(listener).toHaveBeenCalled();
+  });
+
+  it('lists only badges this trip newly earned, and drops the result when a trip starts', async () => {
+    const store = await riding(fakeStorage(), ONE);
+    await store.dispatch({ type: 'myStop', now: LATER });
+    await store.start(ONE, 'Home', LATER);
+    expect(store.getLastResult()).toBeNull();
+    await store.dispatch({ type: 'board', at: LATER, evidence: 'moving' });
+    await store.dispatch({ type: 'myStop', now: LATER + 8 * 60_000 });
+    expect(store.getLastResult()!.newBadges).toEqual([]);
+  });
 });

@@ -1,11 +1,15 @@
 import {
   applyLeg, closeTrip, emptyCollection, startTrip, tripStep,
-  type ActiveTrip, type Collection, type TripEffect, type TripEvent, type TripPlan,
+  type ActiveTrip, type Collection, type TripEffect, type TripEvent, type TripLogEntry, type TripPlan,
 } from '@transport/shared';
+import { resultRows, type ResultRow } from '../lib/rideView';
 import type { KeyValueStorage } from './favouritesStore';
 
 const COLLECTION_KEY = 'quest.collection.v1';
 const TRIP_KEY = 'quest.activeTrip.v1';
+
+/** What the trip just closed earned. newBadges: ids of the badges this close earned. */
+export type TripResultData = { entry: TripLogEntry; rows: ResultRow[]; newBadges: string[] };
 
 /** The stored object, or null if the value is missing, corrupt or another version. */
 function parse<T extends { version: 1 }>(raw: string | null): T | null {
@@ -22,6 +26,7 @@ export function createQuestStore(storage: KeyValueStorage) {
   let collection = emptyCollection();
   let trip: ActiveTrip | null = null;
   let ready = false;
+  let lastResult: TripResultData | null = null; // memory only: gone after a restart
   let loading: Promise<boolean> | undefined;
   let writing: Promise<void> = Promise.resolve();
   const listeners = new Set<() => void>();
@@ -64,17 +69,28 @@ export function createQuestStore(storage: KeyValueStorage) {
   async function start(plan: TripPlan, to: string, now: number): Promise<void> {
     if (!(await load()) || trip) return;
     trip = startTrip(plan, to, now, collection);
+    lastResult = null;
     emit();
     await save();
   }
 
   async function dispatch(e: TripEvent): Promise<TripEffect[]> {
     if (!(await load()) || !trip) return [];
+    // Legs finished by earlier events: their awards are on the trip.
+    const earlier = trip.legs.flatMap((l): TripEffect[] => (l.award ? [{ type: 'leg', award: l.award }] : []));
     const step = tripStep(trip, e);
     trip = step.trip;
     for (const effect of step.effects) {
       if (effect.type === 'leg') collection = applyLeg(collection, effect.award);
-      if (effect.type === 'close') collection = closeTrip(collection, effect.entry, effect.finishBonus);
+      if (effect.type === 'close') {
+        const had = collection.badges;
+        collection = closeTrip(collection, effect.entry, effect.finishBonus);
+        lastResult = {
+          entry: effect.entry,
+          rows: resultRows([...earlier, ...step.effects]),
+          newBadges: collection.badges.filter((id) => !had.includes(id)),
+        };
+      }
     }
     emit();
     await save();
@@ -86,6 +102,11 @@ export function createQuestStore(storage: KeyValueStorage) {
     isReady: () => ready,
     getCollection: () => collection,
     getTrip: () => trip,
+    getLastResult: () => lastResult,
+    dismissResult() {
+      lastResult = null;
+      emit();
+    },
     start,
     dispatch,
     subscribe(l: () => void) {

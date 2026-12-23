@@ -1,10 +1,10 @@
 import {
   emptyCollection, startTrip, tripStep,
-  type ActiveTrip, type Collection, type Fix, type TripEvent, type TripLeg, type TripMode, type TripStop,
+  type ActiveTrip, type Collection, type Fix, type TripEffect, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
 import {
   advanceLabel, boardHint, boardingGate, currentKm, followBearing, legBounds, noFixFallback, rideSummary, timelineStops,
-  tripLinesGeoJSON,
+  resultRows, rideLabels, tripLinesGeoJSON,
 } from './rideView';
 
 // Stops 1 km apart heading north from (1.30, 103.80).
@@ -221,5 +221,81 @@ describe('boardingGate', () => {
 
   it('never falls back once the leg is boarded', () => {
     expect(boardingGate({ ...base, waiting: false }).noFixes).toBe(false);
+  });
+});
+
+describe('resultRows', () => {
+  // Every effect of a trip, leg by leg.
+  const effectsOf = (t: ActiveTrip, ...events: TripEvent[]) => {
+    const effects: TripEffect[] = [];
+    let trip: ActiveTrip | null = t;
+    for (const e of events) {
+      const step: ReturnType<typeof tripStep> = tripStep(trip!, e);
+      trip = step.trip;
+      effects.push(...step.effects);
+    }
+    return effects;
+  };
+  const rideBus: TripEvent[] = [
+    { type: 'board', at: T0, evidence: 'moving' }, { type: 'devAdvance' }, { type: 'devAdvance' },
+    { type: 'myStop', now: T0 + 60_000 },
+  ];
+  const rideTrain: TripEvent[] = [
+    { type: 'board', at: T0 + 120_000, evidence: 'moving' }, { type: 'devAdvance' },
+    { type: 'myStop', now: T0 + 180_000 },
+  ];
+
+  it('breaks a finished trip into the rows of the scoring table', () => {
+    const effects = effectsOf(start(emptyCollection(), bus, mrt), ...rideBus, ...rideTrain);
+    expect(resultRows(effects)).toEqual([
+      { label: '3.0 km by bus', points: 15 },
+      { label: '2.0 km by MRT', points: 4 },
+      { label: '5 new stops and stations', points: 15 },
+      { label: 'First ride on 155 and EW', points: 60 },
+      { label: '1 smooth change', points: 20 },
+      { label: 'Finished the whole trip', points: 50 },
+    ]);
+    const close = effects.find((e) => e.type === 'close')!;
+    expect(resultRows(effects).reduce((sum, r) => sum + r.points, 0)).toBe(close.entry.points);
+  });
+
+  it('omits rows worth nothing, and the finish bonus when ended early', () => {
+    const c: Collection = { ...emptyCollection(), seen: ['bus:01001'], rode: ['bus:155'] };
+    const effects = effectsOf(start(c, bus, mrt),
+      { type: 'board', at: T0, evidence: 'moving' }, { type: 'devAdvance' }, { type: 'endHere', now: T0 + 60_000 });
+    expect(resultRows(effects)).toEqual([{ label: '1.0 km by bus', points: 5 }]);
+  });
+
+  it('counts several changes together', () => {
+    const second = leg('bus', '7', ['D', 'E']);
+    const third = leg('bus', '10', ['E', 'F']);
+    const ride = (at: number): TripEvent[] => [{ type: 'board', at, evidence: 'moving' }, { type: 'myStop', now: at + 600_000 }];
+    const rows = resultRows(effectsOf(start(emptyCollection(), bus, second, third),
+      ...ride(T0), ...ride(T0 + 700_000), ...ride(T0 + 1_400_000)));
+    expect(rows).toContainEqual({ label: '2 smooth changes', points: 40 });
+    expect(rows).toContainEqual({ label: 'First ride on 155, 7 and 10', points: 90 });
+  });
+
+  it('says only that location was off on a trip that earned no points', () => {
+    const effects = effectsOf(start(emptyCollection(), bus),
+      { type: 'board', at: T0, evidence: 'none' }, { type: 'myStop', now: T0 + 600_000 });
+    expect(resultRows(effects)).toEqual([{ label: 'No points: location was off', points: 0 }]);
+  });
+
+  it('keeps what was awarded before location went off', () => {
+    const effects = effectsOf(start(emptyCollection(), bus, mrt), ...rideBus,
+      { type: 'board', at: T0 + 120_000, evidence: 'none' }, { type: 'myStop', now: T0 + 900_000 });
+    expect(resultRows(effects)).toEqual([
+      { label: '3.0 km by bus', points: 15 },
+      { label: '3 new stops and stations', points: 9 },
+      { label: 'First ride on 155', points: 30 },
+      { label: 'No points: location was off', points: 0 },
+    ]);
+  });
+});
+
+describe('rideLabels', () => {
+  it('turns ride keys into service numbers and line codes', () => {
+    expect(rideLabels(['bus:155', 'mrt:EW'])).toEqual(['155', 'EW']);
   });
 });
