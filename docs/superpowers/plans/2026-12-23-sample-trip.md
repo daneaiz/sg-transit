@@ -113,4 +113,4 @@
   - Push to main.
   - Run `eas build --profile preview --platform ios`.
   - Give the owner the install link.
-  - After that, JavaScript-only fixes ship with `eas update --channel preview --message "<what changed>"`.
+  - After that, JavaScript-only fixes ship with `eas update --channel preview --environment preview --platform ios --message "<what changed>"`.

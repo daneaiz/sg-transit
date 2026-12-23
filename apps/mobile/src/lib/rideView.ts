@@ -214,6 +214,10 @@ const andList = (items: string[]) =>
 
 export type ResultRow = { label: string; points: number };
 
+/** The result screen's total. A sample trip's points were never saved, so it says they would have been earned. */
+export const resultTotalLabel = (points: number, sample = false) =>
+  sample ? `Would have earned ${points} points` : `${points} points`;
+
 /**
  * The result screen's breakdown, from every effect of one trip. Rows worth nothing are left out.
  * sample: the trip was a sample, whose points were never saved.

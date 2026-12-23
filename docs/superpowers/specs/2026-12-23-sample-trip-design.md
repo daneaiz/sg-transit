@@ -48,8 +48,9 @@ needed a new iPhone build and a reinstall, which is slow for a non-developer.
 - Add `expo-updates`, with `runtimeVersion` policy `fingerprint` and the preview channel in
   `eas.json`.
 - Build once with `eas build --profile preview --platform ios`.
-- From then on, JavaScript changes ship with `eas update --channel preview`. They arrive the next
-  time the app is opened (or the time after). Native changes still need a build.
+- From then on, JavaScript changes ship with
+  `eas update --channel preview --environment preview --platform ios --message "<what changed>"`.
+  They arrive the next time the app is opened (or the time after). Native changes still need a build.
 
 ## Left to the builder
 - The exact speed-up factor and the pause lengths.

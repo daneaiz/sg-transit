@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { BADGES, theme } from '@transport/shared';
 import type { TripResultData } from '../../hooks/questStore';
+import { resultTotalLabel } from '../../lib/rideView';
 import { BadgeGrid } from './BadgeGrid';
 
 export function TripResult({ result, onDone }: { result: TripResultData; onDone(): void }) {
@@ -11,7 +12,7 @@ export function TripResult({ result, onDone }: { result: TripResultData; onDone(
       <Text accessibilityRole="header" style={[styles.headline, { color: p.ink }]}>
         {entry.finished ? `You made it to ${entry.to}` : 'You ended the trip early'}
       </Text>
-      <Text style={[styles.total, { color: p.ink }]}>{entry.points} points</Text>
+      <Text style={[styles.total, { color: p.ink }]}>{resultTotalLabel(entry.points, result.sample)}</Text>
 
       <View>
         {rows.map((row) => (

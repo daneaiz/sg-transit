@@ -54,9 +54,11 @@ Trips isn't on your iPhone yet, so you need a **new build** of the app (the word
 3. Get on your bus or train with the app open and the screen on. Once it starts moving away, the **I've boarded…** button switches on; tap it.
 4. Tap **This is my stop** when you get off. The trip finishes after your last leg. To stop early, tap **⋯**, then **End trip here**.
 
+To test from home, tap **Try a sample trip**: it plays by itself in about 2 minutes. Tap **I've boarded…** soon after it switches on; legs may finish on their own.
+
 Your points are saved **only on this phone**: there is no account, so deleting the app deletes them.
 
-**Getting fixes:** after you install the next new build, most fixes arrive by closing the app and opening it again (sometimes twice). You only need another new build when your assistant says the change needs one.
+**Getting fixes:** after you install the next new build, most fixes arrive when you swipe the app away (swipe up from the bottom, then flick it off) and open it again (sometimes twice). You only need another new build when your assistant says the change needs one.
 
 ## For developers
 

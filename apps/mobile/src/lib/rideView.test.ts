@@ -4,7 +4,7 @@ import {
 } from '@transport/shared';
 import {
   advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, earnsNothing, followBearing, legBounds, noFixFallback,
-  rideSummary, timelineStops, resultRows, rideLabels, tripLinesGeoJSON, walkOver,
+  rideSummary, timelineStops, resultRows, resultTotalLabel, rideLabels, tripLinesGeoJSON, walkOver,
 } from './rideView';
 
 // Stops 1 km apart heading north from (1.30, 103.80).
@@ -366,6 +366,16 @@ describe('resultRows', () => {
     const rows = resultRows(effects, true);
     expect(rows.slice(0, -1)).toEqual(resultRows(effects));
     expect(rows[rows.length - 1]).toEqual({ label: 'Sample trip: no points saved', points: 0 });
+  });
+});
+
+describe('resultTotalLabel', () => {
+  it('says what a sample trip would have earned', () => {
+    expect(resultTotalLabel(120, true)).toBe('Would have earned 120 points');
+  });
+
+  it('states the points of a real trip', () => {
+    expect(resultTotalLabel(120, false)).toBe('120 points');
   });
 });
 
