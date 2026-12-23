@@ -9,7 +9,7 @@ import { questStore } from '../../hooks/useQuest';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import { getDeviceLocation } from '../../lib/deviceLocation';
 import { createRequestGate, localStopResults, shouldSearchPlaces } from '../../lib/search';
-import { offerablePlans } from '../../lib/tripPlanner';
+import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
 import { AlertBanner } from '../AlertBanner';
 import { PlanCard } from './PlanCard';
 import { PlanDetail } from './PlanDetail';
@@ -58,8 +58,10 @@ export function Planner({ collection, onStart }: Props) {
   const from: Point | null = stop ?? device ?? null;
   const fromRef = useRef(from);
   fromRef.current = from;
-  // Search again when the start changes kind, not every time the GPS position wobbles.
+  // Search again when the start changes kind; moves of the device position are checked below.
   const fromKey = stop ? stop.code : device ? 'device' : null;
+
+  const searchedFrom = useRef<Point | null>(null);
 
   useEffect(() => {
     const isCurrent = gate.next();
@@ -69,6 +71,7 @@ export function Planner({ collection, onStart }: Props) {
       setSearch({ status: 'idle' });
       return;
     }
+    searchedFrom.current = origin;
     setSearch({ status: 'searching' });
     api.tripPlans(origin, place).then(
       (plans) => {
@@ -79,6 +82,12 @@ export function Planner({ collection, onStart }: Props) {
       },
     );
   }, [fromKey, place, retry, gate]);
+
+  // The rider has moved since the last search: search again, which also closes an open plan.
+  // Must stay below the search effect, so a search it has just started is not repeated.
+  useEffect(() => {
+    if (!stop && place && device && shouldReplan(searchedFrom.current, device)) setRetry((n) => n + 1);
+  }, [device]);
 
   // Start stays pressable: the store waits for storage itself, and ignores a second start.
   const startTrip = async (plan: TripPlan, to: string) => {

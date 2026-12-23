@@ -1,5 +1,5 @@
 import type { TripLeg, TripMode, TripPlan } from '@transport/shared';
-import { legLabel, lineColor, offerablePlans } from './tripPlanner';
+import { legLabel, lineColor, offerablePlans, shouldReplan } from './tripPlanner';
 
 const leg = (mode: TripMode, service: string, minutes = 5): TripLeg => ({
   mode, service, minutes, towards: 'X', km: 1, line: [], stops: [],
@@ -31,5 +31,19 @@ describe('offerablePlans', () => {
   it('keeps at most three, counted after dropping', () => {
     const p = plan(leg('bus', '1'));
     expect(offerablePlans([plan(leg('walk', '')), p, p, p, p])).toHaveLength(3);
+  });
+});
+
+describe('shouldReplan', () => {
+  const home = { lat: 1.3, lng: 103.8 };
+  const north = (metres: number) => ({ lat: home.lat + metres / 111_195, lng: home.lng });
+
+  it('searches when nothing has been searched from yet', () => {
+    expect(shouldReplan(null, home)).toBe(true);
+  });
+
+  it('ignores GPS wobble but not a real move', () => {
+    expect(shouldReplan(home, north(50))).toBe(false);
+    expect(shouldReplan(home, north(400))).toBe(true);
   });
 });
