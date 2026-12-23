@@ -8,7 +8,7 @@
       "android": { "buildType": "apk" },
       "ios": { "simulator": true }
     },
-    "preview": { "distribution": "internal" },
+    "preview": { "distribution": "internal", "environment": "preview" },
     "production": { "autoIncrement": true }
   }
 }
