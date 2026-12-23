@@ -46,6 +46,13 @@ These steps need your own accounts, so only you can do them. Do them in order.
 
 **iPhone:** installing on a real iPhone needs a paid Apple Developer account (about US$99 per year). Without one, the iPhone build only runs in the Mac's iOS simulator (`eas build -p ios --profile development` produces a simulator build; it needs Expo's free account only).
 
+### 4. Using Trips
+1. Open the **Trips** tab, choose where you're going, pick a route and tap **Start trip**.
+2. At your bus stop or station, wait until you're moving, then tap **I've boarded** (the button switches on by itself).
+3. Tap **This is my stop** when you get off. The trip finishes after your last leg. To stop early, tap **⋯**, then **End trip here**.
+
+Your iPhone needs a **new build** of the app before you use Trips, because the wording of the location request changed; ask your assistant to make one. Your points are saved **only on this phone**: there is no account, so deleting the app deletes them.
+
 ## For developers
 
 ### Layout
