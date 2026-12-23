@@ -41,7 +41,9 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Shows stops near you and follows your trip while the app is open."
+          "locationWhenInUsePermission": "Shows stops near you and follows your trip while the app is open.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false
         }
       ],
       "expo-dev-client"
