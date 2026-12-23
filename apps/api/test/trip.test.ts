@@ -87,10 +87,24 @@ describe("parseTripPlans", () => {
     expect(stops[2].km).toBeCloseTo(2, 6);
   });
 
+  it("reads LRT, which OneMap reports as TRAM, as a train on its line", () => {
+    const lrt = copy();
+    const leg = lrt.plan.itineraries[1].legs.find((l: any) => l.mode === "SUBWAY") ?? busLeg(lrt, 1);
+    Object.assign(leg, { mode: "TRAM", route: "BP" });
+    leg.from = { ...leg.from, stopCode: "BP6", name: "BUKIT PANJANG LRT STATION" };
+    leg.to = { ...leg.to, stopCode: "BP13", name: "SENJA LRT STATION" };
+    leg.intermediateStops = [];
+    const plans = parseTripPlans(lrt);
+    expect(plans).toHaveLength(3);
+    const train = plans[1].legs.find((l) => l.service === "BP")!;
+    expect(train).toMatchObject({ mode: "mrt", service: "BP", towards: "Senja" });
+    expect(train.stops.map((s) => s.name)).toEqual(["Bukit Panjang", "Senja"]);
+  });
+
   it("drops only the plans it cannot use", () => {
-    const tram = copy();
-    busLeg(tram, 1).mode = "TRAM";
-    expect(parseTripPlans(tram)).toHaveLength(2);
+    const ferry = copy();
+    busLeg(ferry, 1).mode = "FERRY";
+    expect(parseTripPlans(ferry)).toHaveLength(2);
 
     const noCode = copy();
     delete busLeg(noCode, 1).from.stopCode;
@@ -99,6 +113,12 @@ describe("parseTripPlans", () => {
     const noLine = copy();
     busLeg(noLine, 1).legGeometry.points = "";
     expect(parseTripPlans(noLine)).toHaveLength(2);
+
+    for (const legs of [undefined, null, "oops"]) {
+      const malformed = copy();
+      malformed.plan.itineraries[1].legs = legs;
+      expect(parseTripPlans(malformed)).toHaveLength(2);
+    }
 
     const all = copy();
     for (const it of all.plan.itineraries) it.legs[0].mode = "OTHER";

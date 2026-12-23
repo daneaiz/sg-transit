@@ -200,7 +200,8 @@ function alongLine(line, points) {
   });
 }
 
-const TRIP_MODES = { WALK: "walk", BUS: "bus", SUBWAY: "mrt" }; // OneMap reports LRT as SUBWAY
+// OneMap reports LRT as TRAM (seen live on the BP, PW and SE lines), its line in `route`, like SUBWAY.
+const TRIP_MODES = { WALK: "walk", BUS: "bus", SUBWAY: "mrt", TRAM: "mrt" };
 
 const wholeMinutes = (seconds) => Math.max(1, Math.ceil(seconds / 60));
 
@@ -241,7 +242,8 @@ function tripLeg(leg) {
  */
 export function parseTripPlans(json) {
   return (json?.plan?.itineraries ?? []).flatMap((it) => {
-    const legs = it.legs.map(tripLeg);
+    // One malformed itinerary drops that plan only.
+    const legs = Array.isArray(it?.legs) ? it.legs.map(tripLeg) : [];
     if (!legs.length || legs.includes(null)) return [];
     const rides = legs.filter((l) => l.mode !== "walk").length;
     return [{
