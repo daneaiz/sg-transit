@@ -1,5 +1,5 @@
 import { legAward, POINTS, rideKey, seenKey, type Collection, type LegAward, type TripLogEntry } from "./quest";
-import { canAdvance, indexAtKm, isGoodFix, nearEnd, snapKm, timeIndex, type Fix } from "./tripProgress";
+import { canAdvance, indexAtKm, isGoodFix, nearEnd, snapOnLine, timeIndex, type Fix } from "./tripProgress";
 import type { TripLeg, TripPlan } from "./types";
 
 // A trip in progress, driven by the phone one event at a time. Pure: tripStep never changes the trip it is given.
@@ -23,12 +23,21 @@ export type TripEvent =
   | { type: "board"; at: number; evidence: "moving" | "underground" | "none" }
   | { type: "fix"; fix: Fix; now: number } | { type: "tick"; now: number }
   | { type: "nextStop"; now: number } | { type: "myStop"; now: number }
-  | { type: "devAdvance" } | { type: "endHere"; now: number };
+  | { type: "devAdvance" } | { type: "endHere"; now: number }
+  /** The next vehicle leg's boarding gate found evidence during the walk to it: the walk is over. */
+  | { type: "endWalk"; now: number };
 export type TripEffect = { type: "leg"; award: LegAward } | { type: "close"; entry: TripLogEntry; finishBonus: boolean }
   | { type: "toast"; text: string };
 
 const EXPIRE_MS = 6 * 3600_000;
 const FIX_FRESH_MS = 30_000;
+/**
+ * A fix near the alighting stop confirms it only once the rider is within this of the leg's end along the line,
+ * or when the fix is off the line ahead of the rider (it jumped there): a loop passing near its end early on
+ * does not end the leg.
+ */
+const END_KM = 0.3;
+const ON_LINE_KM = 0.05;
 /** Share of a leg's planned minutes that must pass before "This is my stop" counts the whole leg. */
 const PLAUSIBLE_SHARE = 0.3;
 
@@ -79,6 +88,10 @@ class Step {
         return this.t;
       }
       case "endHere": return this.endEarly();
+      case "endWalk": {
+        const next = this.t.plan.legs[this.t.leg + 1];
+        return this.walking && next && next.mode !== "walk" ? this.endLeg(e.now) : this.t;
+      }
     }
   }
 
@@ -98,9 +111,11 @@ class Step {
     if (this.walking) return nearEnd(this.leg, f) ? this.endLeg(now) : this.t;
 
     const s = this.state;
-    s.km = snapKm(this.leg, f, s.km);
+    // The time estimate may have moved reached on past the last fix: search on from there.
+    const snap = snapOnLine(this.leg, f, Math.max(s.km, this.leg.stops[s.reached].km));
+    s.km = snap.km;
     this.reach(indexAtKm(this.leg, s.km));
-    if (!nearEnd(this.leg, f)) return this.t;
+    if (!nearEnd(this.leg, f) || (s.km < this.leg.km - END_KM && snap.distance <= ON_LINE_KM)) return this.t;
     s.confirmed = true;
     this.reach(this.last);
     return this.endLeg(now);

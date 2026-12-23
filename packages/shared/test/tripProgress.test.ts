@@ -112,6 +112,20 @@ describe("pointAtKm and bearingAt", () => {
   });
 });
 
+describe("legs too short to measure", () => {
+  const stop = { code: "1", name: "A", km: 0, ...at(0, 0) };
+  const flat: TripLeg = { mode: "walk", service: "", towards: "A", minutes: 1, km: 0, line: [pt(0, 0), pt(0, 0.1)], stops: [stop, stop] };
+  const dot: TripLeg = { ...flat, km: 0.1, line: [pt(0, 0)] };
+  const none: TripLeg = { ...flat, km: 0.1, line: [] };
+  it.each([["no length", flat], ["one point", dot], ["no line", none]])("has a finite point and bearing with %s", (_, l) => {
+    for (const p of [pointAtKm(l, 0), pointAtKm(l, 0.05)]) {
+      expect(Number.isFinite(p.lat) && Number.isFinite(p.lng)).toBe(true);
+    }
+    expect(Number.isFinite(bearingAt(l, 0))).toBe(true);
+    expect(Number.isFinite(snapKm(l, at(0, 0), 0))).toBe(true);
+  });
+});
+
 describe("boardingStep", () => {
   const fix = (s: number, metres: number, over: Partial<Fix> = {}): Fix =>
     ({ ...at(0, metres / 1000), accuracy: 10, speed: 4, at: s * 1000, ...over });
@@ -126,10 +140,42 @@ describe("boardingStep", () => {
   it("needs the full 10 s", () => {
     expect(run(east, ride(80, 9)).evidence).toBeUndefined();
   });
-  it("needs movement to start within 100 m for a bus and 200 m for the MRT", () => {
-    expect(run(east, ride(150)).evidence).toBeUndefined();
-    expect(run(train, ride(150)).evidence).toEqual({ kind: "moving", at: 0 });
-    expect(run(train, ride(250)).evidence).toBeUndefined();
+  it("needs movement off the line to start within 100 m for a bus and 200 m for the MRT", () => {
+    // 60 m north of the line: too far from it to count as riding along it.
+    const beside = (from: number) => ride(from).map((f) => ({ ...f, lat: at(0.06, 0).lat }));
+    expect(run(east, beside(120)).evidence).toBeUndefined();
+    expect(run(train, beside(150)).evidence).toEqual({ kind: "moving", at: 0 });
+    expect(run(train, beside(250)).evidence).toBeUndefined();
+  });
+  it("unlocks a run that started past the stop when every fix of it is on the line (phone locked at the stop)", () => {
+    expect(run(east, ride(300)).evidence).toEqual({ kind: "moving", at: 0 });
+    expect(run(train, ride(2500)).evidence).toEqual({ kind: "moving", at: 0 });
+  });
+  it("does not unlock a run started away from the stop with a fix off the line", () => {
+    const fixes = ride(300);
+    fixes[5] = { ...fixes[5], lat: at(0.08, 0).lat };
+    expect(run(east, fixes).evidence).toBeUndefined();
+  });
+  it("does not unlock a run behind the boarding stop", () => {
+    const behind = Array.from({ length: 11 }, (_, i) => fix(i, -400 + 4 * i));
+    expect(run(east, behind).evidence).toBeUndefined();
+  });
+  describe("a fast run off the route", () => {
+    const far = (seconds: number) =>
+      Array.from({ length: seconds + 1 }, (_, i) => ({ ...fix(i, 4 * i), lat: at(1, 0).lat }));
+    it("never counts as evidence", () => {
+      expect(run(east, far(60)).evidence).toBeUndefined();
+    });
+    it("lets the rider board without evidence after 30 s, and keeps that", () => {
+      expect(run(east, far(29)).movingUnprovenAt).toBeUndefined();
+      const s = run(east, far(30));
+      expect(s.movingUnprovenAt).toBe(30_000);
+      expect(run(east, [fix(31, 200, { speed: 0, lat: at(1, 0).lat })], s).movingUnprovenAt).toBe(30_000);
+    });
+    it("needs the 30 s without a gap", () => {
+      const fixes = far(30).filter((f) => f.at <= 5000 || f.at >= 35_000);
+      expect(run(east, fixes).movingUnprovenAt).toBeUndefined();
+    });
   });
   it("needs more than 10 km/h", () => {
     const walking = ride(0).map((f) => ({ ...f, speed: 10 / 3.6 }));

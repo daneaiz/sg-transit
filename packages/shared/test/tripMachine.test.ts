@@ -144,6 +144,26 @@ describe("riding on location", () => {
     expect(toasts(effects)).toEqual(["+3 new station"]);
   });
 
+  it("does not end a loop leg at its start, where it passes near its alighting stop", () => {
+    // 2 km east, 60 m north, and back west to 60 m from where it began.
+    const out: TripLeg = { mode: "bus", service: "10", towards: "", minutes: 20, km: 4.06,
+      line: [pt(0, 0), pt(0, 2), pt(0.06, 2), pt(0.06, 0)], stops: [] };
+    out.stops = [0, 2, 4.06].map((k, i) => ({ code: `O${i}`, name: `O${i}`, km: k, ...pointAtKm(out, k) }));
+    const boarded = run(startTrip(plan(out), "X", T0, emptyCollection()), board(T0)).trip!;
+    const early = run(boarded, { type: "fix", fix: fixOn(out, 0.05, T0 + MIN), now: T0 + MIN });
+    expect(early.trip!.legs[0]).toMatchObject({ status: "riding", confirmed: false });
+    const end = run(early.trip, { type: "fix", fix: fixOn(out, 2.5, T0 + 10 * MIN), now: T0 + 10 * MIN },
+      { type: "fix", fix: fixOn(out, 4.0, T0 + 19 * MIN), now: T0 + 19 * MIN });
+    expect(end.trip).toBeNull();
+    expect(legFx(end.effects)[0].km).toBeCloseTo(4.06);
+  });
+
+  it("snaps from the stop the time estimate reached, not an older fix", () => {
+    const now = T0 + 10 * MIN;
+    const { trip } = run(boarded(), { type: "tick", now }, { type: "fix", fix: fixOn(bus, 3.5, now + 1000), now: now + 1000 });
+    expect(trip!.legs[0].km).toBeCloseTo(3.5, 2);
+  });
+
   it("counts a stop code that a loop passes twice once", () => {
     const loop = leg("bus", "155", pt(0, 0), pt(0, 4), [0, 1, 2, 3, 4], 20, "L");
     loop.stops[3] = { ...loop.stops[3], code: "L1" };
@@ -173,6 +193,27 @@ describe("walk legs", () => {
     const { trip } = run(onWalk(), { type: "fix", fix: fixOn(walk, 0.28, now), now });
     expect(trip!.legs[1].status).toBe("done");
     expect(trip!.legs[2].status).toBe("waiting");
+  });
+  it("finish when the next vehicle's boarding gate finds evidence (endWalk)", () => {
+    const now = T0 + 11 * MIN;
+    const { trip, effects } = run(onWalk(), { type: "endWalk", now });
+    expect(trip!.legs[1]).toMatchObject({ status: "done", reached: 1 });
+    expect(trip!.leg).toBe(2);
+    expect(trip!.legs[2].status).toBe("waiting");
+    expect(effects).toEqual([]);
+    // Then boarding works as usual, with the evidence the gate found during the walk.
+    expect(run(trip, board(T0 + 10.5 * MIN, "underground")).trip!.legs[2])
+      .toMatchObject({ status: "riding", startedAt: T0 + 10.5 * MIN, evidence: "underground" });
+  });
+
+  it("ignore endWalk unless a walk is current with a vehicle leg after it", () => {
+    const waiting = startTrip(plan(bus, walk, train), "X", T0, emptyCollection());
+    expect(tripStep(waiting, { type: "endWalk", now: T0 }).trip!.legs[0].status).toBe("waiting");
+    const boarded = run(waiting, board(T0)).trip!;
+    expect(tripStep(boarded, { type: "endWalk", now: T0 }).trip!.legs[0].status).toBe("riding");
+    const last = run(startTrip(plan(bus, walkEnd), "X", T0, emptyCollection()), board(T0),
+      { type: "fix", fix: fixOn(bus, 4, T0 + 10 * MIN), now: T0 + 10 * MIN }).trip!;
+    expect(tripStep(last, { type: "endWalk", now: T0 + 11 * MIN }).trip!.legs[1].status).toBe("riding");
   });
 });
 

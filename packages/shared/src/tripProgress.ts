@@ -14,12 +14,17 @@ export const isGoodFix = (f: Fix, now: number) => f.accuracy <= MAX_ACCURACY_M &
 
 type Segment = { a: Point; b: Point; from: number; to: number };
 
-/** The leg's line as segments, scaled so that together they measure leg.km. Repeated points are dropped. */
+/**
+ * The leg's line as segments, scaled so that together they measure leg.km. Repeated points are dropped.
+ * None when the line or the leg has no length to measure.
+ */
 function segments(leg: TripLeg): Segment[] {
   const points = leg.line.map(([lat, lng]) => ({ lat, lng }));
   const parts = points.slice(1).map((b, i) => ({ a: points[i], b, length: distanceKm(points[i], b) }))
     .filter((p) => p.length > 0);
-  const scale = leg.km / parts.reduce((sum, p) => sum + p.length, 0);
+  const total = parts.reduce((sum, p) => sum + p.length, 0);
+  if (!(leg.km > 0) || !(total > 0)) return [];
+  const scale = leg.km / total;
   let from = 0;
   return parts.map(({ a, b, length }) => {
     const segment = { a, b, from, to: from + length * scale };
@@ -32,27 +37,30 @@ function segments(leg: TripLeg): Segment[] {
 const between = ({ a, b }: Segment, t: number): Point =>
   ({ lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t });
 
+/** The nearest point to p on s, kept between fromKm and toKm. squash: cos(latitude), as longitude degrees are shorter. */
+function nearestOn(s: Segment, p: Point, squash: number, fromKm = -Infinity, toKm = Infinity) {
+  const dx = (s.b.lng - s.a.lng) * squash, dy = s.b.lat - s.a.lat;
+  const t = ((p.lng - s.a.lng) * squash * dx + (p.lat - s.a.lat) * dy) / (dx * dx + dy * dy);
+  const length = s.to - s.from;
+  const clamped = Math.min(Math.max(t, 0, (fromKm - s.from) / length), 1, (toKm - s.from) / length);
+  return { km: s.from + clamped * length, distance: distanceKm(p, between(s, clamped)) };
+}
+
 // A stretch of line passes a fix if it comes within 50 m of it, or nearly as close as the nearest stretch does.
 const PASS_KM = 0.05;
 const PASS_MARGIN_KM = 0.03;
 
 /**
- * The km of the point on the line nearest p. Only looks from 0.2 km behind fromKm to 3 km ahead, and
+ * The point on the line nearest p: its km, and its distance from p in km. Only looks from 0.2 km behind fromKm to 3 km ahead, and
  * takes the first stretch there that passes p, so that a line passing the same place twice does not jump
  * to the later pass.
  */
-export function snapKm(leg: TripLeg, p: Point, fromKm: number): number {
+export function snapOnLine(leg: TripLeg, p: Point, fromKm: number): { km: number; distance: number } {
   const start = Math.max(0, fromKm - 0.2), end = fromKm + 3;
-  // Degrees of longitude are shorter than degrees of latitude.
   const squash = Math.cos(p.lat * Math.PI / 180);
   // The nearest point to p on each segment in the window, in line order.
-  const nearest = segments(leg).filter((s) => s.to >= start && s.from <= end).map((s) => {
-    const dx = (s.b.lng - s.a.lng) * squash, dy = s.b.lat - s.a.lat;
-    const t = ((p.lng - s.a.lng) * squash * dx + (p.lat - s.a.lat) * dy) / (dx * dx + dy * dy);
-    const length = s.to - s.from;
-    const clamped = Math.min(Math.max(t, 0, (start - s.from) / length), 1, (end - s.from) / length);
-    return { km: s.from + clamped * length, distance: distanceKm(p, between(s, clamped)) };
-  });
+  const nearest = segments(leg).filter((s) => s.to >= start && s.from <= end)
+    .map((s) => nearestOn(s, p, squash, start, end));
   const limit = Math.max(PASS_KM, Math.min(...nearest.map((n) => n.distance)) + PASS_MARGIN_KM);
 
   let best = fromKm, bestDistance = Infinity;
@@ -64,7 +72,19 @@ export function snapKm(leg: TripLeg, p: Point, fromKm: number): number {
       bestDistance = n.distance;
     }
   }
-  return best;
+  return { km: best, distance: bestDistance };
+}
+
+/** The km of the point on the line nearest p, as snapOnLine finds it. */
+export const snapKm = (leg: TripLeg, p: Point, fromKm: number): number => snapOnLine(leg, p, fromKm).km;
+
+/** Whether p lies on the leg's line (within 50 m) somewhere past its start. Searches the whole line. */
+function onLineAhead(leg: TripLeg, p: Point): boolean {
+  const squash = Math.cos(p.lat * Math.PI / 180);
+  return segments(leg).some((s) => {
+    const n = nearestOn(s, p, squash);
+    return n.distance <= PASS_KM && n.km > 0;
+  });
 }
 
 /** The segment holding km; where two meet, the one leading onwards. */
@@ -75,7 +95,10 @@ function segmentAt(leg: TripLeg, km: number): Segment | undefined {
 
 export function pointAtKm(leg: TripLeg, km: number): Point {
   const s = segmentAt(leg, km);
-  if (!s) return { lat: leg.line[0][0], lng: leg.line[0][1] };
+  if (!s) {
+    const [lat, lng] = leg.line[0] ?? [leg.stops[0].lat, leg.stops[0].lng];
+    return { lat, lng };
+  }
   return between(s, Math.min(Math.max((km - s.from) / (s.to - s.from), 0), 1));
 }
 
@@ -116,16 +139,28 @@ export type BoardingState = {
   lastGood?: Fix;
   /** When the last good fix near the boarding station was taken. */
   nearAt?: number;
+  /** Every good fix of the current moving run lay on the leg's line, past its start. */
+  movingOnLine?: boolean;
   evidence?: { kind: "moving" | "underground"; at: number };
+  /**
+   * When good fixes had shown over 10 km/h for 30 s without evidence: the rider may board, but without evidence.
+   * Kept once set.
+   */
+  movingUnprovenAt?: number;
 };
 
 const BOARDING_RADIUS_KM = { bus: 0.1, mrt: 0.2 };
 const MOVING_SPEED = 10 / 3.6; // m/s
 const MOVING_MS = 10_000;
+const UNPROVEN_MS = 30_000;
 const LOST_MS = 60_000;
 const NEAR_TO_LOST_MS = 300_000;
 
-/** Feed every location update, and clock ticks with f = null, until evidence appears. */
+/**
+ * Feed every location update, and clock ticks with f = null, until evidence appears. A moving run is evidence
+ * when it started near the boarding stop, or when every good fix of it lay on the leg's line past the stop (the
+ * phone was locked at the stop and woke on board).
+ */
 export function boardingStep(s: BoardingState, leg: TripLeg, f: Fix | null, now: number): BoardingState {
   if (s.evidence) return s;
   const boarding = leg.stops[0];
@@ -152,13 +187,18 @@ export function boardingStep(s: BoardingState, leg: TripLeg, f: Fix | null, now:
   if (speed <= MOVING_SPEED || gap) {
     delete next.movingSince;
     delete next.movingFrom;
+    delete next.movingOnLine;
   }
   if (speed <= MOVING_SPEED) return next;
 
+  next.movingOnLine = (next.movingSince === undefined || next.movingOnLine === true) && onLineAhead(leg, f);
   next.movingSince ??= f.at;
   next.movingFrom ??= { lat: f.lat, lng: f.lng };
-  if (f.at - next.movingSince >= MOVING_MS && distanceKm(next.movingFrom, boarding) <= radius) {
+  const moved = f.at - next.movingSince;
+  if (moved >= MOVING_MS && (distanceKm(next.movingFrom, boarding) <= radius || next.movingOnLine)) {
     next.evidence = { kind: "moving", at: next.movingSince };
+  } else if (moved >= UNPROVEN_MS) {
+    next.movingUnprovenAt ??= f.at;
   }
   return next;
 }
