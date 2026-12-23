@@ -1,4 +1,4 @@
-import type { BusStop, Load } from '@transport/shared';
+import type { BusStop, Load, ServiceRow } from '@transport/shared';
 
 export const STALE_MS = 120_000;
 
@@ -38,4 +38,19 @@ export function loadGlyph(load: Load): '●' | '◐' | '○' {
 /** DataMall line codes (NSL, NEL, ...) → 2-letter codes used in mrt.ts. */
 export function lineCodeFromDataMall(line: string): string {
   return line.slice(0, 2).toUpperCase();
+}
+
+/**
+ * A list key for each row, plus a destination name for any service listed more than once at
+ * this stop (e.g. a loop service passing in both directions), so riders can tell them apart.
+ */
+export function rowLabels(rows: ServiceRow[], stops: BusStop[]): { key: string; to?: string }[] {
+  const count = new Map<string, number>();
+  for (const r of rows) count.set(r.service, (count.get(r.service) ?? 0) + 1);
+  return rows.map((r, i) => {
+    const key = `${r.service}|${r.destination ?? ''}|${i}`;
+    if ((count.get(r.service) ?? 0) < 2 || !r.destination) return { key };
+    const stop = stops.find((s) => s.code === r.destination);
+    return { key, to: stop ? stop.name : `Stop ${r.destination}` };
+  });
 }

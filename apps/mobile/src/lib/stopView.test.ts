@@ -1,4 +1,4 @@
-import { couldntUpdateLabel, isStale, timesGrey, lineCodeFromDataMall, loadGlyph, stopTitle, updatedLabel } from './stopView';
+import { couldntUpdateLabel, isStale, timesGrey, lineCodeFromDataMall, loadGlyph, stopTitle, updatedLabel, rowLabels } from './stopView';
 
 const stop = { code: '83139', name: 'Blk 1', road: 'Some Rd', lat: 1, lng: 1 };
 
@@ -55,4 +55,28 @@ describe('timesGrey', () => {
   it('is false when fresh and no error', () => expect(timesGrey(1000, 0, undefined)).toBe(false));
   it('is true on error', () => expect(timesGrey(1000, 0, new Error('x'))).toBe(true));
   it('is true when stale', () => expect(timesGrey(130_000, 0, undefined)).toBe(true));
+});
+
+describe('rowLabels', () => {
+  const stopsList = [
+    { code: '52009', name: 'Toa Payoh Int', road: 'Lor 6 Toa Payoh', lat: 1.33, lng: 103.85 },
+    { code: '84009', name: 'Bedok Int', road: 'Bedok Nth Dr', lat: 1.32, lng: 103.93 },
+  ];
+  const row = (service: string, destination?: string) => ({ service, operator: 'SBST', destination, next: [], operating: true });
+
+  it('gives unique keys and names the destination only for a service listed twice', () => {
+    const out = rowLabels([row('155', '52009'), row('155', '84009'), row('10', '75009')], stopsList);
+    expect(new Set(out.map((o) => o.key)).size).toBe(3);
+    expect(out.map((o) => o.to)).toEqual(['Toa Payoh Int', 'Bedok Int', undefined]);
+  });
+
+  it('falls back to the stop code when the destination is not in the stop list', () => {
+    expect(rowLabels([row('155', '99999'), row('155', '84009')], stopsList)[0].to).toBe('Stop 99999');
+  });
+
+  it('gives unique keys even when duplicates have no destination', () => {
+    const out = rowLabels([row('155'), row('155')], stopsList);
+    expect(out[0].key).not.toBe(out[1].key);
+    expect(out.map((o) => o.to)).toEqual([undefined, undefined]);
+  });
 });

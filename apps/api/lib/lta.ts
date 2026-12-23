@@ -22,9 +22,11 @@ export function normaliseArrivals(raw: any, fetchedAt: string): ArrivalsResponse
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const services: ServiceArrivals[] = (raw?.Services ?? []).map((s: any) => {
     const next: NextBus[] = [];
+    let destination: string | undefined;
     for (const slot of SLOTS) {
       const b = s[slot];
       if (!b || !b.EstimatedArrival) continue;
+      if (destination === undefined && b.DestinationCode) destination = String(b.DestinationCode);
       next.push({
         eta: b.EstimatedArrival,
         load: b.Load as Load,
@@ -32,7 +34,7 @@ export function normaliseArrivals(raw: any, fetchedAt: string): ArrivalsResponse
         type: b.Type,
       });
     }
-    return { service: String(s.ServiceNo), operator: String(s.Operator ?? ""), next };
+    return { service: String(s.ServiceNo), operator: String(s.Operator ?? ""), ...(destination ? { destination } : {}), next };
   });
   services.sort((a, b) => compareService(a.service, b.service));
   return { stop: String(raw?.BusStopCode ?? ""), fetchedAt, services };

@@ -9,6 +9,11 @@ import disrupted from "./fixtures/alerts-disrupted.json";
 const t = "2026-12-20T00:00:00Z";
 
 describe("normaliseArrivals", () => {
+  it("keeps each service's destination stop code as a string", () => {
+    const r = normaliseArrivals(full, t);
+    expect(r.services.find((s) => s.service === "15")?.destination).toBe("77009");
+    expect(r.services.find((s) => s.service === "961M")?.destination).toBe("28009");
+  });
   it("drops empty NextBus entries", () => {
     const r = normaliseArrivals(sparse, t);
     expect(r.stop).toBe("01012");

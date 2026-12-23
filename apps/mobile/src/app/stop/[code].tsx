@@ -7,7 +7,7 @@ import { ServiceRow } from '../../components/ServiceRow';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useFavourites } from '../../hooks/useFavourites';
 import { useNow } from '../../hooks/useNow';
-import { isStale, stopTitle, updatedLabel } from '../../lib/stopView';
+import { isStale, rowLabels, stopTitle, updatedLabel } from '../../lib/stopView';
 
 export default function StopRoute() {
   const { code } = useLocalSearchParams<{ code: string }>();
@@ -25,6 +25,7 @@ function StopScreen({ code }: { code: string }) {
   const saved = isSaved(code);
   const stale = isStale(now, lastSuccess);
   const rows = data ? mergeServices(data.services, stopServices[code]) : [];
+  const labels = rowLabels(rows, stops);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -56,8 +57,10 @@ function StopScreen({ code }: { code: string }) {
       </View>
       <FlatList
         data={rows}
-        keyExtractor={(r) => r.service}
-        renderItem={({ item }) => <ServiceRow row={item} now={now} stale={stale} />}
+        keyExtractor={(r, i) => labels[i]?.key ?? `${r.service}|${i}`}
+        renderItem={({ item, index }) => (
+          <ServiceRow row={item} now={now} stale={stale} to={labels[index]?.to} />
+        )}
         ListHeaderComponent={<AlertBanner />}
         ListEmptyComponent={
           <Text style={[styles.empty, { color: p.mute }]}>

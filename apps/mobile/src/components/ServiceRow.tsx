@@ -2,7 +2,7 @@ import { StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { etaLabel, theme, type ServiceRow as Row } from '@transport/shared';
 import { loadGlyph } from '../lib/stopView';
 
-export function ServiceRow({ row, now, stale }: { row: Row; now: number; stale: boolean }) {
+export function ServiceRow({ row, now, stale, to }: { row: Row; now: number; stale: boolean; to?: string }) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const buses = row.operating
     ? row.next
@@ -12,7 +12,14 @@ export function ServiceRow({ row, now, stale }: { row: Row; now: number; stale: 
   const wheelchair = buses.some((x) => x.bus.wheelchair);
   return (
     <View style={[styles.row, { borderBottomColor: p.line }]}>
-      <Text style={[styles.service, { color: p.ink }]}>{row.service}</Text>
+      <View style={styles.serviceCol}>
+        <Text style={[styles.service, { color: p.ink }]}>{row.service}</Text>
+        {to ? (
+          <Text style={[styles.to, { color: p.mute }]} numberOfLines={2}>
+            → {to}
+          </Text>
+        ) : null}
+      </View>
       {buses.length === 0 ? (
         <Text style={[styles.idle, { color: p.mute }]}>{row.operating ? 'No estimate' : 'Not operating now'}</Text>
       ) : (
@@ -31,7 +38,9 @@ export function ServiceRow({ row, now, stale }: { row: Row; now: number; stale: 
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth },
-  service: { width: 64, fontSize: 20, fontWeight: '700' },
+  serviceCol: { width: 96 },
+  service: { fontSize: 20, fontWeight: '700' },
+  to: { fontSize: 12 },
   times: { flex: 1, flexDirection: 'row', gap: 16, alignItems: 'center', flexWrap: 'wrap' },
   time: { fontSize: 17, fontVariant: ['tabular-nums'] },
   idle: { flex: 1, fontSize: 15 },
