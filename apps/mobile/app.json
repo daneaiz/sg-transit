@@ -8,7 +8,10 @@
     "scheme": "transport",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "sg.transportapp.dev"
+      "bundleIdentifier": "sg.transportapp.dev",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
