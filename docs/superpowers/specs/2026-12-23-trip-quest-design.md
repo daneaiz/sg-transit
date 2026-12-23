@@ -59,6 +59,8 @@ badges fun enough to keep doing it. The existing arrival-time features keep work
 
 ## Anti-goals
 
+- Must not award points for a ride the phone has no sign of: boarding needs movement (see Riding).
+
 - Must not make the existing app worse: Nearby, Map and My stops behave as today.
 - Must not drain the battery: no background location tracking.
 - Must not lose a trip in progress or the collection because of a crash, a storage read failure
@@ -146,7 +148,19 @@ New `GET /api/onemap/trip?from=lat,lng&to=lat,lng` in `apps/api`:
 
 - State machine per leg: **waiting** (bus or train leg not yet boarded) → **riding** → **leg done**.
   Walking legs go straight to riding when reached and finish by time or by location near their end.
-- "I've boarded bus N" / "I've boarded the train" moves waiting to riding and stamps the time.
+- "I've boarded bus N" / "I've boarded the train" moves waiting to riding. **The owner decided the
+  button is only active once the vehicle is moving faster than walking speed.** While waiting, the
+  app watches location (foreground only) and enables the button when:
+  - speed is over 10 km/h for at least 10 seconds, starting within 300 m of the leg's boarding
+    stop (my thresholds), or
+  - for MRT/LRT legs only: the location fix is lost within 5 minutes of being within 300 m of the
+    boarding station, meaning the person went underground (my call; the phone cannot measure speed
+    in a tunnel).
+  The leg's boarding time is set to when the movement began (or the fix was lost), not to the tap,
+  so tapping late loses nothing. Until then the button shows as inactive with the hint
+  "Activates once the bus starts moving" (or "...the train").
+- Location off or not allowed: the button works without the check, but the trip earns no points,
+  and the trip screens show "Turn on location to earn points". (My call.)
 - Stop identity: bus stops by their 5-digit code; MRT/LRT stations by station name, so an
   interchange such as Paya Lebar (EW8/CC9) is one station. (My call.)
 - Position: as in approach 3. Snap a good location fix (accuracy 50 m or better, under 30 s old) to
