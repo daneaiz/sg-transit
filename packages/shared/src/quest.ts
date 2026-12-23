@@ -98,7 +98,8 @@ export function closeTrip(c: Collection, entry: TripLogEntry, finishBonus: boole
 
 export type Badge = { id: string; name: string; how: string; test: (c: Collection) => boolean };
 
-const finishedTrips = (c: Collection) => c.trips.filter((t) => t.finished);
+// Trips that earned no points (location off) count towards no badge.
+const finishedTrips = (c: Collection) => c.trips.filter((t) => t.finished && !t.noPoints);
 
 export const BADGES: Badge[] = [
   { id: "first", name: "First trip", how: "Finish a trip", test: (c) => finishedTrips(c).length >= 1 },

@@ -181,6 +181,13 @@ describe("BADGES", () => {
     expect(earned(collection({ trips: trips(5) }))).toEqual(["first", "regular"]);
   });
 
+  it("counts no trip that earned no points", () => {
+    const trip = entry({ legs: ["bus:10", "mrt:EW"], points: 0, noPoints: true });
+    let c = emptyCollection();
+    for (let at = 0; at < 5; at++) c = closeTrip(c, trip, false);
+    expect(c.badges).toEqual([]);
+  });
+
   it("needs one finished trip with both bus and MRT", () => {
     const both = ["bus:10", "mrt:EW"];
     expect(earned(collection({ trips: [entry({ legs: both })] }))).toContain("both");
