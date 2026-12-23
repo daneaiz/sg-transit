@@ -13,3 +13,18 @@ export type AlertsResponse = {
 };
 export type PlaceResult = { building: string; address: string; postcode: string; lat: number; lng: number };
 export type ServiceRow = ServiceArrivals & { operating: boolean };
+export type TripMode = "bus" | "mrt" | "walk";
+/** km: distance along the leg from its first stop. code: bus stop or station code, "" if none. */
+export type TripStop = { code: string; name: string; lat: number; lng: number; km: number };
+/** Walk legs have service "" and stops [start, end]. line: [lat, lng] pairs. towards: the alighting stop's name. */
+export type TripLeg = {
+  mode: TripMode;
+  service: string;
+  towards: string;
+  minutes: number;
+  km: number;
+  line: [number, number][];
+  stops: TripStop[];
+};
+export type TripPlan = { minutes: number; walkMinutes: number; changes: number; legs: TripLeg[] };
+export type TripPlansResponse = { plans: TripPlan[] };

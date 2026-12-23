@@ -57,24 +57,23 @@ export async function search(query) {
   }));
 }
 
+/** A moment as Singapore time: a Date to read with UTC getters. */
+const toSingapore = (ms) => new Date(ms + 8 * 3600 * 1000);
+const pad = (n) => String(n).padStart(2, "0");
+/** OneMap's MM-DD-YYYY date, from a Singapore-shifted Date. */
+const oneMapDate = (sg) => `${pad(sg.getUTCMonth() + 1)}-${pad(sg.getUTCDate())}-${sg.getUTCFullYear()}`;
+
 /** Next weekday (Mon–Fri) at 08:30 Singapore time, as OneMap's MM-DD-YYYY and HH:MM:SS. */
 function morningCommute() {
-  const sg = new Date(Date.now() + 8 * 3600 * 1000); // shift to SGT, read with UTC getters
+  const sg = toSingapore(Date.now());
   do sg.setUTCDate(sg.getUTCDate() + 1);
   while (sg.getUTCDay() === 0 || sg.getUTCDay() === 6);
-  const p = (n) => String(n).padStart(2, "0");
-  return { date: `${p(sg.getUTCMonth() + 1)}-${p(sg.getUTCDate())}-${sg.getUTCFullYear()}`, time: "08:30:00" };
+  return { date: oneMapDate(sg), time: "08:30:00" };
 }
 
-/**
- * Public transport route for a weekday morning commute.
- * @param {{ lat: number, lng: number }} from
- * @param {{ lat: number, lng: number }} to
- * @returns {Promise<import("./onemap").Commute | null>}
- */
-export async function route(from, to) {
+/** Fetches OneMap public transport itineraries leaving at the given Singapore date and time. */
+async function itineraries(from, to, { date, time }, count) {
   const token = await getToken();
-  const { date, time } = morningCommute();
   const url = new URL(`${BASE}/public/routingsvc/route`);
   url.search = new URLSearchParams({
     start: `${from.lat},${from.lng}`,
@@ -84,17 +83,29 @@ export async function route(from, to) {
     time,
     mode: "TRANSIT",
     maxWalkDistance: "1000",
-    numItineraries: "1",
+    numItineraries: String(count),
   }).toString();
   const res = await fetch(url, { headers: { Authorization: token } });
   if (res.status === 401 || res.status === 403) cached = null;
   if (!res.ok) throw new Error(`OneMap route failed (${res.status})`);
-  const it = (await res.json()).plan?.itineraries?.[0];
+  return (await res.json()).plan?.itineraries ?? [];
+}
+
+// "MACPHERSON MRT STATION" → "MacPherson"; bus stop names are kept as given, in title case.
+const stationName = (name) => titleCase(String(name ?? "").replace(/\s+(MRT|LRT)\s+STATION$/i, ""));
+
+/**
+ * Public transport route for a weekday morning commute.
+ * @param {{ lat: number, lng: number }} from
+ * @param {{ lat: number, lng: number }} to
+ * @returns {Promise<import("./onemap").Commute | null>}
+ */
+export async function route(from, to) {
+  const [it] = await itineraries(from, to, morningCommute(), 1);
   if (!it) return null;
   const modes = new Set(["WALK", "BUS", "SUBWAY", "TRAM"]);
-  // "MACPHERSON MRT STATION" → "MacPherson"; bus stop names are kept as given, in title case.
   const place = (p) => ({
-    name: titleCase(String(p?.name ?? "").replace(/\s+(MRT|LRT)\s+STATION$/i, "")),
+    name: stationName(p?.name),
     code: p?.stopCode && /^[A-Z]{2}\d+$/.test(p.stopCode) ? p.stopCode : "",
   });
   return {
@@ -108,6 +119,151 @@ export async function route(from, to) {
       ...(l.mode === "WALK" ? {} : { from: place(l.from), to: place(l.to), stops: (l.intermediateStops?.length ?? 0) + 1 }),
     })),
   };
+}
+
+/**
+ * Decodes a Google encoded polyline (precision 5) into [lat, lng] pairs.
+ * @param {string} s
+ * @returns {[number, number][]}
+ */
+export function decodePolyline(s) {
+  const points = [];
+  let i = 0;
+  let lat = 0;
+  let lng = 0;
+  const next = () => {
+    let value = 0;
+    let shift = 0;
+    let chunk;
+    do {
+      chunk = s.charCodeAt(i++) - 63;
+      value |= (chunk & 0x1f) << shift;
+      shift += 5;
+    } while (chunk >= 0x20);
+    return value & 1 ? ~(value >> 1) : value >> 1;
+  };
+  while (i < s.length) {
+    lat += next();
+    lng += next();
+    points.push([lat / 1e5, lng / 1e5]);
+  }
+  return points;
+}
+
+/** Straight-line distance in metres. Kept here so this file stays runnable by plain Node. */
+function metres([lat1, lng1], [lat2, lng2]) {
+  const rad = Math.PI / 180;
+  const h =
+    Math.sin(((lat2 - lat1) * rad) / 2) ** 2 +
+    Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(((lng2 - lng1) * rad) / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+// A stop this close to the line is beside it: take that pass, not a later one.
+const BESIDE_M = 50;
+
+/**
+ * How far along the line (metres) each point lies. Each is searched for from the previous one onwards,
+ * stopping at the first pass beside it, so a loop's later pass is never picked.
+ */
+function alongLine(line, points) {
+  let from = { segment: 0, t: 0, along: 0 };
+  let startOfSegment = 0; // metres from the start of the line to the start of from.segment
+  return points.map((p) => {
+    const scale = Math.cos((p[0] * Math.PI) / 180); // degrees of longitude are shorter than of latitude
+    let best = null;
+    let bestStart = startOfSegment;
+    let start = startOfSegment;
+    for (let segment = from.segment; segment < line.length - 1; segment++) {
+      const a = line[segment];
+      const b = line[segment + 1];
+      const dy = b[0] - a[0];
+      const dx = (b[1] - a[1]) * scale;
+      const length = metres(a, b);
+      const squared = dx * dx + dy * dy;
+      let t = squared ? ((p[0] - a[0]) * dy + (p[1] - a[1]) * scale * dx) / squared : 0;
+      t = Math.min(1, Math.max(segment === from.segment ? from.t : 0, t));
+      const d = metres(p, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+      if (!best || d < best.d) {
+        best = { segment, t, d, along: start + t * length };
+        bestStart = start;
+      } else if (best.d <= BESIDE_M && d > BESIDE_M) {
+        break;
+      }
+      start += length;
+    }
+    if (best) {
+      from = best;
+      startOfSegment = bestStart;
+    }
+    return from.along;
+  });
+}
+
+const TRIP_MODES = { WALK: "walk", BUS: "bus", SUBWAY: "mrt" }; // OneMap reports LRT as SUBWAY
+
+const wholeMinutes = (seconds) => Math.max(1, Math.ceil(seconds / 60));
+
+/** One OneMap leg as a TripLeg, or null when it cannot be followed stop by stop. */
+function tripLeg(leg) {
+  const mode = TRIP_MODES[leg.mode];
+  const line = decodePolyline(leg.legGeometry?.points ?? "");
+  const places = [leg.from, ...(mode === "walk" ? [] : (leg.intermediateStops ?? [])), leg.to];
+  const usable = (p) => Number.isFinite(p?.lat) && Number.isFinite(p?.lon) && (mode === "walk" || p.stopCode);
+  if (!mode || line.length < 2 || !Number.isFinite(leg.distance) || !places.every(usable)) return null;
+
+  const km = leg.distance / 1000;
+  const along = alongLine(line, places.map((p) => [p.lat, p.lon]));
+  const span = along[along.length - 1] - along[0];
+  const stops = places.map((p, i) => ({
+    code: p.stopCode ?? "",
+    name: stationName(p.name),
+    lat: p.lat,
+    lng: p.lon,
+    // The first stop is the start of the leg and the last one its end, whatever the line says.
+    km: i === 0 ? 0 : i === places.length - 1 || !span ? km : ((along[i] - along[0]) / span) * km,
+  }));
+  return {
+    mode,
+    service: mode === "walk" ? "" : (leg.route ?? ""),
+    towards: stops[stops.length - 1].name,
+    minutes: wholeMinutes(leg.duration),
+    km,
+    line,
+    stops,
+  };
+}
+
+/**
+ * Trip plans from a OneMap routing answer. A plan with any leg that cannot be followed is left out.
+ * @param {unknown} json
+ * @returns {import("@transport/shared").TripPlan[]}
+ */
+export function parseTripPlans(json) {
+  return (json?.plan?.itineraries ?? []).flatMap((it) => {
+    const legs = it.legs.map(tripLeg);
+    if (!legs.length || legs.includes(null)) return [];
+    const rides = legs.filter((l) => l.mode !== "walk").length;
+    return [{
+      minutes: wholeMinutes(it.duration),
+      walkMinutes: Math.round(it.walkTime / 60),
+      changes: Math.max(0, rides - 1),
+      legs,
+    }];
+  });
+}
+
+/**
+ * Up to 3 ways to make a trip by public transport, leaving now.
+ * @param {{ lat: number, lng: number }} from
+ * @param {{ lat: number, lng: number }} to
+ * @param {Date} [now]
+ */
+export async function tripPlans(from, to, now = new Date()) {
+  const sg = toSingapore(now.getTime());
+  const time = `${pad(sg.getUTCHours())}:${pad(sg.getUTCMinutes())}:${pad(sg.getUTCSeconds())}`;
+  const found = await itineraries(from, to, { date: oneMapDate(sg), time }, 3);
+  return parseTripPlans({ plan: { itineraries: found } });
 }
 
 const KEEP = new Set(["MRT", "LRT", "NUS", "SMU", "ITE", "CBD", "HDB", "PLQ", "MBFC", "OUE", "SGH", "NTU"]);

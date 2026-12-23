@@ -1,3 +1,5 @@
+import type { TripPlan } from "@transport/shared";
+
 export type OneMapResult = { building: string; address: string; postcode: string; lat: number; lng: number };
 export function getToken(): Promise<string>;
 export function search(query: string): Promise<OneMapResult[]>;
@@ -13,3 +15,6 @@ export type CommuteLeg = {
 };
 export type Commute = { minutes: number; walkMinutes: number; transfers: number; legs: CommuteLeg[] };
 export function route(from: { lat: number; lng: number }, to: { lat: number; lng: number }): Promise<Commute | null>;
+export function decodePolyline(s: string): [number, number][];
+export function parseTripPlans(json: unknown): TripPlan[];
+export function tripPlans(from: { lat: number; lng: number }, to: { lat: number; lng: number }, now?: Date): Promise<TripPlan[]>;

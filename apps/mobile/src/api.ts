@@ -1,4 +1,11 @@
-import type { AlertsResponse, ArrivalsResponse, PlaceResult } from '@transport/shared';
+import type {
+  AlertsResponse,
+  ArrivalsResponse,
+  PlaceResult,
+  Point,
+  TripPlan,
+  TripPlansResponse,
+} from '@transport/shared';
 
 // Read lazily so a missing value shows up as a normal error state, not an import-time crash.
 function baseUrl(): string {
@@ -28,4 +35,6 @@ export const api = {
   alerts: () => get<AlertsResponse>('/api/lta/alerts'),
   searchPlaces: async (q: string) =>
     (await get<{ results: PlaceResult[] }>(`/api/onemap/search?q=${encodeURIComponent(q)}`)).results,
+  tripPlans: async (from: Point, to: Point): Promise<TripPlan[]> =>
+    (await get<TripPlansResponse>(`/api/onemap/trip?from=${from.lat},${from.lng}&to=${to.lat},${to.lng}`)).plans,
 };
