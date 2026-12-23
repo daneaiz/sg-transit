@@ -1,0 +1,242 @@
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { useCallback, useEffect, useState, type ComponentType } from 'react';
+import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import {
+  boardingStep, lineColor, pointAtKm, theme,
+  type ActiveTrip, type BoardingState, type Fix,
+} from '@transport/shared';
+import { questStore, useQuest } from '../../hooks/useQuest';
+import { useTripLocation } from '../../hooks/useTripLocation';
+import {
+  advanceLabel, boardHint, currentKm, followBearing, rideButtons, rideSummary, timelineStops, UNDERGROUND_NOTE,
+} from '../../lib/rideView';
+import { LegChip } from './LegChip';
+import { LocationBanner } from './LocationBanner';
+import { StopTimeline } from './StopTimeline';
+import { Toast } from './Toast';
+import type { TripMapLabel, TripMapProps } from './TripMap';
+
+// Expo Go has no MapLibre native code, and importing MapLibre there crashes at load: list only there.
+const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+const TripMap: ComponentType<TripMapProps> | null = inExpoGo
+  ? null
+  : // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('./TripMap').default;
+
+/** The machine's clock: catches the time estimate up, ends walks and expires old trips. */
+const TICK_MS = 5000;
+/** The boarding gate's clock, so a lost fix can still count as going underground. Local only. */
+const BOARDING_MS = 1000;
+
+const waitingVehicle = (t: ActiveTrip) => t.plan.legs[t.leg].mode !== 'walk' && t.legs[t.leg].status === 'waiting';
+
+export function RideView() {
+  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const { trip, collection, dispatch, lastToast } = useQuest();
+  const location = useTripLocation(true);
+  const { fix, state } = location;
+  const [now, setNow] = useState(() => Date.now());
+  const [menu, setMenu] = useState(false);
+  // The boarding gate for the leg it was started on; a new leg starts it afresh.
+  const [boarding, setBoarding] = useState<{ leg: number; s: BoardingState }>({ leg: -1, s: {} });
+
+  const stepBoarding = useCallback((f: Fix | null, at: number) => {
+    const t = questStore.getTrip();
+    if (!t || !waitingVehicle(t)) return;
+    const leg = t.plan.legs[t.leg];
+    setBoarding((b) => ({ leg: t.leg, s: boardingStep(b.leg === t.leg ? b.s : {}, leg, f, at) }));
+  }, []);
+
+  useEffect(() => {
+    void dispatch({ type: 'tick', now: Date.now() }); // catch up at once after the app was closed
+    const tick = setInterval(() => void dispatch({ type: 'tick', now: Date.now() }), TICK_MS);
+    const clock = setInterval(() => {
+      const at = Date.now();
+      setNow(at);
+      stepBoarding(null, at);
+    }, BOARDING_MS);
+    return () => {
+      clearInterval(tick);
+      clearInterval(clock);
+    };
+  }, [dispatch, stepBoarding]);
+
+  useEffect(() => {
+    if (!fix) return;
+    const at = Date.now();
+    void dispatch({ type: 'fix', fix, now: at });
+    stepBoarding(fix, at);
+  }, [fix, dispatch, stepBoarding]);
+
+  if (!trip) return null;
+
+  const leg = trip.plan.legs[trip.leg];
+  const gate = boarding.leg === trip.leg ? boarding.s : {};
+  const granted = state === 'granted';
+  // Without (precise) location there is nothing to check: the button works and the trip earns nothing.
+  const boardingReady = granted ? gate.evidence !== undefined : state !== 'unknown';
+  const summary = rideSummary(trip, collection, boardingReady);
+  const buttons = rideButtons(trip, now);
+  const km = currentKm(trip, now);
+  const marker = pointAtKm(leg, km);
+  const color = leg.mode === 'mrt' ? lineColor(leg.service) : leg.mode === 'bus' ? theme.accent : p.mute;
+  const earnsNothing = state === 'ask' || state === 'denied' || state === 'imprecise';
+
+  const board = () => {
+    const ev = granted ? gate.evidence : undefined;
+    void dispatch(ev
+      ? { type: 'board', at: ev.at, evidence: ev.kind }
+      : { type: 'board', at: Date.now(), evidence: 'none' });
+  };
+
+  const labels: TripMapLabel[] = [];
+  const addLabel = (key: string, name: string, at: { lat: number; lng: number }) => {
+    if (!labels.some((l) => l.at.lat === at.lat && l.at.lng === at.lng)) labels.push({ key, name, at });
+  };
+  if (leg.mode !== 'walk') {
+    const next = leg.stops[Math.min(trip.legs[trip.leg].status === 'waiting' ? 0 : trip.legs[trip.leg].reached + 1,
+      leg.stops.length - 1)];
+    addLabel('next', next.name, next);
+  }
+  const legEnd = leg.stops[leg.stops.length - 1];
+  const lastLeg = trip.plan.legs[trip.plan.legs.length - 1];
+  const tripEnd = lastLeg.stops[lastLeg.stops.length - 1];
+  if (legEnd) addLabel('leg-end', legEnd.name, legEnd);
+  if (tripEnd) addLabel('trip-end', trip.to, tripEnd);
+
+  return (
+    <View style={[styles.fill, { backgroundColor: p.bg }]}>
+      <LocationBanner state={state} onAllow={location.request} />
+
+      <View style={[styles.header, { borderBottomColor: p.line }]}>
+        <View style={styles.headerTop}>
+          <LegChip leg={leg} />
+          <Text style={[styles.towards, { color: p.mute }]} numberOfLines={1}>
+            to {leg.mode === 'walk' && trip.leg === trip.plan.legs.length - 1 ? trip.to : leg.towards}
+          </Text>
+          <Pressable
+            onPress={() => setMenu(!menu)}
+            accessibilityRole="button"
+            accessibilityLabel="Trip menu"
+            hitSlop={8}
+            style={styles.menuButton}
+          >
+            <Text style={{ color: p.ink, fontSize: 20, fontWeight: '700' }}>⋯</Text>
+          </Pressable>
+        </View>
+        <Text style={{ color: p.mute }}>{summary.nextLabel}</Text>
+        <Text style={[styles.next, { color: p.ink }]} numberOfLines={1}>{summary.nextName}</Text>
+        <Text style={{ color: p.ink }}>
+          {summary.kmSoFar.toFixed(1)} km · {summary.pointsSoFar} points
+        </Text>
+        {earnsNothing ? <Text style={{ color: p.mute }}>Turn on location to earn points</Text> : null}
+        {menu ? (
+          <View style={[styles.menu, { backgroundColor: p.panel, borderColor: p.line }]}>
+            <Pressable
+              onPress={() => {
+                setMenu(false);
+                void dispatch({ type: 'endHere', now: Date.now() });
+              }}
+              accessibilityRole="button"
+              style={styles.menuItem}
+            >
+              <Text style={{ color: p.ink, fontWeight: '600' }}>End trip here</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+
+      {TripMap ? (
+        <View style={styles.map}>
+          <TripMap
+            plan={trip.plan}
+            legIndex={trip.leg}
+            marker={marker}
+            bearing={followBearing(leg, km, fix, now)}
+            labels={labels}
+          />
+        </View>
+      ) : null}
+
+      {summary.underground ? (
+        <Text style={[styles.note, { color: p.mute, backgroundColor: p.panel }]}>{UNDERGROUND_NOTE}</Text>
+      ) : null}
+
+      <View style={TripMap ? styles.timelineWithMap : styles.fill}>
+        <StopTimeline stops={timelineStops(trip, collection)} color={color} />
+      </View>
+
+      <View style={[styles.actions, { borderTopColor: p.line }]}>
+        {summary.boardText !== null ? (
+          <>
+            <ActionButton label={summary.boardText} enabled={summary.boardEnabled} onPress={board} />
+            {!summary.boardEnabled && granted ? (
+              <Text style={[styles.hint, { color: p.mute }]}>{boardHint(leg)}</Text>
+            ) : null}
+          </>
+        ) : null}
+        {buttons.riding ? (
+          <>
+            {buttons.showMyStop ? (
+              <ActionButton
+                label="This is my stop"
+                enabled
+                onPress={() => void dispatch({ type: 'myStop', now: Date.now() })}
+              />
+            ) : null}
+            <ActionButton
+              label={advanceLabel(leg)}
+              enabled={buttons.canNext}
+              secondary={buttons.showMyStop}
+              onPress={() => void dispatch({ type: 'nextStop', now: Date.now() })}
+            />
+            {__DEV__ ? (
+              <ActionButton label="Fast-forward" enabled secondary onPress={() => void dispatch({ type: 'devAdvance' })} />
+            ) : null}
+          </>
+        ) : null}
+      </View>
+
+      <Toast text={lastToast} />
+    </View>
+  );
+}
+
+function ActionButton({ label, enabled, secondary, onPress }: {
+  label: string; enabled: boolean; secondary?: boolean; onPress(): void;
+}) {
+  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const fill = secondary ? 'transparent' : enabled ? theme.accent : p.line;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!enabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !enabled }}
+      style={[styles.button, { backgroundColor: fill, borderColor: secondary ? p.line : fill, opacity: enabled ? 1 : 0.6 }]}
+    >
+      <Text style={[styles.buttonText, { color: secondary ? p.ink : enabled ? '#fff' : p.mute }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  header: { paddingHorizontal: 16, paddingVertical: 10, gap: 2, borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 2 },
+  headerTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  towards: { flex: 1 },
+  menuButton: { paddingHorizontal: 8 },
+  menu: {
+    position: 'absolute', top: 40, right: 12, borderWidth: 1, borderRadius: theme.radius, elevation: 4,
+    shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
+  },
+  menuItem: { paddingHorizontal: 16, paddingVertical: 12 },
+  next: { fontSize: 20, fontWeight: '700' },
+  map: { flex: 3 },
+  note: { paddingHorizontal: 16, paddingVertical: 6, fontSize: 13 },
+  timelineWithMap: { flex: 2 },
+  actions: { padding: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  hint: { textAlign: 'center', fontSize: 13 },
+  button: { paddingVertical: 14, borderRadius: 10, borderWidth: 1, alignItems: 'center' },
+  buttonText: { fontWeight: '700', fontSize: 16 },
+});

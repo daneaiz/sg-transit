@@ -1,0 +1,175 @@
+import {
+  emptyCollection, startTrip, tripStep,
+  type ActiveTrip, type Collection, type Fix, type TripEvent, type TripLeg, type TripMode, type TripStop,
+} from '@transport/shared';
+import {
+  advanceLabel, boardHint, currentKm, followBearing, legBounds, rideSummary, timelineStops, tripLinesGeoJSON,
+} from './rideView';
+
+// Stops 1 km apart heading north from (1.30, 103.80).
+const KM_LAT = 1 / 111.195;
+const stop = (code: string, name: string, km: number): TripStop =>
+  ({ code, name, lat: 1.3 + km * KM_LAT, lng: 103.8, km });
+const leg = (mode: TripMode, service: string, names: string[], minutes = 10): TripLeg => {
+  const stops = names.map((n, i) => stop(mode === 'bus' ? `0${i}00${i}` : '', n, i));
+  return {
+    mode, service, minutes, towards: names[names.length - 1], km: names.length - 1,
+    line: stops.map((s) => [s.lat, s.lng]), stops,
+  };
+};
+const bus = leg('bus', '155', ['A', 'B', 'C', 'D']);
+const mrt = leg('mrt', 'EW', ['Paya Lebar', 'Eunos', 'Kembangan']);
+const walk = leg('walk', '', ['Kembangan', 'Home'], 5);
+const plan = (...legs: TripLeg[]) => ({ minutes: 30, walkMinutes: 5, changes: legs.length - 1, legs });
+
+const T0 = 1_000_000;
+const run = (t: ActiveTrip, ...events: TripEvent[]) =>
+  events.reduce<ActiveTrip>((acc, e) => tripStep(acc, e).trip!, t);
+const start = (c: Collection = emptyCollection(), ...legs: TripLeg[]) =>
+  startTrip(plan(...(legs.length ? legs : [bus, mrt, walk])), 'Home', T0, c);
+
+describe('rideSummary', () => {
+  it('offers to board the waiting bus by its number', () => {
+    const s = rideSummary(start(), emptyCollection(), false);
+    expect(s.boardText).toBe("I've boarded bus 155");
+    expect(s.boardEnabled).toBe(false);
+    expect(s.nextLabel).toBe('Board at');
+    expect(s.nextName).toBe('A');
+  });
+
+  it('enables boarding once the caller says it is ready', () => {
+    expect(rideSummary(start(), emptyCollection(), true).boardEnabled).toBe(true);
+  });
+
+  it('offers to board the train on an MRT leg', () => {
+    const s = rideSummary(start(emptyCollection(), mrt), emptyCollection(), false);
+    expect(s.boardText).toBe("I've boarded the train");
+    expect(s.underground).toBe(false);
+  });
+
+  it('has no board button while riding, and names the next stop', () => {
+    const t = run(start(), { type: 'board', at: T0, evidence: 'moving' });
+    const s = rideSummary(t, emptyCollection(), true);
+    expect(s.boardText).toBeNull();
+    expect(s.boardEnabled).toBe(false);
+    expect(s.nextLabel).toBe('Next stop');
+    expect(s.nextName).toBe('B');
+  });
+
+  it('counts awarded legs plus what the current leg has earned so far', () => {
+    let t = run(start(), { type: 'board', at: T0, evidence: 'moving' });
+    // Ride the bus to its end: 3 km × 5 + 3 new stops × 3 + first ride 30 = 54.
+    t = run(t, { type: 'devAdvance' }, { type: 'devAdvance' }, { type: 'myStop', now: T0 + 60_000 });
+    expect(t.legs[0].award?.points).toBe(54);
+    // One station into the train: 1 km × 2 + 1 new station × 3 + first ride 30 + change 20 = 55.
+    t = run(t, { type: 'board', at: T0 + 120_000, evidence: 'moving' }, { type: 'devAdvance' });
+    const s = rideSummary(t, emptyCollection(), false);
+    expect(s.pointsSoFar).toBe(54 + 55);
+    expect(s.kmSoFar).toBe(4);
+    expect(s.nextLabel).toBe('Next station');
+    expect(s.nextName).toBe('Kembangan');
+  });
+
+  it('does not count again stops the collection already has', () => {
+    const c: Collection = { ...emptyCollection(), seen: ['bus:01001'], rode: ['bus:155'] };
+    const t = run(start(c), { type: 'board', at: T0, evidence: 'moving' }, { type: 'devAdvance' });
+    // 1 km × 5, stop B already seen, already rode 155.
+    expect(rideSummary(t, c, false).pointsSoFar).toBe(5);
+  });
+
+  it('shows no points when the trip earns none', () => {
+    const t = run(start(), { type: 'board', at: T0, evidence: 'none' }, { type: 'devAdvance' });
+    expect(rideSummary(t, emptyCollection(), false).pointsSoFar).toBe(0);
+  });
+
+  it('is underground while riding the train', () => {
+    const t = run(start(emptyCollection(), mrt), { type: 'board', at: T0, evidence: 'underground' });
+    expect(rideSummary(t, emptyCollection(), false).underground).toBe(true);
+  });
+
+  it('walks to the destination on the last leg', () => {
+    const s = rideSummary(start(emptyCollection(), walk), emptyCollection(), false);
+    expect(s).toMatchObject({ nextLabel: 'Walk to', nextName: 'Home', boardText: null, underground: false });
+  });
+});
+
+describe('boardHint and advanceLabel', () => {
+  it('uses the bus or train wording', () => {
+    expect(boardHint(bus)).toBe('Activates once the bus starts moving');
+    expect(boardHint(mrt)).toBe('Activates once the train starts moving');
+    expect(advanceLabel(bus)).toBe("I'm at the next stop");
+    expect(advanceLabel(mrt)).toBe("I'm at the next station");
+  });
+});
+
+describe('timelineStops', () => {
+  it('dims passed stops and tags new ones, counting a repeated stop once', () => {
+    const loop: TripLeg = { ...bus, stops: [...bus.stops.slice(0, 3), { ...bus.stops[1], km: 3 }] };
+    const c: Collection = { ...emptyCollection(), seen: ['bus:02002'] };
+    const t = run(start(c, loop), { type: 'board', at: T0, evidence: 'moving' }, { type: 'devAdvance' });
+    expect(timelineStops(t, c)).toEqual([
+      { name: 'A', passed: true, current: false, isNew: false },
+      { name: 'B', passed: false, current: true, isNew: true },
+      { name: 'C', passed: false, current: false, isNew: false },
+      { name: 'B', passed: false, current: false, isNew: false },
+    ]);
+  });
+
+  it('tags nothing on a trip that earns no points', () => {
+    const t = run(start(), { type: 'board', at: T0, evidence: 'none' });
+    expect(timelineStops(t, emptyCollection()).some((s) => s.isNew)).toBe(false);
+  });
+});
+
+describe('currentKm', () => {
+  it('is at the boarding stop while waiting', () => {
+    expect(currentKm(start(), T0 + 600_000)).toBe(0);
+  });
+
+  it('uses the furthest of the snapped km and the reached stop', () => {
+    const t = run(start(), { type: 'board', at: T0, evidence: 'moving' }, { type: 'devAdvance' });
+    expect(currentKm(t, T0)).toBe(1);
+    expect(currentKm({ ...t, legs: [{ ...t.legs[0], km: 1.4 }, ...t.legs.slice(1)] }, T0)).toBe(1.4);
+  });
+
+  it('moves along a walk by time', () => {
+    const t = start(emptyCollection(), walk);
+    expect(currentKm(t, T0 + 150_000)).toBeCloseTo(0.5);
+    expect(currentKm(t, T0 + 3_600_000)).toBe(1);
+  });
+});
+
+describe('followBearing', () => {
+  const fix = (speed: number | null, heading: number | null, accuracy = 10): Fix & { heading: number | null } =>
+    ({ lat: 1.3, lng: 103.8, accuracy, speed, at: T0, heading });
+
+  it('follows the GPS course when moving fast on a good fix', () => {
+    expect(followBearing(bus, 0.5, fix(5, 90), T0)).toBe(90);
+  });
+
+  it('falls back to the line direction when slow, poor, stale or without a heading', () => {
+    expect(followBearing(bus, 0.5, fix(2, 90), T0)).toBeCloseTo(0);
+    expect(followBearing(bus, 0.5, fix(5, 90, 80), T0)).toBeCloseTo(0);
+    expect(followBearing(bus, 0.5, fix(5, 90), T0 + 60_000)).toBeCloseTo(0);
+    expect(followBearing(bus, 0.5, fix(5, -1), T0)).toBeCloseTo(0);
+    expect(followBearing(bus, 0.5, null, T0)).toBeCloseTo(0);
+  });
+});
+
+describe('map data', () => {
+  it('draws every leg: bus in the accent, MRT in its line colour, walks dotted', () => {
+    const lines = tripLinesGeoJSON(plan(bus, mrt, walk));
+    expect(lines.features.map((f) => f.properties)).toEqual([
+      { kind: 'bus', color: '#00463c' },
+      { kind: 'mrt', color: '#009645' },
+      { kind: 'walk', color: '#5b6661' },
+    ]);
+    expect(lines.features[0].geometry.coordinates[0]).toEqual([103.8, 1.3]);
+  });
+
+  it('bounds a leg as west, south, east, north', () => {
+    const [w, s, e, n] = legBounds(bus);
+    expect([w, s, e]).toEqual([103.8, 1.3, 103.8]);
+    expect(n).toBeCloseTo(1.3 + 3 * KM_LAT);
+  });
+});

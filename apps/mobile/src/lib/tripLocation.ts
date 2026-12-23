@@ -15,12 +15,16 @@ export function permissionState(
   return p.status !== 'denied' && p.canAskAgain ? 'ask' : 'denied';
 }
 
-export function toFix({ coords, timestamp }: LocationObject): Fix {
+/** heading: the GPS course in degrees from north, or null when the phone does not know it. */
+export type TripFix = Fix & { heading: number | null };
+
+export function toFix({ coords, timestamp }: LocationObject): TripFix {
   return {
     lat: coords.latitude,
     lng: coords.longitude,
     accuracy: coords.accuracy ?? Infinity,
     speed: coords.speed === null || coords.speed < 0 ? null : coords.speed,
     at: timestamp,
+    heading: coords.heading === null || coords.heading < 0 ? null : coords.heading,
   };
 }

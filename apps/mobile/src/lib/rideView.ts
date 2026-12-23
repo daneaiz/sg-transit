@@ -1,0 +1,149 @@
+import {
+  bearingAt, canAdvance, isGoodFix, legAward, lineColor, seenKey, theme, timeIndex,
+  type ActiveTrip, type Collection, type Fix, type TripLeg, type TripPlan,
+} from '@transport/shared';
+
+// What the riding screen shows, worked out from the active trip. Pure, so it can be tested without a phone.
+
+export type RideSummary = {
+  nextLabel: string; nextName: string; kmSoFar: number; pointsSoFar: number; underground: boolean;
+  boardText: string | null; boardEnabled: boolean;
+};
+
+const isVehicle = (leg: TripLeg) => leg.mode !== 'walk';
+
+/**
+ * The header and board button. boardingReady: the caller's boarding gate has evidence, or location is not
+ * granted (then the trip boards without evidence and earns nothing).
+ */
+export function rideSummary(t: ActiveTrip, c: Collection, boardingReady: boolean): RideSummary {
+  const leg = t.plan.legs[t.leg], s = t.legs[t.leg];
+  const waiting = isVehicle(leg) && s.status === 'waiting';
+  const riding = isVehicle(leg) && s.status === 'riding';
+
+  let nextLabel: string, nextName: string;
+  if (!isVehicle(leg)) {
+    nextLabel = 'Walk to';
+    nextName = t.leg === t.plan.legs.length - 1 ? t.to : leg.towards;
+  } else if (waiting) {
+    nextLabel = 'Board at';
+    nextName = leg.stops[0].name;
+  } else {
+    nextLabel = leg.mode === 'bus' ? 'Next stop' : 'Next station';
+    nextName = leg.stops[Math.min(s.reached + 1, leg.stops.length - 1)].name;
+  }
+
+  const km = t.plan.legs.reduce(
+    (sum, l, i) => sum + (isVehicle(l) && t.legs[i].status !== 'waiting' ? l.stops[t.legs[i].reached].km : 0), 0);
+
+  let points = 0;
+  if (!t.noPoints) {
+    points = t.legs.reduce((sum, l) => sum + (l.award?.points ?? 0), 0);
+    if (riding) {
+      // What the leg would earn if it ended here, as "End trip here" would award it.
+      points += legAward(leg, s.reached, new Set([...c.seen, ...t.seen]), new Set([...c.rode, ...t.rode]),
+        t.vehicleLegsBoarded > 1).points;
+    }
+  }
+
+  const boardText = !waiting ? null : leg.mode === 'bus' ? `I've boarded bus ${leg.service}` : "I've boarded the train";
+  return {
+    nextLabel, nextName, kmSoFar: Math.round(km * 10) / 10, pointsSoFar: points,
+    underground: riding && leg.mode === 'mrt', boardText, boardEnabled: boardText !== null && boardingReady,
+  };
+}
+
+export const boardHint = (leg: TripLeg) =>
+  `Activates once the ${leg.mode === 'bus' ? 'bus' : 'train'} starts moving`;
+
+export const advanceLabel = (leg: TripLeg) => `I'm at the next ${leg.mode === 'bus' ? 'stop' : 'station'}`;
+
+export const UNDERGROUND_NOTE = 'Underground: your position is estimated from time since boarding.';
+
+/** Which ride buttons apply now: the same rules the trip machine uses. */
+export function rideButtons(t: ActiveTrip, now: number): { canNext: boolean; showMyStop: boolean; riding: boolean } {
+  const leg = t.plan.legs[t.leg], s = t.legs[t.leg];
+  if (!isVehicle(leg) || s.status !== 'riding') return { canNext: false, showMyStop: false, riding: false };
+  const last = leg.stops.length - 1;
+  return {
+    canNext: canAdvance(s.reached, timeIndex(leg, s.startedAt!, now), last - 1),
+    showMyStop: s.reached + 1 >= last,
+    riding: true,
+  };
+}
+
+export type TimelineStop = { name: string; passed: boolean; current: boolean; isNew: boolean };
+
+/** The current leg's stops. New: not yet collected, counted once per leg; the boarding stop earns nothing. */
+export function timelineStops(t: ActiveTrip, c: Collection): TimelineStop[] {
+  const leg = t.plan.legs[t.leg], s = t.legs[t.leg];
+  const known = new Set([...c.seen, ...t.seen]);
+  return leg.stops.map((stop, i) => {
+    let isNew = false;
+    if (isVehicle(leg) && !t.noPoints) {
+      const key = seenKey(leg, stop);
+      isNew = i > 0 && !known.has(key);
+      known.add(key);
+    }
+    return { name: stop.name, passed: i < s.reached, current: i === s.reached, isNew };
+  });
+}
+
+/** How far along the current leg the rider is, for the map marker. */
+export function currentKm(t: ActiveTrip, now: number): number {
+  const leg = t.plan.legs[t.leg], s = t.legs[t.leg];
+  if (s.status === 'waiting') return 0;
+  if (!isVehicle(leg)) {
+    const share = (now - s.startedAt!) / (Math.max(leg.minutes, 1) * 60_000);
+    return Math.min(Math.max(share, 0), 1) * leg.km;
+  }
+  return Math.max(s.km, leg.stops[s.reached].km);
+}
+
+const MOVING_SPEED = 10 / 3.6; // m/s
+
+/** Follow mode's map rotation: the GPS course when moving on a good fix, else the line's direction at km. */
+export function followBearing(leg: TripLeg, km: number, fix: (Fix & { heading: number | null }) | null, now: number) {
+  if (fix && isGoodFix(fix, now) && fix.speed !== null && fix.speed > MOVING_SPEED
+    && fix.heading !== null && fix.heading >= 0) {
+    return fix.heading;
+  }
+  return bearingAt(leg, km);
+}
+
+const WALK_COLOR = theme.light.mute;
+
+export function tripLinesGeoJSON(
+  plan: TripPlan,
+): GeoJSON.FeatureCollection<GeoJSON.LineString, { kind: TripLeg['mode']; color: string }> {
+  return {
+    type: 'FeatureCollection',
+    features: plan.legs.map((leg) => ({
+      type: 'Feature',
+      // GeoJSON order is [lng, lat]
+      geometry: { type: 'LineString', coordinates: leg.line.map(([lat, lng]) => [lng, lat]) },
+      properties: {
+        kind: leg.mode,
+        color: leg.mode === 'bus' ? theme.accent : leg.mode === 'mrt' ? lineColor(leg.service) : WALK_COLOR,
+      },
+    })),
+  };
+}
+
+export function tripStopsGeoJSON(plan: TripPlan): GeoJSON.FeatureCollection<GeoJSON.Point> {
+  return {
+    type: 'FeatureCollection',
+    features: plan.legs.filter(isVehicle).flatMap((leg) => leg.stops.map((s) => ({
+      type: 'Feature' as const,
+      geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
+      properties: {},
+    }))),
+  };
+}
+
+/** [west, south, east, north] around the leg's line and stops. */
+export function legBounds(leg: TripLeg): [number, number, number, number] {
+  const points = [...leg.line, ...leg.stops.map((s): [number, number] => [s.lat, s.lng])];
+  const lats = points.map(([lat]) => lat), lngs = points.map(([, lng]) => lng);
+  return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
+}

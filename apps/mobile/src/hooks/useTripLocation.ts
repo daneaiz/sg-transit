@@ -1,17 +1,16 @@
-import type { Fix } from '@transport/shared';
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
-import { permissionState, toFix, type LocationState } from '../lib/tripLocation';
+import { permissionState, toFix, type LocationState, type TripFix } from '../lib/tripLocation';
 import { useAppActive } from './useAppActive';
 
 /**
  * Foreground location for a trip. Watches only while `active`, permitted and the app is in front.
  * Never prompts by itself; only `request` does.
  */
-export function useTripLocation(active: boolean): { state: LocationState; fix: Fix | null; request(): Promise<void> } {
+export function useTripLocation(active: boolean): { state: LocationState; fix: TripFix | null; request(): Promise<void> } {
   const appActive = useAppActive();
   const [permission, setPermission] = useState<Location.LocationPermissionResponse | null>(null);
-  const [fix, setFix] = useState<Fix | null>(null);
+  const [fix, setFix] = useState<TripFix | null>(null);
 
   // Read again on every return to the app: the answer may have been changed in Settings.
   useEffect(() => {

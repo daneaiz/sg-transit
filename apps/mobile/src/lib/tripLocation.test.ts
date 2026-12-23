@@ -25,19 +25,23 @@ describe('permissionState', () => {
 });
 
 describe('toFix', () => {
-  const at = (speed: number | null, accuracy: number | null = 12) =>
+  const at = (speed: number | null, accuracy: number | null = 12, heading: number | null = null) =>
     toFix({
-      coords: { latitude: 1.3, longitude: 103.8, accuracy, speed, altitude: null, altitudeAccuracy: null, heading: null },
+      coords: { latitude: 1.3, longitude: 103.8, accuracy, speed, altitude: null, altitudeAccuracy: null, heading },
       timestamp: 5000,
     });
 
   it('keeps position, accuracy, speed in m/s and the location timestamp', () => {
-    expect(at(4)).toEqual({ lat: 1.3, lng: 103.8, accuracy: 12, speed: 4, at: 5000 });
+    expect(at(4)).toEqual({ lat: 1.3, lng: 103.8, accuracy: 12, speed: 4, at: 5000, heading: null });
     expect(at(0).speed).toBe(0);
   });
   it('treats a negative or missing speed as unknown', () => {
     expect(at(-1).speed).toBeNull();
     expect(at(null).speed).toBeNull();
+  });
+  it('keeps the GPS course, treating a negative one as unknown', () => {
+    expect(at(4, 12, 270).heading).toBe(270);
+    expect(at(4, 12, -1).heading).toBeNull();
   });
   it('never counts a fix with no accuracy as a good one', () => {
     expect(at(1, null).accuracy).toBe(Infinity);
