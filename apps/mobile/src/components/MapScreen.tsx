@@ -2,17 +2,17 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import type { ComponentType } from 'react';
 import { StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { theme } from '@transport/shared';
-import { AlertBanner } from '../../components/AlertBanner';
+import { AlertBanner } from './AlertBanner';
 
 // Expo Go has no MapLibre native code, and importing MapLibre there crashes at load.
-// Load the map only in our own builds; in Expo Go the tab explains instead.
+// Load the map only in our own builds; in Expo Go this screen explains instead.
 const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 const StopMap: ComponentType | null = inExpoGo
   ? null
   : // eslint-disable-next-line @typescript-eslint/no-require-imports
-    require('../../components/StopMap').default;
+    require('./StopMap').default;
 
-export default function MapTab() {
+export function MapScreen() {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   if (StopMap) return <StopMap />;
   return (

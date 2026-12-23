@@ -49,10 +49,12 @@ These steps need your own accounts, so only you can do them. Do them in order.
 ### 4. Using Trips
 Trips isn't on your iPhone yet, so you need a **new build** of the app (the wording of the location request also changed); ask your assistant to make one.
 
-1. Open the **Trips** tab, choose where you're going, pick a route and tap **Start trip**.
+1. Open the app (it starts on **Trips**), choose where you're going, pick a route and tap **Start trip**.
 2. Tap **Allow location** when asked and keep **Precise Location** on, or trips earn no points.
 3. Get on your bus or train with the app open and the screen on. Once it starts moving away, the **I've boarded…** button switches on; tap it.
 4. Tap **This is my stop** when you get off. The trip finishes after your last leg. To stop early, tap **⋯**, then **End trip here**.
+
+For bus arrivals, tap **Bus times** at the top, then pick **Nearby**, **Map** or **My stops**.
 
 To test from home, tap **Try a sample trip**: it plays by itself in about 2 minutes. Tap **I've boarded…** soon after it switches on; legs may finish on their own.
 

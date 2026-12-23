@@ -3,14 +3,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { nearestStops, stops, theme } from '@transport/shared';
 import type { PlaceResult, Point } from '@transport/shared';
-import { AlertBanner } from '../../components/AlertBanner';
-import { SearchBar } from '../../components/SearchBar';
-import { StopCard } from '../../components/StopCard';
-import { getDeviceLocation } from '../../lib/deviceLocation';
-import { useAppActive } from '../../hooks/useAppActive';
-import { resolveOrigin } from '../../lib/origin';
+import { AlertBanner } from './AlertBanner';
+import { SearchBar } from './SearchBar';
+import { StopCard } from './StopCard';
+import { getDeviceLocation } from '../lib/deviceLocation';
+import { useAppActive } from '../hooks/useAppActive';
+import { resolveOrigin } from '../lib/origin';
 
-export default function Nearby() {
+// Outside the component, which remounts on every visit: only the first lookup of the session may prompt.
+let askedOnce = false;
+
+export function NearbyScreen() {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const [place, setPlace] = useState<PlaceResult | null>(null);
   const [device, setDevice] = useState<Point | null>(null);
@@ -18,16 +21,15 @@ export default function Nearby() {
 
   const [locating, setLocating] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const askedOnce = useRef(false);
   const lookupSeq = useRef(0);
   const active = useAppActive();
 
   // Looks up the device position. The first lookup may show the permission prompt; later
-  // automatic ones (tab focus, app back in foreground) never prompt again.
+  // automatic ones (screen focus, app back in foreground) never prompt again.
   const locate = useCallback(async (forceAsk = false) => {
     const mine = ++lookupSeq.current;
-    const ask = forceAsk || !askedOnce.current;
-    askedOnce.current = true;
+    const ask = forceAsk || !askedOnce;
+    askedOnce = true;
     setLocating(true);
     const loc = await getDeviceLocation({ ask });
     if (mine !== lookupSeq.current) return;

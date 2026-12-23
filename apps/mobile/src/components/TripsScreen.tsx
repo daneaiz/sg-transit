@@ -1,19 +1,20 @@
-import { router, Tabs } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, useColorScheme } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@transport/shared';
-import { Planner } from '../../components/trip/Planner';
-import { RideView } from '../../components/trip/RideView';
-import { TripResult } from '../../components/trip/TripResult';
-import { useQuest } from '../../hooks/useQuest';
+import { Planner } from './trip/Planner';
+import { RideView } from './trip/RideView';
+import { TripResult } from './trip/TripResult';
+import { useQuest } from '../hooks/useQuest';
 
 /** How long to wait for the saved trip before showing the planner anyway. */
 const LOAD_WAIT_MS = 2000;
 
-export default function Trips() {
+export function TripsScreen() {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const { ready, trip, collection, start, startSample, lastResult, dismissResult } = useQuest();
   const [waited, setWaited] = useState(false);
+  const insets = useSafeAreaInsets();
 
   // Don't flash the planner while a saved trip may still be loading, but never wait forever.
   useEffect(() => {
@@ -35,28 +36,11 @@ export default function Trips() {
     return <RideView />;
   };
 
-  return (
-    <>
-      <Tabs.Screen
-        options={{
-          headerRight: () => (
-            <Pressable
-              onPress={() => router.push('/collection')}
-              accessibilityRole="button"
-              hitSlop={8}
-              style={styles.headerButton}
-            >
-              <Text style={{ color: p.ink, fontSize: 16, fontWeight: '600' }}>Collection</Text>
-            </Pressable>
-          ),
-        }}
-      />
-      {content()}
-    </>
-  );
+  // No tab bar below, so keep the bottom buttons clear of the home indicator.
+  return <View style={[styles.fill, { backgroundColor: p.bg, paddingBottom: insets.bottom }]}>{content()}</View>;
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  headerButton: { paddingHorizontal: 16 },
 });

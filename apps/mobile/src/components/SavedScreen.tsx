@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { stops, theme } from '@transport/shared';
-import { AlertBanner } from '../../components/AlertBanner';
-import { StopCard } from '../../components/StopCard';
-import { useFavourites } from '../../hooks/useFavourites';
-import { savedEntries } from '../../lib/saved';
+import { AlertBanner } from './AlertBanner';
+import { StopCard } from './StopCard';
+import { useFavourites } from '../hooks/useFavourites';
+import { savedEntries } from '../lib/saved';
 
-export default function Saved() {
+export function SavedScreen() {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const { codes } = useFavourites();
   const [refreshToken, setRefreshToken] = useState(0);
