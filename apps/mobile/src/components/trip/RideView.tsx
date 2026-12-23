@@ -184,6 +184,10 @@ export function RideView() {
         ) : null}
       </View>
 
+      {/* Below the header, over the top of the map: the header sits above everything else (zIndex 2). */}
+      <View style={styles.toastLayer} pointerEvents="none">
+        <Toast text={lastToast} />
+      </View>
       {TripMap ? (
         <View style={styles.map}>
           <TripMap
@@ -235,7 +239,6 @@ export function RideView() {
         ) : null}
       </View>
 
-      <Toast text={lastToast} />
     </View>
   );
 }
@@ -260,6 +263,7 @@ function ActionButton({ label, enabled, secondary, onPress }: {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  toastLayer: { height: 0, zIndex: 3, elevation: 3 },
   header: { paddingHorizontal: 16, paddingVertical: 10, gap: 2, borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 2 },
   headerTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   towards: { flex: 1 },
