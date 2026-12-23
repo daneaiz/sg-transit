@@ -48,6 +48,12 @@ describe("snapKm", () => {
     const rider = length / 2;
     expect(snapKm(road, at(0.008, rider), rider - 0.05)).toBeCloseTo(rider, 2);
   });
+  it.each([1, 0.15])("keeps to the earlier pass when the fix is well off the road (%s km out)", (length) => {
+    // 75 m from the way out, 65 m from the way back.
+    const road = leg("bus", [pt(0, 0), pt(0, length), pt(0.01, length), pt(0.01, 0)], [0, 2 * length + 0.01]);
+    const rider = length / 2;
+    expect(snapKm(road, at(0.075, rider), rider - 0.05)).toBeCloseTo(rider, 2);
+  });
   it("stays within 0.2 km behind and 3 km ahead", () => {
     expect(snapKm(east, at(0, 1), 4)).toBeCloseTo(3.8, 2);
     expect(snapKm(east, at(0, 8), 1)).toBeCloseTo(4, 2);

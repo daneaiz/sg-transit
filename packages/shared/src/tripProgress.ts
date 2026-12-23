@@ -32,31 +32,36 @@ function segments(leg: TripLeg): Segment[] {
 const between = ({ a, b }: Segment, t: number): Point =>
   ({ lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t });
 
-/** A stretch of line this close to a fix counts as passing it. */
-const PASS_KM = MAX_ACCURACY_M / 1000;
+// A stretch of line passes a fix if it comes within 50 m of it, or nearly as close as the nearest stretch does.
+const PASS_KM = 0.05;
+const PASS_MARGIN_KM = 0.03;
 
 /**
  * The km of the point on the line nearest p. Only looks from 0.2 km behind fromKm to 3 km ahead, and
  * takes the first stretch there that passes p, so that a line passing the same place twice does not jump
- * to the later pass. If none passes within 50 m, takes the nearest point of the whole window.
+ * to the later pass.
  */
 export function snapKm(leg: TripLeg, p: Point, fromKm: number): number {
   const start = Math.max(0, fromKm - 0.2), end = fromKm + 3;
   // Degrees of longitude are shorter than degrees of latitude.
   const squash = Math.cos(p.lat * Math.PI / 180);
-  let best = fromKm, bestDistance = Infinity;
-  for (const s of segments(leg)) {
-    if (s.to < start || s.from > end) continue;
+  // The nearest point to p on each segment in the window, in line order.
+  const nearest = segments(leg).filter((s) => s.to >= start && s.from <= end).map((s) => {
     const dx = (s.b.lng - s.a.lng) * squash, dy = s.b.lat - s.a.lat;
     const t = ((p.lng - s.a.lng) * squash * dx + (p.lat - s.a.lat) * dy) / (dx * dx + dy * dy);
     const length = s.to - s.from;
     const clamped = Math.min(Math.max(t, 0, (start - s.from) / length), 1, (end - s.from) / length);
-    const distance = distanceKm(p, between(s, clamped));
+    return { km: s.from + clamped * length, distance: distanceKm(p, between(s, clamped)) };
+  });
+  const limit = Math.max(PASS_KM, Math.min(...nearest.map((n) => n.distance)) + PASS_MARGIN_KM);
+
+  let best = fromKm, bestDistance = Infinity;
+  for (const n of nearest) {
     // The line has passed p and moved away again: anything further on is a later pass.
-    if (bestDistance <= PASS_KM && distance > PASS_KM) break;
-    if (distance < bestDistance) {
-      best = s.from + clamped * length;
-      bestDistance = distance;
+    if (bestDistance <= limit && n.distance > limit) break;
+    if (n.distance < bestDistance) {
+      best = n.km;
+      bestDistance = n.distance;
     }
   }
   return best;
