@@ -235,6 +235,19 @@ New `GET /api/onemap/trip?from=lat,lng&to=lat,lng` in `apps/api`:
 - The Collection screen shows points, level and progress to the next level, km travelled, stops
   and stations seen, trips, badges (earned and locked) and the trip log.
 
+## Later (not v1, but v1 must not block it)
+
+- **Lock-screen Live Activity** (owner's idea): the active trip on the iOS lock screen and Dynamic
+  Island, with an "I've boarded" button (interactive, iOS 17+) and a time-based progress bar.
+  The movement check cannot run at tap time from the lock screen, so a lock-screen boarding tap
+  would be confirmed later from iOS motion history (Core Motion "automotive" activity, needs
+  Motion & Fitness permission). Needs a native widget extension and a new build; Android would
+  get an ongoing notification with an action button instead.
+  v1 keeps the way open: the active trip lives in storage independent of any screen, and boarding
+  is recorded as a timestamp plus the evidence that confirmed it (movement, lost fix underground),
+  so another kind of evidence can be added.
+- "Get off next stop" alerts (see Notifications).
+
 ## Left to the builder
 
 - Component and file breakdown inside the mobile app, styling within the app's existing theme.
