@@ -177,6 +177,12 @@ New `GET /api/onemap/trip?from=lat,lng&to=lat,lng` in `apps/api`:
 - "End trip here" (always available from a menu) ends the whole trip early at the current
   position: the current leg counts stops up to the position, later legs count nothing. (My call.)
 - Underground legs show the note that position is estimated.
+- **Map modes (owner decided):** the ride map is freely zoomable and pannable. Two modes:
+  **Follow** (default while riding): tilted about 50°, zoomed to street level, rotated so the
+  direction of travel points up, marker near the bottom so the stops ahead show above it. Direction
+  = the phone's course when a good fix is moving faster than 10 km/h, otherwise the route line's
+  direction at the current position (works underground). **Overview**: north up, no tilt, fitted
+  to the current leg with the whole trip drawn. Panning in Follow shows a "Re-centre" button.
 - View: the existing MapLibre map from above, fitted to the current leg, with the whole trip
   drawn (bus legs in the app's accent colour, MRT legs in their line colour, walking legs dotted),
   stops as dots, a moving marker, labels for the next stop, the leg's last stop and the trip's end.
@@ -247,6 +253,10 @@ New `GET /api/onemap/trip?from=lat,lng&to=lat,lng` in `apps/api`:
   is recorded as a timestamp plus the evidence that confirmed it (movement, lost fix underground),
   so another kind of evidence can be added.
 - "Get off next stop" alerts (see Notifications).
+- **Open-world map style** (owner chose to do this right after v1): replace the ride map's OneMap
+  raster tiles with free OpenStreetMap vector tiles (e.g. OpenFreeMap) and a custom game-like style
+  with 3D buildings when tilted. Start with a throwaway look-and-feel spike of 2-3 styles on the
+  owner's phone.
 
 ## Left to the builder
 
