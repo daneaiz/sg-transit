@@ -1,6 +1,8 @@
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
-import { permissionState, toFix, type LocationState, type TripFix } from '../lib/tripLocation';
+import {
+  coarseSince, permissionState, readPermission, toFix, type LocationPermission, type LocationState, type TripFix,
+} from '../lib/tripLocation';
 import { useAppActive } from './useAppActive';
 
 /**
@@ -9,19 +11,18 @@ import { useAppActive } from './useAppActive';
  */
 export function useTripLocation(active: boolean): { state: LocationState; fix: TripFix | null; request(): Promise<void> } {
   const appActive = useAppActive();
-  const [permission, setPermission] = useState<Location.LocationPermissionResponse | null>(null);
+  const [permission, setPermission] = useState<LocationPermission | null>(null);
   const [fix, setFix] = useState<TripFix | null>(null);
+  // Since when fixes have been worse than 1 km: where the phone cannot say, sustained poor fixes mean imprecise.
+  const [coarse, setCoarse] = useState<number | null>(null);
 
   // Read again on every return to the app: the answer may have been changed in Settings.
   useEffect(() => {
     if (!appActive) return;
     let stale = false;
-    Location.getForegroundPermissionsAsync().then(
-      (p) => {
-        if (!stale) setPermission(p);
-      },
-      () => {},
-    );
+    void readPermission(() => Location.getForegroundPermissionsAsync()).then((p) => {
+      if (!stale) setPermission(p);
+    });
     return () => {
       stale = true;
     };
@@ -37,7 +38,10 @@ export function useTripLocation(active: boolean): { state: LocationState; fix: T
     Location.watchPositionAsync(
       { accuracy: Location.Accuracy.High, timeInterval: 2000, distanceInterval: 0 },
       (location) => {
-        if (!stopped) setFix(toFix(location));
+        if (stopped) return;
+        const f = toFix(location);
+        setFix(f);
+        setCoarse((since) => coarseSince(since, f));
       },
     ).then(
       (s) => {
@@ -50,6 +54,7 @@ export function useTripLocation(active: boolean): { state: LocationState; fix: T
       stopped = true;
       subscription?.remove();
       setFix(null);
+      setCoarse(null);
     };
   }, [watching]);
 
@@ -61,5 +66,5 @@ export function useTripLocation(active: boolean): { state: LocationState; fix: T
     }
   }, []);
 
-  return { state: permissionState(permission, fix?.accuracy ?? null), fix, request };
+  return { state: permissionState(permission, fix && coarse !== null ? fix.at - coarse : null), fix, request };
 }

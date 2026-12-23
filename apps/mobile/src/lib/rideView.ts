@@ -76,18 +76,40 @@ export type BoardingGate = {
 
 /**
  * The board button for the current leg. Evidence, once found, always wins: losing fixes underground is itself
- * evidence. Without it, location not granted, or granted with no fix for 60 s, boards with none (no points).
+ * evidence. Without it, these board with none (no points), so no one is stuck: location denied or imprecise;
+ * granted with no fix for 60 s; or granted with 30 s of fast movement the gate could not prove (movingUnproven).
+ * Waits while the permission is unknown or the location card is still asking.
  * since: when the leg became current or the app last returned to the foreground, whichever is later.
  */
 export function boardingGate(o: {
   location: LocationState; waiting: boolean; evidence?: { kind: 'moving' | 'underground'; at: number };
-  lastFixAt: number | null; since: number; now: number;
+  lastFixAt: number | null; since: number; now: number; movingUnproven?: boolean;
 }): BoardingGate {
   if (o.evidence) return { noFixes: false, ready: true, evidence: o.evidence.kind, at: o.evidence.at };
   const noFixes = o.location === 'granted' && o.waiting && noFixFallback(o.lastFixAt, o.since, o.now);
-  const ready = o.location === 'granted' ? noFixes : o.location !== 'unknown';
+  const ready = o.location === 'granted' ? noFixes || o.movingUnproven === true
+    : o.location === 'denied' || o.location === 'imprecise';
   return { noFixes, ready, evidence: 'none', at: null };
 }
+
+/**
+ * The leg the boarding gate watches: the waiting vehicle leg, or the vehicle leg after the walk under way, so
+ * being at the station and setting off are caught on the way there. null when there is none.
+ */
+export function boardingLeg(t: ActiveTrip): number | null {
+  const leg = t.plan.legs[t.leg], s = t.legs[t.leg];
+  if (isVehicle(leg)) return s.status === 'waiting' ? t.leg : null;
+  const next = t.plan.legs[t.leg + 1];
+  return s.status === 'riding' && next && isVehicle(next) && t.legs[t.leg + 1].status === 'waiting' ? t.leg + 1 : null;
+}
+
+/** The gate for the vehicle leg after the walk under way has found evidence: the walk is over (endWalk). */
+export const walkOver = (t: ActiveTrip, gateLeg: number | null, evidence: unknown): boolean =>
+  evidence !== undefined && gateLeg === t.leg + 1 && !isVehicle(t.plan.legs[t.leg]) && t.legs[t.leg].status === 'riding';
+
+/** Whether to say "Turn on location to earn points": the trip earns nothing, or location is off or imprecise. */
+export const earnsNothing = (t: ActiveTrip, location: LocationState): boolean =>
+  t.noPoints || location === 'ask' || location === 'denied' || location === 'imprecise';
 
 export const boardHint = (leg: TripLeg) =>
   `Activates once the ${leg.mode === 'bus' ? 'bus' : 'train'} starts moving`;
@@ -209,7 +231,10 @@ export function resultRows(effects: TripEffect[]): ResultRow[] {
   const rows = [
     distance('bus', 'bus'),
     distance('mrt', 'MRT'),
-    { label: `${newStops} new stops and stations`, points: newStops * POINTS.newStop },
+    {
+      label: newStops === 1 ? '1 new stop or station' : `${newStops} new stops and stations`,
+      points: newStops * POINTS.newStop,
+    },
     { label: `First ride on ${andList(rideLabels(firstRides))}`, points: firstRides.length * POINTS.firstRide },
     { label: `${changes} smooth change${changes === 1 ? '' : 's'}`, points: changes * POINTS.change },
     { label: 'Finished the whole trip', points: close?.finishBonus ? POINTS.finish : 0 },

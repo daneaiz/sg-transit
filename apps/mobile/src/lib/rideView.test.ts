@@ -1,10 +1,10 @@
 import {
-  emptyCollection, startTrip, tripStep,
+  boardingStep, emptyCollection, startTrip, tripStep, type BoardingState,
   type ActiveTrip, type Collection, type Fix, type TripEffect, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
 import {
-  advanceLabel, boardHint, boardingGate, currentKm, followBearing, legBounds, noFixFallback, rideSummary, timelineStops,
-  resultRows, rideLabels, tripLinesGeoJSON,
+  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, earnsNothing, followBearing, legBounds, noFixFallback,
+  rideSummary, timelineStops, resultRows, rideLabels, tripLinesGeoJSON, walkOver,
 } from './rideView';
 
 // Stops 1 km apart heading north from (1.30, 103.80).
@@ -216,11 +216,73 @@ describe('boardingGate', () => {
   it('boards without evidence when location is not granted, and waits while it is unknown', () => {
     expect(boardingGate({ ...base, location: 'denied', now: T0 })).toEqual(
       { noFixes: false, ready: true, evidence: 'none', at: null });
+    expect(boardingGate({ ...base, location: 'imprecise', now: T0 }).ready).toBe(true);
     expect(boardingGate({ ...base, location: 'unknown', now: T0 }).ready).toBe(false);
+  });
+
+  it('waits while the location card is still asking', () => {
+    expect(boardingGate({ ...base, location: 'ask', now: T0 }).ready).toBe(false);
+  });
+
+  it('boards without evidence after 30 s of fast movement the gate could not prove', () => {
+    expect(boardingGate({ ...base, now: T0, movingUnproven: true }))
+      .toEqual({ noFixes: false, ready: true, evidence: 'none', at: null });
+    expect(boardingGate({ ...base, now: T0, movingUnproven: true, evidence: { kind: 'moving', at: T0 } }).evidence)
+      .toBe('moving');
   });
 
   it('never falls back once the leg is boarded', () => {
     expect(boardingGate({ ...base, waiting: false }).noFixes).toBe(false);
+  });
+});
+
+describe('the boarding gate across a walk', () => {
+  const station = mrt.stops[0];
+  const fixAt = (at: number, p = station): Fix => ({ lat: p.lat, lng: p.lng, accuracy: 10, speed: 0, at });
+  const walkIn: TripLeg = { ...leg('walk', '', ['Home', 'Paya Lebar'], 5) };
+  const onWalk = () => startTrip(plan(walkIn, mrt), 'Kembangan', T0, emptyCollection());
+
+  it('watches the vehicle leg after the current walk, and the current waiting leg', () => {
+    expect(boardingLeg(onWalk())).toBe(1);
+    expect(boardingLeg(start())).toBe(0);
+    expect(boardingLeg(run(start(), { type: 'board', at: T0, evidence: 'moving' }))).toBeNull();
+    expect(boardingLeg(start(emptyCollection(), bus, walk))).toBe(0);
+  });
+
+  it('walk to the MRT, a good fix at the station, then 60 s without fixes: boards underground, not without evidence', () => {
+    let t = onWalk();
+    const target = boardingLeg(t)!;
+    let s: BoardingState = boardingStep({}, t.plan.legs[target], fixAt(T0 + 60_000), T0 + 60_000);
+    for (let now = T0 + 61_000; now <= T0 + 120_000; now += 1000) s = boardingStep(s, t.plan.legs[target], null, now);
+    expect(s.evidence).toEqual({ kind: 'underground', at: T0 + 60_000 });
+
+    // The walk is still current: the gate's evidence ends it.
+    expect(walkOver(t, target, s.evidence)).toBe(true);
+    t = run(t, { type: 'endWalk', now: T0 + 120_000 });
+    expect(t.leg).toBe(target);
+    expect(boardingLeg(t)).toBe(target);
+    expect(walkOver(t, target, s.evidence)).toBe(false);
+    const gate = boardingGate({
+      location: 'granted', waiting: true, evidence: s.evidence, lastFixAt: T0 + 60_000, since: T0 + 120_000,
+      now: T0 + 180_000,
+    });
+    expect(gate).toEqual({ noFixes: false, ready: true, evidence: 'underground', at: T0 + 60_000 });
+  });
+
+  it('does not end the walk without evidence', () => {
+    expect(walkOver(onWalk(), 1, undefined)).toBe(false);
+  });
+});
+
+describe('earnsNothing', () => {
+  it('follows the trip once it earns no points, whatever location now says', () => {
+    const t = run(start(), { type: 'board', at: T0, evidence: 'none' });
+    expect(earnsNothing(t, 'granted')).toBe(true);
+    expect(earnsNothing(start(), 'granted')).toBe(false);
+  });
+  it('warns while location is off, unasked or imprecise', () => {
+    for (const state of ['ask', 'denied', 'imprecise'] as const) expect(earnsNothing(start(), state)).toBe(true);
+    expect(earnsNothing(start(), 'unknown')).toBe(false);
   });
 });
 
@@ -264,6 +326,12 @@ describe('resultRows', () => {
     const effects = effectsOf(start(c, bus, mrt),
       { type: 'board', at: T0, evidence: 'moving' }, { type: 'devAdvance' }, { type: 'endHere', now: T0 + 60_000 });
     expect(resultRows(effects)).toEqual([{ label: '1.0 km by bus', points: 5 }]);
+  });
+
+  it('says one new stop or station in the singular', () => {
+    const c: Collection = { ...emptyCollection(), seen: ['bus:02002', 'bus:03003'] };
+    const effects = effectsOf(start(c, bus), ...rideBus);
+    expect(resultRows(effects)).toContainEqual({ label: '1 new stop or station', points: 3 });
   });
 
   it('counts several changes together', () => {

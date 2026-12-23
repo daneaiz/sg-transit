@@ -1,4 +1,4 @@
-import { permissionState, toFix } from './tripLocation';
+import { coarseSince, permissionState, readPermission, toFix } from './tripLocation';
 
 const granted = { status: 'granted', canAskAgain: true };
 
@@ -14,13 +14,39 @@ describe('permissionState', () => {
     expect(permissionState({ status: 'denied', canAskAgain: true }, null)).toBe('denied');
     expect(permissionState({ status: 'undetermined', canAskAgain: false }, null)).toBe('denied');
   });
-  it('is granted before any fix and with accurate fixes', () => {
+  it('is granted until fixes have been worse than 1 km for 30 s', () => {
     expect(permissionState(granted, null)).toBe('granted');
-    expect(permissionState(granted, 20)).toBe('granted');
-    expect(permissionState(granted, 1000)).toBe('granted');
+    expect(permissionState(granted, 0)).toBe('granted');
+    expect(permissionState(granted, 29_999)).toBe('granted');
+    expect(permissionState(granted, 30_000)).toBe('imprecise');
   });
-  it('is imprecise when the latest fix is worse than 1 km', () => {
-    expect(permissionState(granted, 1500)).toBe('imprecise');
+  it('on iOS follows Precise Location, not the fixes', () => {
+    const reduced = { ...granted, ios: { accuracy: 'reduced' as const, scope: 'whenInUse' as const } };
+    const full = { ...granted, ios: { accuracy: 'full' as const, scope: 'whenInUse' as const } };
+    expect(permissionState(reduced, null)).toBe('imprecise');
+    expect(permissionState(full, 60_000)).toBe('granted');
+  });
+});
+
+describe('coarseSince', () => {
+  const f = (at: number, accuracy: number) => ({ lat: 1.3, lng: 103.8, accuracy, speed: null, at });
+  it('starts at the first fix worse than 1 km and keeps that start', () => {
+    expect(coarseSince(null, f(1000, 1500))).toBe(1000);
+    expect(coarseSince(1000, f(5000, 1200))).toBe(1000);
+  });
+  it('ends at a fix of 1 km or better', () => {
+    expect(coarseSince(1000, f(5000, 1000))).toBeNull();
+    expect(coarseSince(null, f(5000, 20))).toBeNull();
+  });
+});
+
+describe('readPermission', () => {
+  it('passes on what the phone says', async () => {
+    await expect(readPermission(async () => granted)).resolves.toBe(granted);
+  });
+  it('counts a failed read as denied, so the screen is not stuck', async () => {
+    const p = await readPermission(() => Promise.reject(new Error('no')));
+    expect(permissionState(p, null)).toBe('denied');
   });
 });
 
@@ -43,7 +69,8 @@ describe('toFix', () => {
     expect(at(4, 12, 270).heading).toBe(270);
     expect(at(4, 12, -1).heading).toBeNull();
   });
-  it('never counts a fix with no accuracy as a good one', () => {
+  it('never counts a fix with no accuracy, or a negative one, as a good one', () => {
     expect(at(1, null).accuracy).toBe(Infinity);
+    expect(at(1, -1).accuracy).toBe(Infinity);
   });
 });

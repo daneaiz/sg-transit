@@ -9,7 +9,8 @@ import { useAppActive } from '../../hooks/useAppActive';
 import { questStore, useQuest } from '../../hooks/useQuest';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  advanceLabel, boardHint, boardingGate, currentKm, followBearing, rideButtons, rideSummary, timelineStops, UNDERGROUND_NOTE,
+  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, earnsNothing, followBearing, rideButtons, rideSummary,
+  timelineStops, UNDERGROUND_NOTE, walkOver,
 } from '../../lib/rideView';
 import { LegChip } from './LegChip';
 import { LocationBanner } from './LocationBanner';
@@ -38,7 +39,8 @@ export function RideView() {
   const { fix, state } = location;
   const [now, setNow] = useState(() => Date.now());
   const [menu, setMenu] = useState(false);
-  // The boarding gate for the leg it was started on; a new leg starts it afresh.
+  // The boarding gate for the leg it was started on (the waiting vehicle leg, or the one after the walk under way);
+  // a new leg starts it afresh.
   const [boarding, setBoarding] = useState<{ leg: number; s: BoardingState }>({ leg: -1, s: {} });
   // For the no-fix fallback: since when fixes have been expected (the leg became current, or the app came back to
   // the foreground, as watching stops in the background), and when the last fix of any kind arrived.
@@ -56,10 +58,17 @@ export function RideView() {
 
   const stepBoarding = useCallback((f: Fix | null, at: number) => {
     const t = questStore.getTrip();
-    if (!t || !waitingVehicle(t)) return;
-    const leg = t.plan.legs[t.leg];
-    setBoarding((b) => ({ leg: t.leg, s: boardingStep(b.leg === t.leg ? b.s : {}, leg, f, at) }));
+    const target = t && boardingLeg(t);
+    if (!t || target === null) return;
+    const leg = t.plan.legs[target];
+    setBoarding((b) => ({ leg: target, s: boardingStep(b.leg === target ? b.s : {}, leg, f, at) }));
   }, []);
+
+  // Evidence found on the walk to the vehicle: the walk is over, and the board button works with that evidence.
+  const endWalk = trip !== null && walkOver(trip, boarding.leg, boarding.s.evidence);
+  useEffect(() => {
+    if (endWalk) void dispatch({ type: 'endWalk', now: Date.now() });
+  }, [endWalk, dispatch]);
 
   useEffect(() => {
     void dispatch({ type: 'tick', now: Date.now() }); // catch up at once after the app was closed
@@ -89,6 +98,7 @@ export function RideView() {
   const gate = boarding.leg === trip.leg ? boarding.s : {};
   const boardGate = boardingGate({
     location: state, waiting: waitingVehicle(trip), evidence: gate.evidence, lastFixAt, since: since.at, now,
+    movingUnproven: gate.movingUnprovenAt !== undefined,
   });
   const granted = state === 'granted' && !boardGate.noFixes;
   const summary = rideSummary(trip, collection, boardGate.ready);
@@ -96,7 +106,6 @@ export function RideView() {
   const km = currentKm(trip, now);
   const marker = pointAtKm(leg, km);
   const color = leg.mode === 'mrt' ? lineColor(leg.service) : leg.mode === 'bus' ? theme.accent : p.mute;
-  const earnsNothing = state === 'ask' || state === 'denied' || state === 'imprecise';
 
   const board = () =>
     void dispatch({ type: 'board', at: boardGate.at ?? Date.now(), evidence: boardGate.evidence });
@@ -141,7 +150,7 @@ export function RideView() {
         <Text style={{ color: p.ink }}>
           {summary.kmSoFar.toFixed(1)} km · {summary.pointsSoFar} points
         </Text>
-        {earnsNothing ? <Text style={{ color: p.mute }}>Turn on location to earn points</Text> : null}
+        {earnsNothing(trip, state) ? <Text style={{ color: p.mute }}>Turn on location to earn points</Text> : null}
         {menu ? (
           <View style={[styles.menu, { backgroundColor: p.panel, borderColor: p.line }]}>
             <Pressable

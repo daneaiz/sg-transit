@@ -3,16 +3,38 @@ import type { LocationObject } from 'expo-location';
 
 export type LocationState = 'unknown' | 'ask' | 'granted' | 'denied' | 'imprecise';
 
-/** A worse fix than this means only an approximate position is shared (iOS Precise Location off). */
-const IMPRECISE_M = 1000;
+/** What the phone says about location permission. ios: present on iOS only. */
+export type LocationPermission = {
+  status: string; canAskAgain: boolean; ios?: { accuracy: 'full' | 'reduced' };
+};
 
-export function permissionState(
-  p: { status: string; canAskAgain: boolean } | null,
-  lastAccuracy: number | null,
-): LocationState {
+/** A worse fix than this means only an approximate position is shared. */
+const IMPRECISE_M = 1000;
+/** How long fixes must stay that poor before location counts as imprecise, where the phone cannot say. */
+const IMPRECISE_MS = 30_000;
+
+/**
+ * coarseForMs: how long fixes have been worse than 1 km, or null. iOS says whether Precise Location is off;
+ * elsewhere only fixes that stay that poor for 30 s count, as the first fix after starting is often coarse.
+ */
+export function permissionState(p: LocationPermission | null, coarseForMs: number | null): LocationState {
   if (!p) return 'unknown';
-  if (p.status === 'granted') return lastAccuracy !== null && lastAccuracy > IMPRECISE_M ? 'imprecise' : 'granted';
+  if (p.status === 'granted') {
+    const imprecise = p.ios ? p.ios.accuracy === 'reduced' : coarseForMs !== null && coarseForMs >= IMPRECISE_MS;
+    return imprecise ? 'imprecise' : 'granted';
+  }
   return p.status !== 'denied' && p.canAskAgain ? 'ask' : 'denied';
+}
+
+/** Since when fixes have been worse than 1 km, given the previous answer and the latest fix; null if not. */
+export const coarseSince = (since: number | null, f: Fix): number | null =>
+  f.accuracy > IMPRECISE_M ? (since ?? f.at) : null;
+
+const UNREADABLE: LocationPermission = { status: 'denied', canAskAgain: false };
+
+/** Reads the permission; a read that fails counts as denied, so the trip screen is never stuck waiting. */
+export function readPermission<P extends LocationPermission>(read: () => Promise<P>): Promise<P | LocationPermission> {
+  return read().catch(() => UNREADABLE);
 }
 
 /** heading: the GPS course in degrees from north, or null when the phone does not know it. */
@@ -22,7 +44,8 @@ export function toFix({ coords, timestamp }: LocationObject): TripFix {
   return {
     lat: coords.latitude,
     lng: coords.longitude,
-    accuracy: coords.accuracy ?? Infinity,
+    // No accuracy, or a negative one, means the phone does not know: never a good fix.
+    accuracy: coords.accuracy === null || coords.accuracy < 0 ? Infinity : coords.accuracy,
     speed: coords.speed === null || coords.speed < 0 ? null : coords.speed,
     at: timestamp,
     heading: coords.heading === null || coords.heading < 0 ? null : coords.heading,
