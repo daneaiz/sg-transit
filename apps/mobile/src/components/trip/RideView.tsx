@@ -5,10 +5,11 @@ import {
   boardingStep, lineColor, pointAtKm, theme,
   type ActiveTrip, type BoardingState, type Fix,
 } from '@transport/shared';
+import { useAppActive } from '../../hooks/useAppActive';
 import { questStore, useQuest } from '../../hooks/useQuest';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  advanceLabel, boardHint, currentKm, followBearing, noFixFallback, rideButtons, rideSummary, timelineStops, UNDERGROUND_NOTE,
+  advanceLabel, boardHint, boardingGate, currentKm, followBearing, rideButtons, rideSummary, timelineStops, UNDERGROUND_NOTE,
 } from '../../lib/rideView';
 import { LegChip } from './LegChip';
 import { LocationBanner } from './LocationBanner';
@@ -39,10 +40,19 @@ export function RideView() {
   const [menu, setMenu] = useState(false);
   // The boarding gate for the leg it was started on; a new leg starts it afresh.
   const [boarding, setBoarding] = useState<{ leg: number; s: BoardingState }>({ leg: -1, s: {} });
-  // When the current leg became current, and when the last fix of any kind arrived, for the no-fix fallback.
-  const [legSince, setLegSince] = useState<{ leg: number; at: number }>(() => ({ leg: trip?.leg ?? -1, at: Date.now() }));
+  // For the no-fix fallback: since when fixes have been expected (the leg became current, or the app came back to
+  // the foreground, as watching stops in the background), and when the last fix of any kind arrived.
+  const appActive = useAppActive();
+  const [since, setSince] = useState(() => ({ leg: trip?.leg ?? -1, active: appActive, at: Date.now() }));
   const [lastFixAt, setLastFixAt] = useState<number | null>(null);
-  if (trip && legSince.leg !== trip.leg) setLegSince({ leg: trip.leg, at: Date.now() });
+  if (trip && (since.leg !== trip.leg || since.active !== appActive)) {
+    const at = Date.now();
+    setSince({ leg: trip.leg, active: appActive, at });
+    if (appActive && !since.active) {
+      setLastFixAt(null);
+      setNow(at);
+    }
+  }
 
   const stepBoarding = useCallback((f: Fix | null, at: number) => {
     const t = questStore.getTrip();
@@ -77,24 +87,19 @@ export function RideView() {
 
   const leg = trip.plan.legs[trip.leg];
   const gate = boarding.leg === trip.leg ? boarding.s : {};
-  // Granted, but no fix at all for a minute while waiting: treat location as off rather than leave the rider stuck.
-  const noFixes = state === 'granted' && waitingVehicle(trip) && noFixFallback(lastFixAt, legSince.at, now);
-  const granted = state === 'granted' && !noFixes;
-  // Without (precise) location there is nothing to check: the button works and the trip earns nothing.
-  const boardingReady = granted ? gate.evidence !== undefined : state !== 'unknown';
-  const summary = rideSummary(trip, collection, boardingReady);
+  const boardGate = boardingGate({
+    location: state, waiting: waitingVehicle(trip), evidence: gate.evidence, lastFixAt, since: since.at, now,
+  });
+  const granted = state === 'granted' && !boardGate.noFixes;
+  const summary = rideSummary(trip, collection, boardGate.ready);
   const buttons = rideButtons(trip, now);
   const km = currentKm(trip, now);
   const marker = pointAtKm(leg, km);
   const color = leg.mode === 'mrt' ? lineColor(leg.service) : leg.mode === 'bus' ? theme.accent : p.mute;
   const earnsNothing = state === 'ask' || state === 'denied' || state === 'imprecise';
 
-  const board = () => {
-    const ev = granted ? gate.evidence : undefined;
-    void dispatch(ev
-      ? { type: 'board', at: ev.at, evidence: ev.kind }
-      : { type: 'board', at: Date.now(), evidence: 'none' });
-  };
+  const board = () =>
+    void dispatch({ type: 'board', at: boardGate.at ?? Date.now(), evidence: boardGate.evidence });
 
   const labels: TripMapLabel[] = [];
   const addLabel = (key: string, name: string, at: { lat: number; lng: number }) => {
@@ -113,7 +118,7 @@ export function RideView() {
 
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      <LocationBanner state={noFixes ? 'denied' : state} onAllow={location.request} />
+      <LocationBanner state={boardGate.noFixes ? 'denied' : state} onAllow={location.request} />
 
       <View style={[styles.header, { borderBottomColor: p.line }]}>
         <View style={styles.headerTop}>

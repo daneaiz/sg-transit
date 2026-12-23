@@ -3,7 +3,7 @@ import {
   type ActiveTrip, type Collection, type Fix, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
 import {
-  advanceLabel, boardHint, currentKm, followBearing, legBounds, noFixFallback, rideSummary, timelineStops,
+  advanceLabel, boardHint, boardingGate, currentKm, followBearing, legBounds, noFixFallback, rideSummary, timelineStops,
   tripLinesGeoJSON,
 } from './rideView';
 
@@ -188,5 +188,38 @@ describe('noFixFallback', () => {
 
   it('counts from the leg when the last fix came before it', () => {
     expect(noFixFallback(T0 - 120_000, T0, T0 + 59_000)).toBe(false);
+  });
+});
+
+describe('boardingGate', () => {
+  const base = { location: 'granted' as const, waiting: true, lastFixAt: T0, since: T0 - 120_000, now: T0 + 60_000 };
+
+  it('keeps underground evidence when fixes stop for 60 s, with the fallback off', () => {
+    const g = boardingGate({ ...base, evidence: { kind: 'underground', at: T0 } });
+    expect(g).toEqual({ noFixes: false, ready: true, evidence: 'underground', at: T0 });
+  });
+
+  it('keeps moving evidence however late the tap', () => {
+    const g = boardingGate({ ...base, evidence: { kind: 'moving', at: T0 - 30_000 }, now: T0 + 600_000 });
+    expect(g).toEqual({ noFixes: false, ready: true, evidence: 'moving', at: T0 - 30_000 });
+  });
+
+  it('falls back to boarding without evidence after 60 s of no fixes and no evidence', () => {
+    expect(boardingGate({ ...base, now: T0 + 59_000 })).toMatchObject({ noFixes: false, ready: false });
+    expect(boardingGate(base)).toEqual({ noFixes: true, ready: true, evidence: 'none', at: null });
+  });
+
+  it('waits again after the app returns to the foreground (since is reset then)', () => {
+    expect(boardingGate({ ...base, lastFixAt: null, since: T0 + 59_000 })).toMatchObject({ noFixes: false, ready: false });
+  });
+
+  it('boards without evidence when location is not granted, and waits while it is unknown', () => {
+    expect(boardingGate({ ...base, location: 'denied', now: T0 })).toEqual(
+      { noFixes: false, ready: true, evidence: 'none', at: null });
+    expect(boardingGate({ ...base, location: 'unknown', now: T0 }).ready).toBe(false);
+  });
+
+  it('never falls back once the leg is boarded', () => {
+    expect(boardingGate({ ...base, waiting: false }).noFixes).toBe(false);
   });
 });

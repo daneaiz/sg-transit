@@ -2,6 +2,7 @@ import {
   bearingAt, canAdvance, isGoodFix, legAward, lineColor, seenKey, theme, timeIndex,
   type ActiveTrip, type Collection, type Fix, type TripLeg, type TripPlan,
 } from '@transport/shared';
+import type { LocationState } from './tripLocation';
 
 // What the riding screen shows, worked out from the active trip. Pure, so it can be tested without a phone.
 
@@ -61,6 +62,31 @@ const NO_FIX_MS = 60_000;
  */
 export function noFixFallback(lastFixAt: number | null, legSince: number, now: number): boolean {
   return now - Math.max(lastFixAt ?? legSince, legSince) >= NO_FIX_MS;
+}
+
+export type BoardingGate = {
+  /** Granted, but no fix for 60 s: the screen treats location as off. */
+  noFixes: boolean;
+  /** The board button works. */
+  ready: boolean;
+  /** What tapping it boards with; at is null for "now". */
+  evidence: 'moving' | 'underground' | 'none';
+  at: number | null;
+};
+
+/**
+ * The board button for the current leg. Evidence, once found, always wins: losing fixes underground is itself
+ * evidence. Without it, location not granted, or granted with no fix for 60 s, boards with none (no points).
+ * since: when the leg became current or the app last returned to the foreground, whichever is later.
+ */
+export function boardingGate(o: {
+  location: LocationState; waiting: boolean; evidence?: { kind: 'moving' | 'underground'; at: number };
+  lastFixAt: number | null; since: number; now: number;
+}): BoardingGate {
+  if (o.evidence) return { noFixes: false, ready: true, evidence: o.evidence.kind, at: o.evidence.at };
+  const noFixes = o.location === 'granted' && o.waiting && noFixFallback(o.lastFixAt, o.since, o.now);
+  const ready = o.location === 'granted' ? noFixes : o.location !== 'unknown';
+  return { noFixes, ready, evidence: 'none', at: null };
 }
 
 export const boardHint = (leg: TripLeg) =>
