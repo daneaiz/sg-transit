@@ -240,3 +240,92 @@ describe('questStore', () => {
     expect(store.getLastResult()!.newBadges).toEqual([]);
   });
 });
+
+describe('questStore sample trips', () => {
+  const MIN = 60_000;
+  const seeded = { ...emptyCollection(), points: 42, seen: ['bus:83151'], rode: ['bus:33'] };
+  const RAW = JSON.stringify(seeded);
+  /** The bundled sample ridden start to finish: walk, bus 33, walk, EW. */
+  const rideAll = async (store: ReturnType<typeof createQuestStore>) => {
+    await store.dispatch({ type: 'endWalk', now: T0 + MIN });
+    await store.dispatch({ type: 'board', at: T0 + 2 * MIN, evidence: 'moving' });
+    for (let i = 0; i < 4; i++) await store.dispatch({ type: 'devAdvance' });
+    await store.dispatch({ type: 'myStop', now: T0 + 8 * MIN });
+    await store.dispatch({ type: 'endWalk', now: T0 + 9 * MIN });
+    await store.dispatch({ type: 'board', at: T0 + 10 * MIN, evidence: 'underground' });
+    for (let i = 0; i < 4; i++) await store.dispatch({ type: 'devAdvance' });
+    return store.dispatch({ type: 'myStop', now: T0 + 22 * MIN });
+  };
+
+  it('starts the bundled sample plan, marked as a sample', async () => {
+    const store = createQuestStore(fakeStorage({ [COLLECTION]: RAW }));
+    await store.startSample(T0);
+    expect(store.getTrip()).toMatchObject({ sample: true, startedAt: T0, to: 'Tampines' });
+    expect(store.getTrip()!.plan.legs.map((l) => l.service)).toEqual(['', '33', '', 'EW']);
+  });
+
+  it('plays to the result without touching the saved collection', async () => {
+    const s = fakeStorage({ [COLLECTION]: RAW });
+    const store = createQuestStore(s);
+    await store.startSample(T0);
+    const effects = await rideAll(store);
+
+    expect(effects.some((e) => e.type === 'close')).toBe(true);
+    expect(store.getTrip()).toBeNull();
+    expect(s.data.get(COLLECTION)).toBe(RAW);
+    expect(store.getCollection()).toEqual(seeded);
+    const result = store.getLastResult()!;
+    expect(result.sample).toBe(true);
+    expect(result.entry.finished).toBe(true);
+    expect(result.newBadges).toEqual([]);
+    expect(result.rows[result.rows.length - 1]).toEqual({ label: 'Sample trip: no points saved', points: 0 });
+    expect(result.rows.length).toBeGreaterThan(1);
+  });
+
+  it('ends early without touching the saved collection', async () => {
+    const s = fakeStorage({ [COLLECTION]: RAW });
+    const store = createQuestStore(s);
+    await store.startSample(T0);
+    await store.dispatch({ type: 'endWalk', now: T0 + MIN });
+    await store.dispatch({ type: 'board', at: T0 + 2 * MIN, evidence: 'moving' });
+    await store.dispatch({ type: 'devAdvance' });
+    const effects = await store.dispatch({ type: 'endHere', now: T0 + 4 * MIN });
+
+    expect(effects.map((e) => e.type)).toContain('close');
+    expect(s.data.get(COLLECTION)).toBe(RAW);
+    expect(store.getLastResult()!.sample).toBe(true);
+  });
+
+  it('closes on expiry without touching the saved collection', async () => {
+    const s = fakeStorage({ [COLLECTION]: RAW });
+    const store = createQuestStore(s);
+    await store.startSample(T0);
+    await store.dispatch({ type: 'endWalk', now: T0 + MIN });
+    await store.dispatch({ type: 'board', at: T0 + 2 * MIN, evidence: 'moving' });
+    await store.dispatch({ type: 'tick', now: T0 + 7 * 60 * MIN });
+    expect(store.getTrip()).toBeNull();
+    expect(s.data.get(COLLECTION)).toBe(RAW);
+  });
+
+  it('is ignored while a trip is under way, and a real trip is ignored while a sample is', async () => {
+    const s = fakeStorage({ [COLLECTION]: RAW });
+    const store = createQuestStore(s);
+    await store.start(ONE, 'Home', T0);
+    await store.startSample(T0 + 1);
+    expect(store.getTrip()).toMatchObject({ to: 'Home' });
+    expect(store.getTrip()!.sample).toBeUndefined();
+
+    const other = createQuestStore(fakeStorage());
+    await other.startSample(T0);
+    await other.start(ONE, 'Home', T0 + 1);
+    expect(other.getTrip()).toMatchObject({ sample: true });
+  });
+
+  it('keeps a real trip earning as before', async () => {
+    const s = fakeStorage();
+    const store = await riding(s, ONE);
+    await store.dispatch({ type: 'myStop', now: LATER });
+    expect(saved(s, COLLECTION).points).toBeGreaterThan(0);
+    expect(store.getLastResult()!.sample).toBeUndefined();
+  });
+});

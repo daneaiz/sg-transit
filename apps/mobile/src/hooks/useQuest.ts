@@ -21,6 +21,7 @@ export function useQuest() {
   }, []);
 
   const start = useCallback((plan: TripPlan, to: string, now: number) => questStore.start(plan, to, now), []);
+  const startSample = useCallback((now: number) => questStore.startSample(now), []);
   const dispatch = useCallback(async (e: TripEvent) => {
     const effects = await questStore.dispatch(e);
     const toast = effects.flatMap((f) => (f.type === 'toast' ? [f.text] : [])).pop();
@@ -32,5 +33,5 @@ export function useQuest() {
     return effects;
   }, []);
 
-  return { ready, collection, trip, start, dispatch, lastToast, lastResult, dismissResult: questStore.dismissResult };
+  return { ready, collection, trip, start, startSample, dispatch, lastToast, lastResult, dismissResult: questStore.dismissResult };
 }

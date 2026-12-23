@@ -3,6 +3,7 @@ import {
   type ActiveTrip, type Collection, type TripEffect, type TripEvent, type TripLogEntry, type TripPlan,
 } from '@transport/shared';
 import { resultRows, type ResultRow } from '../lib/rideView';
+import { SAMPLE_PLAN } from '../lib/samplePlan';
 import type { KeyValueStorage } from './favouritesStore';
 
 const COLLECTION_KEY = 'quest.collection.v1';
@@ -13,8 +14,11 @@ const BACKUP_KEYS: Record<string, string> = {
   [TRIP_KEY]: 'quest.activeTrip.backup',
 };
 
-/** What the trip just closed earned. newBadges: ids of the badges this close earned. */
-export type TripResultData = { entry: TripLogEntry; rows: ResultRow[]; newBadges: string[] };
+/**
+ * What the trip just closed earned. newBadges: ids of the badges this close earned.
+ * sample: a sample trip, whose earnings were shown but never saved.
+ */
+export type TripResultData = { entry: TripLogEntry; rows: ResultRow[]; newBadges: string[]; sample?: true };
 
 /** The stored object, or null if the value is missing, corrupt or another version. */
 function parse<T extends { version: 1 }>(raw: string | null): T | null {
@@ -81,9 +85,9 @@ export function createQuestStore(storage: KeyValueStorage) {
     return writing;
   }
 
-  async function start(plan: TripPlan, to: string, now: number): Promise<void> {
+  async function start(plan: TripPlan, to: string, now: number, opts?: { sample?: boolean }): Promise<void> {
     if (!(await load()) || trip) return;
-    trip = startTrip(plan, to, now, collection);
+    trip = startTrip(plan, to, now, collection, opts);
     lastResult = null;
     emit();
     await save();
@@ -93,17 +97,20 @@ export function createQuestStore(storage: KeyValueStorage) {
     if (!(await load()) || !trip) return [];
     // Legs finished by earlier events: their awards are on the trip.
     const earlier = trip.legs.flatMap((l): TripEffect[] => (l.award ? [{ type: 'leg', award: l.award }] : []));
+    // A sample trip shows what it would earn but never changes the collection.
+    const sample = trip.sample === true;
     const step = tripStep(trip, e);
     trip = step.trip;
     for (const effect of step.effects) {
-      if (effect.type === 'leg') collection = applyLeg(collection, effect.award);
+      if (effect.type === 'leg' && !sample) collection = applyLeg(collection, effect.award);
       if (effect.type === 'close') {
         const had = collection.badges;
-        collection = closeTrip(collection, effect.entry, effect.finishBonus);
+        if (!sample) collection = closeTrip(collection, effect.entry, effect.finishBonus);
         lastResult = {
           entry: effect.entry,
-          rows: resultRows([...earlier, ...step.effects]),
+          rows: resultRows([...earlier, ...step.effects], sample),
           newBadges: collection.badges.filter((id) => !had.includes(id)),
+          ...(sample && { sample: true as const }),
         };
       }
     }
@@ -122,7 +129,9 @@ export function createQuestStore(storage: KeyValueStorage) {
       lastResult = null;
       emit();
     },
-    start,
+    start: (plan: TripPlan, to: string, now: number) => start(plan, to, now),
+    /** Starts the bundled sample trip, unless a trip is under way. now: the start, real and virtual alike. */
+    startSample: (now: number) => start(SAMPLE_PLAN, SAMPLE_PLAN.legs[SAMPLE_PLAN.legs.length - 1].towards, now, { sample: true }),
     dispatch,
     subscribe(l: () => void) {
       listeners.add(l);

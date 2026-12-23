@@ -360,6 +360,13 @@ describe('resultRows', () => {
       { label: 'No points: location was off', points: 0 },
     ]);
   });
+
+  it('ends a sample trip with what it would have earned, and says none of it was saved', () => {
+    const effects = effectsOf(start(emptyCollection(), bus, mrt), ...rideBus, ...rideTrain);
+    const rows = resultRows(effects, true);
+    expect(rows.slice(0, -1)).toEqual(resultRows(effects));
+    expect(rows[rows.length - 1]).toEqual({ label: 'Sample trip: no points saved', points: 0 });
+  });
 });
 
 describe('rideLabels', () => {

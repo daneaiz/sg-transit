@@ -18,6 +18,8 @@ export type ActiveTrip = {
   version: 1; plan: TripPlan; to: string; startedAt: number; leg: number;
   legs: LegState[]; noPoints: boolean; seen: string[]; rode: string[]; vehicleLegsBoarded: number;
   lastFixAt?: number;
+  /** A sample trip: a pretend ride on virtual time (see sampleRide). What it earns is shown but never saved. */
+  sample?: true;
 };
 export type TripEvent =
   | { type: "board"; at: number; evidence: "moving" | "underground" | "none" }
@@ -41,12 +43,14 @@ const ON_LINE_KM = 0.05;
 /** Share of a leg's planned minutes that must pass before "This is my stop" counts the whole leg. */
 const PLAUSIBLE_SHARE = 0.3;
 
-export function startTrip(plan: TripPlan, to: string, now: number, c: Collection): ActiveTrip {
+/** opts.sample: start a sample trip; now and every later event's time are then virtual (see sampleTime). */
+export function startTrip(plan: TripPlan, to: string, now: number, c: Collection, opts?: { sample?: boolean }): ActiveTrip {
   const legs = plan.legs.map((): LegState => ({ status: "waiting", reached: 0, km: 0, confirmed: false }));
   const t: ActiveTrip = {
     version: 1, plan, to, startedAt: now, leg: 0, legs, noPoints: false,
     seen: [...c.seen], rode: [...c.rode], vehicleLegsBoarded: 0,
   };
+  if (opts?.sample) t.sample = true;
   if (plan.legs[0]?.mode === "walk") Object.assign(legs[0], { status: "riding", startedAt: now });
   return t;
 }

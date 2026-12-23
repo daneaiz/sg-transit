@@ -214,8 +214,11 @@ const andList = (items: string[]) =>
 
 export type ResultRow = { label: string; points: number };
 
-/** The result screen's breakdown, from every effect of one trip. Rows worth nothing are left out. */
-export function resultRows(effects: TripEffect[]): ResultRow[] {
+/**
+ * The result screen's breakdown, from every effect of one trip. Rows worth nothing are left out.
+ * sample: the trip was a sample, whose points were never saved.
+ */
+export function resultRows(effects: TripEffect[], sample = false): ResultRow[] {
   const awards = effects.flatMap((e) => (e.type === 'leg' ? [e.award] : []));
   const close = effects.flatMap((e) => (e.type === 'close' ? [e] : []))[0];
 
@@ -242,5 +245,6 @@ export function resultRows(effects: TripEffect[]): ResultRow[] {
 
   // Legs ridden before location went off keep their points; this row stands for the rest.
   if (close?.entry.noPoints) rows.push({ label: 'No points: location was off', points: 0 });
+  if (sample) rows.push({ label: 'Sample trip: no points saved', points: 0 });
   return rows;
 }
