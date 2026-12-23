@@ -1,0 +1,169 @@
+import { emptyCollection, startTrip, type TripLeg, type TripPlan } from '@transport/shared';
+import type { KeyValueStorage } from './favouritesStore';
+import { createQuestStore } from './questStore';
+
+const COLLECTION = 'quest.collection.v1';
+const TRIP = 'quest.activeTrip.v1';
+
+const stop = (code: string, km: number) => ({ code, name: `Stop ${code}`, lat: 1.3 + km / 111, lng: 103.8, km });
+const busLeg = (service: string): TripLeg => {
+  const stops = [stop('01012', 0), stop('01013', 1), stop('01014', 2)];
+  return { mode: 'bus', service, towards: 'Stop 01014', minutes: 10, km: 2, stops, line: stops.map((s) => [s.lat, s.lng]) };
+};
+const plan = (...legs: TripLeg[]): TripPlan => ({ minutes: 20, walkMinutes: 0, changes: legs.length - 1, legs });
+const ONE = plan(busLeg('155'));
+const TWO = plan(busLeg('155'), busLeg('7'));
+const T0 = 1_000_000;
+const LATER = T0 + 8 * 60_000;
+
+function fakeStorage(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  const s = {
+    data,
+    getItem: jest.fn(async (k: string) => data.get(k) ?? null),
+    setItem: jest.fn(async (k: string, v: string) => void data.set(k, v)),
+  } satisfies KeyValueStorage & { data: Map<string, string> };
+  return s;
+}
+const saved = (s: ReturnType<typeof fakeStorage>, key: string) => JSON.parse(s.data.get(key)!);
+
+async function riding(s: KeyValueStorage, p: TripPlan) {
+  const store = createQuestStore(s);
+  await store.start(p, 'Home', T0);
+  await store.dispatch({ type: 'board', at: T0, evidence: 'moving' });
+  return store;
+}
+
+describe('questStore', () => {
+  it('loads the saved collection and trip', async () => {
+    const collection = { ...emptyCollection(), points: 42 };
+    const trip = startTrip(ONE, 'Home', T0, collection);
+    const store = createQuestStore(fakeStorage({ [COLLECTION]: JSON.stringify(collection), [TRIP]: JSON.stringify(trip) }));
+    expect(await store.load()).toBe(true);
+    expect(store.getCollection()).toEqual(collection);
+    expect(store.getTrip()).toEqual(trip);
+  });
+
+  it.each(['{oops', 'null', '{}', '7'])('treats a saved value of %s as empty and allows writes', async (raw) => {
+    const s = fakeStorage({ [COLLECTION]: raw, [TRIP]: raw });
+    const store = createQuestStore(s);
+    expect(await store.load()).toBe(true);
+    expect(store.getCollection()).toEqual(emptyCollection());
+    expect(store.getTrip()).toBeNull();
+    await store.start(ONE, 'Home', T0);
+    expect(saved(s, TRIP).to).toBe('Home');
+    expect(saved(s, COLLECTION)).toEqual(emptyCollection());
+  });
+
+  it('drops a stored trip with another version', async () => {
+    const trip = { ...startTrip(ONE, 'Home', T0, emptyCollection()), version: 2 };
+    const store = createQuestStore(fakeStorage({ [TRIP]: JSON.stringify(trip) }));
+    expect(await store.load()).toBe(true);
+    expect(store.getTrip()).toBeNull();
+  });
+
+  it.each([COLLECTION, TRIP])('writes nothing while %s cannot be read, then recovers', async (bad) => {
+    const collection = { ...emptyCollection(), points: 42 };
+    const s = fakeStorage({ [COLLECTION]: JSON.stringify(collection) });
+    let failing = true;
+    s.getItem.mockImplementation(async (k) => {
+      if (failing && k === bad) throw new Error('read failed');
+      return s.data.get(k) ?? null;
+    });
+    const store = createQuestStore(s);
+    const listener = jest.fn();
+    store.subscribe(listener);
+
+    expect(await store.load()).toBe(false);
+    await store.start(ONE, 'Home', T0);
+    expect(await store.dispatch({ type: 'tick', now: T0 })).toEqual([]);
+    expect(s.setItem).not.toHaveBeenCalled();
+    expect(store.getTrip()).toBeNull();
+    expect(listener).not.toHaveBeenCalled();
+    expect(store.isReady()).toBe(false);
+
+    failing = false;
+    expect(await store.load()).toBe(true);
+    expect(store.isReady()).toBe(true);
+    expect(store.getCollection().points).toBe(42);
+    expect(listener).toHaveBeenCalled();
+  });
+
+  it('saves a leg award to the collection before saving the trip', async () => {
+    const s = fakeStorage();
+    const store = await riding(s, TWO);
+    s.setItem.mockClear();
+    const effects = await store.dispatch({ type: 'myStop', now: LATER });
+
+    const award = effects.find((e) => e.type === 'leg')!.award;
+    expect(award.points).toBeGreaterThan(0);
+    expect(store.getCollection().points).toBe(award.points);
+    expect(saved(s, COLLECTION).points).toBe(award.points);
+    expect(saved(s, TRIP).leg).toBe(1);
+    expect(s.setItem.mock.calls.map(([k]) => k)).toEqual([COLLECTION, TRIP]);
+  });
+
+  it('logs a closed trip and stores the trip as null', async () => {
+    const s = fakeStorage();
+    const store = await riding(s, ONE);
+    const effects = await store.dispatch({ type: 'myStop', now: LATER });
+
+    expect(effects.map((e) => e.type).filter((t) => t !== 'toast')).toEqual(['leg', 'close']);
+    const close = effects.find((e) => e.type === 'close')!;
+    expect(store.getTrip()).toBeNull();
+    expect(s.data.get(TRIP)).toBe('null');
+    expect(saved(s, COLLECTION).trips).toEqual([close.entry]);
+    expect(saved(s, COLLECTION).points).toBe(close.entry.points);
+  });
+
+  it('stores a discarded trip as null without logging it', async () => {
+    const s = fakeStorage();
+    const store = createQuestStore(s);
+    await store.start(ONE, 'Home', T0);
+    expect(await store.dispatch({ type: 'endHere', now: T0 })).toEqual([]);
+    expect(store.getTrip()).toBeNull();
+    expect(s.data.get(TRIP)).toBe('null');
+    expect(saved(s, COLLECTION)).toEqual(emptyCollection());
+  });
+
+  it('keeps the active trip when started again', async () => {
+    const s = fakeStorage();
+    const store = createQuestStore(s);
+    await store.start(ONE, 'Home', T0);
+    s.setItem.mockClear();
+    await store.start(TWO, 'Work', T0 + 1);
+    expect(store.getTrip()!.to).toBe('Home');
+    expect(s.setItem).not.toHaveBeenCalled();
+  });
+
+  it('leaves the saved trip alone until the collection has been written', async () => {
+    const s = fakeStorage();
+    const store = await riding(s, ONE);
+    const tripBefore = s.data.get(TRIP);
+    s.setItem.mockRejectedValueOnce(new Error('disk full'));
+    await store.dispatch({ type: 'myStop', now: LATER });
+    expect(s.data.get(TRIP)).toBe(tripBefore);
+    expect(store.getTrip()).toBeNull();
+
+    await store.dispatch({ type: 'tick', now: LATER });
+    expect(s.data.get(TRIP)).toBe(tripBefore); // no trip: nothing to do
+    await store.start(ONE, 'Work', LATER);
+    expect(saved(s, COLLECTION).trips).toHaveLength(1); // the next write carries the unsaved points
+    expect(saved(s, TRIP).to).toBe('Work');
+  });
+
+  it('writes in call order when events overlap', async () => {
+    const s = fakeStorage();
+    const store = await riding(s, ONE);
+    s.setItem.mockImplementationOnce(async (k, v) => {
+      await new Promise((r) => setTimeout(r, 10)); // a slow first write must not land last
+      s.data.set(k, v);
+    });
+    await Promise.all([
+      store.dispatch({ type: 'tick', now: T0 + 60_000 }),
+      store.dispatch({ type: 'myStop', now: LATER }),
+    ]);
+    expect(s.data.get(TRIP)).toBe('null');
+    expect(saved(s, COLLECTION).trips).toHaveLength(1);
+  });
+});
