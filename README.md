@@ -47,16 +47,19 @@ These steps need your own accounts, so only you can do them. Do them in order.
 **iPhone:** installing on a real iPhone needs a paid Apple Developer account (about US$99 per year). Without one, the iPhone build only runs in the Mac's iOS simulator (`eas build -p ios --profile development` produces a simulator build; it needs Expo's free account only).
 
 ### 4. Using Trips
-1. Open the **Trips** tab, choose where you're going, pick a route and tap **Start trip**.
-2. At your bus stop or station, wait until you're moving, then tap **I've boarded** (the button switches on by itself).
-3. Tap **This is my stop** when you get off. The trip finishes after your last leg. To stop early, tap **⋯**, then **End trip here**.
+Trips isn't on your iPhone yet, so you need a **new build** of the app (the wording of the location request also changed); ask your assistant to make one.
 
-Your iPhone needs a **new build** of the app before you use Trips, because the wording of the location request changed; ask your assistant to make one. Your points are saved **only on this phone**: there is no account, so deleting the app deletes them.
+1. Open the **Trips** tab, choose where you're going, pick a route and tap **Start trip**.
+2. Tap **Allow location** when asked and keep **Precise Location** on, or trips earn no points.
+3. Get on your bus or train with the app open and the screen on. Once it starts moving away, the **I've boarded…** button switches on; tap it.
+4. Tap **This is my stop** when you get off. The trip finishes after your last leg. To stop early, tap **⋯**, then **End trip here**.
+
+Your points are saved **only on this phone**: there is no account, so deleting the app deletes them.
 
 ## For developers
 
 ### Layout
-- `apps/api` — Next.js API-only server: `/api/lta/arrivals`, `/api/lta/alerts`, `/api/onemap/search`, `/api/onemap/commute`.
+- `apps/api` — Next.js API-only server: `/api/lta/arrivals`, `/api/lta/alerts`, `/api/onemap/search`, `/api/onemap/commute`, `/api/onemap/trip`.
 - `apps/mobile` — Expo (SDK 58) app using Expo Router; screens in `src/app`, components in `src/components`, hooks in `src/hooks`, pure helpers and tests in `src/lib`.
 - `packages/shared` — `@transport/shared`: shared logic, theme, and the generated data `data/stops.json` and `data/stop-services.json`.
 - `scripts/build-stops.mjs` — generates the stop data.
