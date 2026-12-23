@@ -56,6 +56,8 @@ Trips isn't on your iPhone yet, so you need a **new build** of the app (the word
 
 Your points are saved **only on this phone**: there is no account, so deleting the app deletes them.
 
+**Getting fixes:** after you install the next new build, most fixes arrive by closing the app and opening it again (sometimes twice). You only need another new build when your assistant says the change needs one.
+
 ## For developers
 
 ### Layout

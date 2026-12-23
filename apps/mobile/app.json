@@ -7,6 +7,12 @@
     "icon": "./assets/images/icon.png",
     "scheme": "transport",
     "userInterfaceStyle": "automatic",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/000be727-e734-4f29-9fcd-09edacc7f460"
+    },
     "ios": {
       "bundleIdentifier": "sg.transportapp.dev",
       "infoPlist": {
