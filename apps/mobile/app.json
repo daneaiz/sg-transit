@@ -38,7 +38,12 @@
         }
       ],
       "@maplibre/maplibre-react-native",
-      "expo-location",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Shows stops near you and follows your trip while the app is open."
+        }
+      ],
       "expo-dev-client"
     ],
     "experiments": {
