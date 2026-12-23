@@ -32,9 +32,13 @@ function segments(leg: TripLeg): Segment[] {
 const between = ({ a, b }: Segment, t: number): Point =>
   ({ lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t });
 
+/** A stretch of line this close to a fix counts as passing it. */
+const PASS_KM = MAX_ACCURACY_M / 1000;
+
 /**
- * The km of the point on the line nearest p. Only looks from 0.2 km behind fromKm to 3 km ahead,
- * so that a line passing the same place twice does not jump to the other pass.
+ * The km of the point on the line nearest p. Only looks from 0.2 km behind fromKm to 3 km ahead, and
+ * takes the first stretch there that passes p, so that a line passing the same place twice does not jump
+ * to the later pass. If none passes within 50 m, takes the nearest point of the whole window.
  */
 export function snapKm(leg: TripLeg, p: Point, fromKm: number): number {
   const start = Math.max(0, fromKm - 0.2), end = fromKm + 3;
@@ -48,6 +52,8 @@ export function snapKm(leg: TripLeg, p: Point, fromKm: number): number {
     const length = s.to - s.from;
     const clamped = Math.min(Math.max(t, 0, (start - s.from) / length), 1, (end - s.from) / length);
     const distance = distanceKm(p, between(s, clamped));
+    // The line has passed p and moved away again: anything further on is a later pass.
+    if (bestDistance <= PASS_KM && distance > PASS_KM) break;
     if (distance < bestDistance) {
       best = s.from + clamped * length;
       bestDistance = distance;
