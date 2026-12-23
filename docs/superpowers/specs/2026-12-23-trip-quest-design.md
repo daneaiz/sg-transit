@@ -151,9 +151,11 @@ New `GET /api/onemap/trip?from=lat,lng&to=lat,lng` in `apps/api`:
 - "I've boarded bus N" / "I've boarded the train" moves waiting to riding. **The owner decided the
   button is only active once the vehicle is moving faster than walking speed.** While waiting, the
   app watches location (foreground only) and enables the button when:
-  - speed is over 10 km/h for at least 10 seconds, starting within 300 m of the leg's boarding
-    stop (my thresholds), or
-  - for MRT/LRT legs only: the location fix is lost within 5 minutes of being within 300 m of the
+  - speed is over 10 km/h for at least 10 seconds, and the movement started within 100 m of a bus
+    leg's boarding stop or 200 m of an MRT/LRT leg's boarding station (owner chose 100 m; 200 m for
+    stations is my call because stations are large). Only location fixes with accuracy of 50 m or
+    better count. Or
+  - for MRT/LRT legs only: the location fix is lost within 5 minutes of being within 200 m of the
     boarding station, meaning the person went underground (my call; the phone cannot measure speed
     in a tunnel).
   The leg's boarding time is set to when the movement began (or the fix was lost), not to the tap,
