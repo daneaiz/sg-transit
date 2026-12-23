@@ -1,4 +1,4 @@
-import { legAward, POINTS, seenKey, type Collection, type LegAward, type TripLogEntry } from "./quest";
+import { legAward, POINTS, rideKey, seenKey, type Collection, type LegAward, type TripLogEntry } from "./quest";
 import { canAdvance, indexAtKm, isGoodFix, nearEnd, snapKm, timeIndex, type Fix } from "./tripProgress";
 import type { TripLeg, TripPlan } from "./types";
 
@@ -148,7 +148,11 @@ class Step {
     if (this.leg.mode === "walk") s.reached = this.last;
     else this.award();
 
-    if (this.t.leg === this.t.legs.length - 1) return this.close(true);
+    if (this.t.leg === this.t.legs.length - 1) {
+      // A trip that boarded nothing earned nothing: drop it, as ending it early would.
+      if (this.t.vehicleLegsBoarded === 0) return this.discard();
+      return this.close(true);
+    }
     this.t.leg += 1;
     if (this.leg.mode === "walk") Object.assign(this.state, { status: "riding", startedAt: now });
     return this.t;
@@ -167,15 +171,17 @@ class Step {
 
   /** Ends the trip at the current position: the riding vehicle leg counts as far as it got, later legs nothing. */
   private endEarly(): ActiveTrip | null {
-    if (this.t.vehicleLegsBoarded === 0) {
-      this.effects = [];
-      return null;
-    }
+    if (this.t.vehicleLegsBoarded === 0) return this.discard();
     if (this.vehicleRiding) {
       this.state.status = "done";
       this.award();
     }
     return this.close(false);
+  }
+
+  private discard(): null {
+    this.effects = [];
+    return null;
   }
 
   private close(finished: boolean): null {
@@ -186,7 +192,7 @@ class Step {
       at: t.startedAt,
       to: finished ? t.to : this.lastStopName(),
       legs: t.plan.legs.filter((l, i) => l.mode !== "walk" && t.legs[i].startedAt !== undefined)
-        .map((l) => `${l.mode}:${l.service}`),
+        .map(rideKey),
       km: Math.round(awards.reduce((sum, a) => sum + a.km, 0) * 10) / 10,
       points: awards.reduce((sum, a) => sum + a.points, 0) + (finishBonus ? POINTS.finish : 0),
       finished,

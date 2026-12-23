@@ -291,6 +291,13 @@ describe("ending early", () => {
       .toEqual({ trip: null, effects: [] });
   });
 
+  it("a trip of walking only is discarded when the walk ends, earning nothing", () => {
+    const t = startTrip(plan(walk), "X", T0, emptyCollection());
+    expect(tripStep(t, { type: "tick", now: T0 + 5 * MIN })).toEqual({ trip: null, effects: [] });
+    const now = T0 + MIN;
+    expect(tripStep(t, { type: "fix", fix: fixOn(walk, 0.3, now), now })).toEqual({ trip: null, effects: [] });
+  });
+
   it("while riding the second vehicle credits it to where it is and nothing later", () => {
     const t = startTrip(plan(bus, walk, train, walkEnd), "Dest", T0, emptyCollection());
     const { trip, effects } = run(t, board(T0), { type: "fix", fix: fixOn(bus, 4, T0 + 10 * MIN), now: T0 + 10 * MIN },
