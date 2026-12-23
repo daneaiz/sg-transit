@@ -73,8 +73,8 @@ badges fun enough to keep doing it. The existing arrival-time features keep work
   Expo Router, MapLibre), `packages/shared`. Keys stay on the server.
 - The owner tests on an iPhone with an EAS preview build (internal distribution), where the map
   works. In Expo Go the map is not available (existing notice); the trip must still work there
-  with the list view only. Prefer no new native modules, so the installed build keeps working; if
-  one is needed, the plan must include a new preview build.
+  with the list view only. Prefer no new native modules. One native change is planned (the iOS location permission text),
+  so the plan ends with a new preview build.
 - OneMap is the route source. The existing `route()` in `apps/api/lib/onemap.js` asks OneMap's
   routing service for one weekday-morning itinerary and drops stop codes, stop positions and the
   route line. It must be extended (or a sibling written) for trips "now", with full detail.
@@ -184,6 +184,27 @@ New `GET /api/onemap/trip?from=lat,lng&to=lat,lng` in `apps/api`:
   passed stops dimmed and new ones tagged, and buttons for Fast-forward (development builds only),
   "I'm at the next stop" and End trip.
 - Toast on passing a new stop (+3) and on boarding after a change (+20).
+
+### Phone: location permission
+
+- Trips use foreground ("While using the app") location only. Never ask for "Always".
+- Before the first iOS prompt from the Trips tab, show an in-app card explaining why: location
+  is used while the app is open to detect the bus moving and which stop you're at, sent only to
+  plan routes, not saved. Its "Allow location" button triggers the system prompt.
+- Denied (iOS will not prompt again): a bar on the trip screens, "Location is off. Trips earn no
+  points", with "Open Settings" (`Linking.openSettings()`).
+- iOS Precise Location off (reduced accuracy): a similar bar asking to turn it on, since boarding
+  detection needs accurate fixes.
+- Set the app's own iOS permission text (`NSLocationWhenInUseUsageDescription`, via the
+  expo-location config plugin). This is a native change: the plan ends with a new iOS preview
+  build. Nearby and Map keep their current permission behaviour.
+
+### Phone: notifications
+
+- None in v1. A locked phone or closed app simply catches up on reopening (location if available,
+  otherwise the time estimate). "Get off next stop" alerts are a later feature; they will need
+  "Always" location and notification permission, asked only when the person turns alerts on, with
+  the same explain-first card.
 
 ### Phone: finishing
 
