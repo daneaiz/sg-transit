@@ -321,6 +321,30 @@ describe('questStore sample trips', () => {
     expect(other.getTrip()).toMatchObject({ sample: true });
   });
 
+  it('never writes the collection on a fresh install: the key stays absent', async () => {
+    const s = fakeStorage();
+    const store = createQuestStore(s);
+    await store.startSample(T0);
+    await rideAll(store);
+    expect(store.getLastResult()!.sample).toBe(true);
+    expect(s.data.has(COLLECTION)).toBe(false);
+    expect(s.setItem.mock.calls.map(([k]) => k)).not.toContain(COLLECTION);
+  });
+
+  it('neither backs up nor writes over an unreadable collection, which a real trip then backs up', async () => {
+    const s = fakeStorage({ [COLLECTION]: '{oops' });
+    const store = createQuestStore(s);
+    await store.startSample(T0);
+    await rideAll(store);
+    expect(s.data.get(COLLECTION)).toBe('{oops');
+    expect(s.data.has('quest.collection.backup')).toBe(false);
+    expect(s.setItem.mock.calls.map(([k]) => k).filter((k) => k.startsWith('quest.collection'))).toEqual([]);
+
+    await store.start(ONE, 'Home', T0 + 60 * MIN);
+    expect(s.data.get('quest.collection.backup')).toBe('{oops');
+    expect(saved(s, COLLECTION)).toEqual(emptyCollection());
+  });
+
   it('keeps a real trip earning as before', async () => {
     const s = fakeStorage();
     const store = await riding(s, ONE);

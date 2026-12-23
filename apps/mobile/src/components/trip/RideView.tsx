@@ -7,6 +7,8 @@ import {
 } from '@transport/shared';
 import { useAppActive } from '../../hooks/useAppActive';
 import { questStore, useQuest } from '../../hooks/useQuest';
+import { useSampleLocation } from '../../hooks/useSampleLocation';
+import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
   advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, earnsNothing, followBearing, rideButtons, rideSummary,
@@ -25,7 +27,10 @@ const TripMap: ComponentType<TripMapProps> | null = inExpoGo
   : // eslint-disable-next-line @typescript-eslint/no-require-imports
     require('./TripMap').default;
 
-/** The machine's clock: catches the time estimate up, ends walks and expires old trips. */
+/**
+ * The machine's clock: catches the time estimate up, ends walks and expires old trips. A sample trip, 12 times
+ * faster, ticks every second so stops underground tick by smoothly.
+ */
 const TICK_MS = 5000;
 /** The boarding gate's clock, so a lost fix can still count as going underground. Local only. */
 const BOARDING_MS = 1000;
@@ -35,26 +40,33 @@ const waitingVehicle = (t: ActiveTrip) => t.plan.legs[t.leg].mode !== 'walk' && 
 export function RideView() {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const { trip, collection, dispatch, lastToast } = useQuest();
-  const location = useTripLocation(true);
-  const { fix, state } = location;
-  const [now, setNow] = useState(() => Date.now());
+  // Every time on this screen comes from the trip's clock: virtual time throughout a sample trip.
+  const sample = trip?.sample === true;
+  const { now: clockNow } = useTripClock(trip);
+  const [now, setNow] = useState(clockNow);
   const [menu, setMenu] = useState(false);
   // The boarding gate for the leg it was started on (the waiting vehicle leg, or the one after the walk under way);
   // a new leg starts it afresh.
   const [boarding, setBoarding] = useState<{ leg: number; s: BoardingState }>({ leg: -1, s: {} });
   // For the no-fix fallback: since when fixes have been expected (the leg became current, or the app came back to
   // the foreground, as watching stops in the background), and when the last fix of any kind arrived.
+  // A sample's waiting vehicle leg pauses at its stop from then too.
   const appActive = useAppActive();
-  const [since, setSince] = useState(() => ({ leg: trip?.leg ?? -1, active: appActive, at: Date.now() }));
+  const [since, setSince] = useState(() => ({ leg: trip?.leg ?? -1, active: appActive, at: clockNow() }));
   const [lastFixAt, setLastFixAt] = useState<number | null>(null);
   if (trip && (since.leg !== trip.leg || since.active !== appActive)) {
-    const at = Date.now();
+    const at = clockNow();
     setSince({ leg: trip.leg, active: appActive, at });
     if (appActive && !since.active) {
       setLastFixAt(null);
       setNow(at);
     }
   }
+  // Both always called, so the hook order never changes; a sample never starts the real watch.
+  const realLocation = useTripLocation(!sample);
+  const sampleLocation = useSampleLocation(sample, trip, clockNow, since.at);
+  const location = sample ? sampleLocation : realLocation;
+  const { fix, state } = location;
 
   const stepBoarding = useCallback((f: Fix | null, at: number) => {
     const t = questStore.getTrip();
@@ -67,14 +79,14 @@ export function RideView() {
   // Evidence found on the walk to the vehicle: the walk is over, and the board button works with that evidence.
   const endWalk = trip !== null && walkOver(trip, boarding.leg, boarding.s.evidence);
   useEffect(() => {
-    if (endWalk) void dispatch({ type: 'endWalk', now: Date.now() });
-  }, [endWalk, dispatch]);
+    if (endWalk) void dispatch({ type: 'endWalk', now: clockNow() });
+  }, [endWalk, dispatch, clockNow]);
 
   useEffect(() => {
-    void dispatch({ type: 'tick', now: Date.now() }); // catch up at once after the app was closed
-    const tick = setInterval(() => void dispatch({ type: 'tick', now: Date.now() }), TICK_MS);
+    void dispatch({ type: 'tick', now: clockNow() }); // catch up at once after the app was closed
+    const tick = setInterval(() => void dispatch({ type: 'tick', now: clockNow() }), sample ? BOARDING_MS : TICK_MS);
     const clock = setInterval(() => {
-      const at = Date.now();
+      const at = clockNow();
       setNow(at);
       stepBoarding(null, at);
     }, BOARDING_MS);
@@ -82,15 +94,15 @@ export function RideView() {
       clearInterval(tick);
       clearInterval(clock);
     };
-  }, [dispatch, stepBoarding]);
+  }, [dispatch, stepBoarding, clockNow, sample]);
 
   useEffect(() => {
     if (!fix) return;
-    const at = Date.now();
+    const at = clockNow();
     setLastFixAt(at);
     void dispatch({ type: 'fix', fix, now: at });
     stepBoarding(fix, at);
-  }, [fix, dispatch, stepBoarding]);
+  }, [fix, dispatch, stepBoarding, clockNow]);
 
   if (!trip) return null;
 
@@ -108,7 +120,7 @@ export function RideView() {
   const color = leg.mode === 'mrt' ? lineColor(leg.service) : leg.mode === 'bus' ? theme.accent : p.mute;
 
   const board = () =>
-    void dispatch({ type: 'board', at: boardGate.at ?? Date.now(), evidence: boardGate.evidence });
+    void dispatch({ type: 'board', at: boardGate.at ?? clockNow(), evidence: boardGate.evidence });
 
   const labels: TripMapLabel[] = [];
   const addLabel = (key: string, name: string, at: { lat: number; lng: number }) => {
@@ -127,11 +139,16 @@ export function RideView() {
 
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      <LocationBanner state={boardGate.noFixes ? 'denied' : state} onAllow={location.request} />
+      {sample ? null : <LocationBanner state={boardGate.noFixes ? 'denied' : state} onAllow={location.request} />}
 
       <View style={[styles.header, { borderBottomColor: p.line }]}>
         <View style={styles.headerTop}>
           <LegChip leg={leg} />
+          {sample ? (
+            <Text style={[styles.sampleTag, { color: p.ink, borderColor: p.line, backgroundColor: p.panel }]}>
+              Sample trip
+            </Text>
+          ) : null}
           <Text style={[styles.towards, { color: p.mute }]} numberOfLines={1}>
             to {leg.mode === 'walk' && trip.leg === trip.plan.legs.length - 1 ? trip.to : leg.towards}
           </Text>
@@ -156,7 +173,7 @@ export function RideView() {
             <Pressable
               onPress={() => {
                 setMenu(false);
-                void dispatch({ type: 'endHere', now: Date.now() });
+                void dispatch({ type: 'endHere', now: clockNow() });
               }}
               accessibilityRole="button"
               style={styles.menuItem}
@@ -202,14 +219,14 @@ export function RideView() {
               <ActionButton
                 label="This is my stop"
                 enabled
-                onPress={() => void dispatch({ type: 'myStop', now: Date.now() })}
+                onPress={() => void dispatch({ type: 'myStop', now: clockNow() })}
               />
             ) : null}
             <ActionButton
               label={advanceLabel(leg)}
               enabled={buttons.canNext}
               secondary={buttons.showMyStop}
-              onPress={() => void dispatch({ type: 'nextStop', now: Date.now() })}
+              onPress={() => void dispatch({ type: 'nextStop', now: clockNow() })}
             />
             {__DEV__ ? (
               <ActionButton label="Fast-forward" enabled secondary onPress={() => void dispatch({ type: 'devAdvance' })} />
@@ -246,6 +263,10 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 16, paddingVertical: 10, gap: 2, borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 2 },
   headerTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
   towards: { flex: 1 },
+  sampleTag: {
+    paddingHorizontal: 8, paddingVertical: 2, borderWidth: 1, borderRadius: 999, fontSize: 12, fontWeight: '700',
+    overflow: 'hidden',
+  },
   menuButton: { paddingHorizontal: 8 },
   menu: {
     position: 'absolute', top: 40, right: 12, borderWidth: 1, borderRadius: theme.radius, elevation: 4,

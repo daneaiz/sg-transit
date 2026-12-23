@@ -21,11 +21,13 @@ type Search = { status: 'idle' | 'searching' | 'error' } | { status: 'done'; pla
 type Props = {
   collection: Collection;
   onStart(plan: TripPlan, to: string, now: number): Promise<void>;
+  /** Starts the bundled sample trip: a sped-up pretend ride that saves no points. */
+  onSample(now: number): Promise<void>;
 };
 
 const placeName = (pl: PlaceResult) => pl.building || pl.address;
 
-export function Planner({ collection, onStart }: Props) {
+export function Planner({ collection, onStart, onSample }: Props) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   // Permission only: no watch while planning, and nothing prompts until "Allow location".
   const { state, request } = useTripLocation(false);
@@ -158,6 +160,10 @@ export function Planner({ collection, onStart }: Props) {
                 }}
               />
             ))}
+          {/* No trip is under way while the planner shows. */}
+          <Pressable onPress={() => void onSample(Date.now())} accessibilityRole="button" hitSlop={8} style={styles.sample}>
+            <Text style={[styles.sampleText, { color: p.ink }]}>Try a sample trip</Text>
+          </Pressable>
         </>
       )}
     </ScrollView>
@@ -294,4 +300,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   retryText: { color: '#fff', fontWeight: '700' },
+  sample: { alignSelf: 'flex-start', marginHorizontal: 12, marginVertical: 12, minHeight: 44, justifyContent: 'center' },
+  sampleText: { fontSize: 16, fontWeight: '600', textDecorationLine: 'underline' },
 });

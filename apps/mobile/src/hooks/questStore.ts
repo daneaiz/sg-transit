@@ -66,17 +66,21 @@ export function createQuestStore(storage: KeyValueStorage) {
     return loading;
   }
 
-  /** Writes both keys, one save at a time. The trip is only written once its points are safely in the collection. */
-  function save(): Promise<void> {
+  /**
+   * Writes both keys, one save at a time. The trip is only written once its points are safely in the collection.
+   * withCollection false (a sample trip): only the trip is written; the collection key, and its backup, are left alone.
+   */
+  function save(withCollection = true): Promise<void> {
     const c = JSON.stringify(collection);
     const t = JSON.stringify(trip);
     writing = writing.then(async () => {
       try {
         for (const [key, raw] of backups) {
+          if (key === COLLECTION_KEY && !withCollection) continue;
           await storage.setItem(BACKUP_KEYS[key], raw);
           backups.delete(key);
         }
-        await storage.setItem(COLLECTION_KEY, c);
+        if (withCollection) await storage.setItem(COLLECTION_KEY, c);
         await storage.setItem(TRIP_KEY, t);
       } catch {
         // keep in-memory state; the next save retries the write
@@ -90,14 +94,14 @@ export function createQuestStore(storage: KeyValueStorage) {
     trip = startTrip(plan, to, now, collection, opts);
     lastResult = null;
     emit();
-    await save();
+    await save(!opts?.sample);
   }
 
   async function dispatch(e: TripEvent): Promise<TripEffect[]> {
     if (!(await load()) || !trip) return [];
     // Legs finished by earlier events: their awards are on the trip.
     const earlier = trip.legs.flatMap((l): TripEffect[] => (l.award ? [{ type: 'leg', award: l.award }] : []));
-    // A sample trip shows what it would earn but never changes the collection.
+    // A sample trip shows what it would earn but never changes the collection, nor writes it.
     const sample = trip.sample === true;
     const step = tripStep(trip, e);
     trip = step.trip;
@@ -115,7 +119,7 @@ export function createQuestStore(storage: KeyValueStorage) {
       }
     }
     emit();
-    await save();
+    await save(!sample);
     return step.effects;
   }
 

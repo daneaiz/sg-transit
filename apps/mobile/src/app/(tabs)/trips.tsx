@@ -12,7 +12,7 @@ const LOAD_WAIT_MS = 2000;
 
 export default function Trips() {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
-  const { ready, trip, collection, start, lastResult, dismissResult } = useQuest();
+  const { ready, trip, collection, start, startSample, lastResult, dismissResult } = useQuest();
   const [waited, setWaited] = useState(false);
 
   // Don't flash the planner while a saved trip may still be loading, but never wait forever.
@@ -31,7 +31,7 @@ export default function Trips() {
       );
     }
     if (lastResult) return <TripResult result={lastResult} onDone={dismissResult} />;
-    if (!trip) return <Planner collection={collection} onStart={start} />;
+    if (!trip) return <Planner collection={collection} onStart={start} onSample={startSample} />;
     return <RideView />;
   };
 
