@@ -1,0 +1,211 @@
+import { legAward, POINTS, seenKey, type Collection, type LegAward, type TripLogEntry } from "./quest";
+import { canAdvance, indexAtKm, isGoodFix, nearEnd, snapKm, timeIndex, type Fix } from "./tripProgress";
+import type { TripLeg, TripPlan } from "./types";
+
+// A trip in progress, driven by the phone one event at a time. Pure: tripStep never changes the trip it is given.
+
+export type LegStatus = "waiting" | "riding" | "done";
+/**
+ * reached: index into the leg's stops of the furthest stop reached. km: the last snapped location along the leg.
+ * confirmed: location put the rider at the alighting stop. award: what the leg earned, once done.
+ */
+export type LegState = {
+  status: LegStatus; startedAt?: number; evidence?: "moving" | "underground" | "none" | "dev";
+  reached: number; km: number; confirmed: boolean; award?: LegAward;
+};
+/** lastFixAt: when the last good fix was taken. */
+export type ActiveTrip = {
+  version: 1; plan: TripPlan; to: string; startedAt: number; leg: number;
+  legs: LegState[]; noPoints: boolean; seen: string[]; rode: string[]; vehicleLegsBoarded: number;
+  lastFixAt?: number;
+};
+export type TripEvent =
+  | { type: "board"; at: number; evidence: "moving" | "underground" | "none" }
+  | { type: "fix"; fix: Fix; now: number } | { type: "tick"; now: number }
+  | { type: "nextStop"; now: number } | { type: "myStop"; now: number }
+  | { type: "devAdvance" } | { type: "endHere"; now: number };
+export type TripEffect = { type: "leg"; award: LegAward } | { type: "close"; entry: TripLogEntry; finishBonus: boolean }
+  | { type: "toast"; text: string };
+
+const EXPIRE_MS = 6 * 3600_000;
+const FIX_FRESH_MS = 30_000;
+/** Share of a leg's planned minutes that must pass before "This is my stop" counts the whole leg. */
+const PLAUSIBLE_SHARE = 0.3;
+
+export function startTrip(plan: TripPlan, to: string, now: number, c: Collection): ActiveTrip {
+  const legs = plan.legs.map((): LegState => ({ status: "waiting", reached: 0, km: 0, confirmed: false }));
+  const t: ActiveTrip = {
+    version: 1, plan, to, startedAt: now, leg: 0, legs, noPoints: false,
+    seen: [...c.seen], rode: [...c.rode], vehicleLegsBoarded: 0,
+  };
+  if (plan.legs[0]?.mode === "walk") Object.assign(legs[0], { status: "riding", startedAt: now });
+  return t;
+}
+
+export function tripStep(trip: ActiveTrip, e: TripEvent): { trip: ActiveTrip | null; effects: TripEffect[] } {
+  const t: ActiveTrip = { ...trip, legs: trip.legs.map((l) => ({ ...l })), seen: [...trip.seen], rode: [...trip.rode] };
+  const step = new Step(t);
+  return { trip: step.run(e), effects: step.effects };
+}
+
+class Step {
+  effects: TripEffect[] = [];
+  constructor(private t: ActiveTrip) {}
+
+  private get leg(): TripLeg { return this.t.plan.legs[this.t.leg]; }
+  private get state(): LegState { return this.t.legs[this.t.leg]; }
+  private get last(): number { return this.leg.stops.length - 1; }
+  private get vehicleRiding(): boolean { return this.leg.mode !== "walk" && this.state.status === "riding"; }
+  private get walking(): boolean { return this.leg.mode === "walk" && this.state.status === "riding"; }
+
+  run(e: TripEvent): ActiveTrip | null {
+    switch (e.type) {
+      case "board": return this.board(e.at, e.evidence);
+      case "fix": return this.fix(e.fix, e.now);
+      case "tick": return this.tick(e.now);
+      case "nextStop": {
+        if (!this.vehicleRiding) return this.t;
+        const s = this.state;
+        // The alighting stop is reached by location or by "This is my stop", not by this tap.
+        if (canAdvance(s.reached, timeIndex(this.leg, s.startedAt!, e.now), this.last - 1)) this.reach(s.reached + 1);
+        return this.t;
+      }
+      case "myStop": return this.myStop(e.now);
+      case "devAdvance": {
+        // Development builds only. Up to the alighting stop; "This is my stop" then counts the whole leg.
+        if (!this.vehicleRiding) return this.t;
+        this.state.evidence = "dev";
+        this.reach(this.state.reached + 1);
+        return this.t;
+      }
+      case "endHere": return this.endEarly();
+    }
+  }
+
+  private board(at: number, evidence: "moving" | "underground" | "none"): ActiveTrip {
+    const s = this.state;
+    if (this.leg.mode === "walk" || s.status !== "waiting") return this.t;
+    if (evidence === "none") this.t.noPoints = true;
+    if (this.t.vehicleLegsBoarded > 0 && !this.t.noPoints) this.toast(`+${POINTS.change} smooth change`);
+    Object.assign(s, { status: "riding", startedAt: at, evidence });
+    this.t.vehicleLegsBoarded += 1;
+    return this.t;
+  }
+
+  private fix(f: Fix, now: number): ActiveTrip | null {
+    if (!isGoodFix(f, now) || this.state.status !== "riding") return this.t;
+    this.t.lastFixAt = f.at;
+    if (this.walking) return nearEnd(this.leg, f) ? this.endLeg(now) : this.t;
+
+    const s = this.state;
+    s.km = snapKm(this.leg, f, s.km);
+    this.reach(indexAtKm(this.leg, s.km));
+    if (!nearEnd(this.leg, f)) return this.t;
+    s.confirmed = true;
+    this.reach(this.last);
+    return this.endLeg(now);
+  }
+
+  private tick(now: number): ActiveTrip | null {
+    const s = this.state;
+    if (this.vehicleRiding && (this.t.lastFixAt === undefined || now - this.t.lastFixAt >= FIX_FRESH_MS)) {
+      this.reach(timeIndex(this.leg, s.startedAt!, now));
+    }
+    if (now - this.t.startedAt >= EXPIRE_MS) return this.endEarly();
+    if (this.walking && now - s.startedAt! >= this.leg.minutes * 60_000) return this.endLeg(now);
+    return this.t;
+  }
+
+  private myStop(now: number): ActiveTrip | null {
+    if (!this.vehicleRiding) return this.t;
+    const s = this.state;
+    const plausible = s.confirmed || s.evidence === "dev"
+      || now - s.startedAt! >= PLAUSIBLE_SHARE * this.leg.minutes * 60_000;
+    this.reach(plausible ? this.last : timeIndex(this.leg, s.startedAt!, now));
+    return this.endLeg(now);
+  }
+
+  /** Moves the current vehicle leg's position on to index (never back), toasting each new stop passed. */
+  private reach(index: number) {
+    const s = this.state, leg = this.leg;
+    const to = Math.min(index, this.last);
+    if (to <= s.reached) return;
+    if (!this.t.noPoints) {
+      const known = new Set([...this.t.seen, ...leg.stops.slice(0, s.reached + 1).map((stop) => seenKey(leg, stop))]);
+      for (const stop of leg.stops.slice(s.reached + 1, to + 1)) {
+        const key = seenKey(leg, stop);
+        if (!known.has(key)) this.toast(`+${POINTS.newStop} new ${leg.mode === "bus" ? "stop" : "station"}`);
+        known.add(key);
+      }
+    }
+    s.reached = to;
+  }
+
+  /** Ends the current leg where it is and moves on: the next leg, or the end of the trip. */
+  private endLeg(now: number): ActiveTrip | null {
+    const s = this.state;
+    s.status = "done";
+    if (this.leg.mode === "walk") s.reached = this.last;
+    else this.award();
+
+    if (this.t.leg === this.t.legs.length - 1) return this.close(true);
+    this.t.leg += 1;
+    if (this.leg.mode === "walk") Object.assign(this.state, { status: "riding", startedAt: now });
+    return this.t;
+  }
+
+  /** Awards the current vehicle leg, boarded, up to its reached stop. */
+  private award() {
+    if (this.t.noPoints) return;
+    const a = legAward(this.leg, this.state.reached, new Set(this.t.seen), new Set(this.t.rode),
+      this.t.vehicleLegsBoarded > 1);
+    this.state.award = a;
+    this.t.seen = [...new Set([...this.t.seen, ...a.seenAdd])];
+    this.t.rode = [...new Set([...this.t.rode, a.rideKey])];
+    this.effects.push({ type: "leg", award: a });
+  }
+
+  /** Ends the trip at the current position: the riding vehicle leg counts as far as it got, later legs nothing. */
+  private endEarly(): ActiveTrip | null {
+    if (this.t.vehicleLegsBoarded === 0) {
+      this.effects = [];
+      return null;
+    }
+    if (this.vehicleRiding) {
+      this.state.status = "done";
+      this.award();
+    }
+    return this.close(false);
+  }
+
+  private close(finished: boolean): null {
+    const { t } = this;
+    const finishBonus = finished && !t.noPoints;
+    const awards = t.legs.flatMap((l) => (l.award ? [l.award] : []));
+    const entry: TripLogEntry = {
+      at: t.startedAt,
+      to: finished ? t.to : this.lastStopName(),
+      legs: t.plan.legs.filter((l, i) => l.mode !== "walk" && t.legs[i].startedAt !== undefined)
+        .map((l) => `${l.mode}:${l.service}`),
+      km: Math.round(awards.reduce((sum, a) => sum + a.km, 0) * 10) / 10,
+      points: awards.reduce((sum, a) => sum + a.points, 0) + (finishBonus ? POINTS.finish : 0),
+      finished,
+      noPoints: t.noPoints,
+    };
+    this.effects.push({ type: "close", entry, finishBonus });
+    return null;
+  }
+
+  /** The furthest stop reached on the trip. */
+  private lastStopName(): string {
+    for (let i = this.t.leg; i >= 0; i--) {
+      const s = this.t.legs[i];
+      if (s.status !== "waiting") return this.t.plan.legs[i].stops[s.reached].name;
+    }
+    return this.t.plan.legs[0].stops[0].name;
+  }
+
+  private toast(text: string) {
+    this.effects.push({ type: "toast", text });
+  }
+}
