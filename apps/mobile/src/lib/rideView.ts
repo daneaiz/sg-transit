@@ -53,6 +53,16 @@ export function rideSummary(t: ActiveTrip, c: Collection, boardingReady: boolean
   };
 }
 
+const NO_FIX_MS = 60_000;
+
+/**
+ * Location is granted but no fix of any kind has arrived for 60 s, counted from when the leg became current or
+ * from the last fix if that came later: the board button then works without evidence, so no one is stuck.
+ */
+export function noFixFallback(lastFixAt: number | null, legSince: number, now: number): boolean {
+  return now - Math.max(lastFixAt ?? legSince, legSince) >= NO_FIX_MS;
+}
+
 export const boardHint = (leg: TripLeg) =>
   `Activates once the ${leg.mode === 'bus' ? 'bus' : 'train'} starts moving`;
 

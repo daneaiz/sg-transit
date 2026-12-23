@@ -3,7 +3,8 @@ import {
   type ActiveTrip, type Collection, type Fix, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
 import {
-  advanceLabel, boardHint, currentKm, followBearing, legBounds, rideSummary, timelineStops, tripLinesGeoJSON,
+  advanceLabel, boardHint, currentKm, followBearing, legBounds, noFixFallback, rideSummary, timelineStops,
+  tripLinesGeoJSON,
 } from './rideView';
 
 // Stops 1 km apart heading north from (1.30, 103.80).
@@ -171,5 +172,21 @@ describe('map data', () => {
     const [w, s, e, n] = legBounds(bus);
     expect([w, s, e]).toEqual([103.8, 1.3, 103.8]);
     expect(n).toBeCloseTo(1.3 + 3 * KM_LAT);
+  });
+});
+
+describe('noFixFallback', () => {
+  it('waits 60 s from the leg becoming current when no fix has arrived', () => {
+    expect(noFixFallback(null, T0, T0 + 59_000)).toBe(false);
+    expect(noFixFallback(null, T0, T0 + 60_000)).toBe(true);
+  });
+
+  it('counts from the last fix when there was one', () => {
+    expect(noFixFallback(T0 + 30_000, T0, T0 + 60_000)).toBe(false);
+    expect(noFixFallback(T0 + 30_000, T0, T0 + 90_000)).toBe(true);
+  });
+
+  it('counts from the leg when the last fix came before it', () => {
+    expect(noFixFallback(T0 - 120_000, T0, T0 + 59_000)).toBe(false);
   });
 });

@@ -8,7 +8,7 @@ import {
 import { questStore, useQuest } from '../../hooks/useQuest';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  advanceLabel, boardHint, currentKm, followBearing, rideButtons, rideSummary, timelineStops, UNDERGROUND_NOTE,
+  advanceLabel, boardHint, currentKm, followBearing, noFixFallback, rideButtons, rideSummary, timelineStops, UNDERGROUND_NOTE,
 } from '../../lib/rideView';
 import { LegChip } from './LegChip';
 import { LocationBanner } from './LocationBanner';
@@ -39,6 +39,10 @@ export function RideView() {
   const [menu, setMenu] = useState(false);
   // The boarding gate for the leg it was started on; a new leg starts it afresh.
   const [boarding, setBoarding] = useState<{ leg: number; s: BoardingState }>({ leg: -1, s: {} });
+  // When the current leg became current, and when the last fix of any kind arrived, for the no-fix fallback.
+  const [legSince, setLegSince] = useState<{ leg: number; at: number }>(() => ({ leg: trip?.leg ?? -1, at: Date.now() }));
+  const [lastFixAt, setLastFixAt] = useState<number | null>(null);
+  if (trip && legSince.leg !== trip.leg) setLegSince({ leg: trip.leg, at: Date.now() });
 
   const stepBoarding = useCallback((f: Fix | null, at: number) => {
     const t = questStore.getTrip();
@@ -64,6 +68,7 @@ export function RideView() {
   useEffect(() => {
     if (!fix) return;
     const at = Date.now();
+    setLastFixAt(at);
     void dispatch({ type: 'fix', fix, now: at });
     stepBoarding(fix, at);
   }, [fix, dispatch, stepBoarding]);
@@ -72,7 +77,9 @@ export function RideView() {
 
   const leg = trip.plan.legs[trip.leg];
   const gate = boarding.leg === trip.leg ? boarding.s : {};
-  const granted = state === 'granted';
+  // Granted, but no fix at all for a minute while waiting: treat location as off rather than leave the rider stuck.
+  const noFixes = state === 'granted' && waitingVehicle(trip) && noFixFallback(lastFixAt, legSince.at, now);
+  const granted = state === 'granted' && !noFixes;
   // Without (precise) location there is nothing to check: the button works and the trip earns nothing.
   const boardingReady = granted ? gate.evidence !== undefined : state !== 'unknown';
   const summary = rideSummary(trip, collection, boardingReady);
@@ -106,7 +113,7 @@ export function RideView() {
 
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      <LocationBanner state={state} onAllow={location.request} />
+      <LocationBanner state={noFixes ? 'denied' : state} onAllow={location.request} />
 
       <View style={[styles.header, { borderBottomColor: p.line }]}>
         <View style={styles.headerTop}>
