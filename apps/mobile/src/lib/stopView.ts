@@ -1,4 +1,4 @@
-import type { BusStop, Load, NextBus, ServiceRow } from '@transport/shared';
+import { minutesUntil, type BusStop, type Load, type NextBus, type ServiceRow } from '@transport/shared';
 
 export const STALE_MS = 120_000;
 
@@ -13,7 +13,26 @@ export function isStale(now: number, lastSuccess: number | undefined): boolean {
 /** Short line for a card whose latest refresh failed but still shows older data. */
 export function couldntUpdateLabel(now: number, lastSuccess: number | undefined): string {
   if (lastSuccess === undefined) return "Couldn't update";
-  return `Couldn't update · ${Math.floor(Math.max(0, now - lastSuccess) / 60000)} min ago`;
+  return `Couldn't update. Times are ${minutesOld(now, lastSuccess)} min old`;
+}
+
+const minutesOld = (now: number, lastSuccess: number) => Math.floor(Math.max(0, now - lastSuccess) / 60000);
+
+/** The same, on the Stop screen, beside a button to try again. */
+export function staleTimesLabel(now: number, lastSuccess: number | undefined): string {
+  if (lastSuccess === undefined) return "Couldn't update.";
+  const minutes = minutesOld(now, lastSuccess);
+  return minutes < 1 ? "Couldn't update these times." : `Times are ${minutes} min old. Couldn't update.`;
+}
+
+/** A service's next buses as a sentence: "In 6 min", then ", then 20 and 35". null when none are due. */
+export function nextBusesText(row: ServiceRow, now: number): { first: string; rest: string } | null {
+  const [first, ...rest] = (row.operating ? row.next : []).map((b) => minutesUntil(b.eta, now)).filter((m) => m !== null);
+  if (first === undefined) return null;
+  return {
+    first: first <= 1 ? 'Arriving now' : `In ${first} min`,
+    rest: rest.length > 0 ? `, then ${rest.join(' and ')}` : '',
+  };
 }
 
 /** Grey out times that may no longer be live. */

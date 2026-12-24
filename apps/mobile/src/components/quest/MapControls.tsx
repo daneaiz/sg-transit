@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { theme, type Point } from '@transport/shared';
+import { openSettings } from '../../lib/openSettings';
 import type { LocationState } from '../../lib/tripLocation';
-import { FitIcon, LocateIcon } from './MapIcons';
+import { Icon } from '../ui/Icons';
+import { MapButton, MapButtons } from '../ui/MapButton';
+import { Text } from '../ui/Text';
 
 const NOTE_MS = 5000;
 
@@ -48,50 +51,41 @@ export function MapControls({ me, location, onLocate, onNear, onIsland }: Props)
 
   return (
     <View pointerEvents="box-none" style={styles.controls}>
-      <View style={styles.row}>
-        {lost && !me ? (
-          <Pressable
-            onPress={() => {
-              if (off && Platform.OS !== 'web') void Linking.openSettings();
-            }}
-            accessibilityRole="button"
-            accessibilityLiveRegion="polite"
-            style={styles.note}
-          >
-            <Text style={styles.noteText}>
-              {off ? 'Turn on location to see where you are.' : "Can't find you right now. Try again."}
-            </Text>
-            {off ? <Text style={styles.noteAction}>Open Settings</Text> : null}
-          </Pressable>
-        ) : null}
-        <Control label={off ? 'Near me. Location is off' : 'Near me'} faint={off} onPress={() => void near()}>
-          {finding ? <ActivityIndicator color="#fff" /> : <LocateIcon />}
-        </Control>
-      </View>
-      <Control label="Whole island" onPress={onIsland}><FitIcon /></Control>
+      {lost && !me ? (
+        <Pressable
+          onPress={() => {
+            if (off) openSettings();
+          }}
+          accessibilityRole="button"
+          accessibilityLiveRegion="polite"
+          style={styles.note}
+        >
+          <Text style={styles.noteText}>
+            {off ? 'Turn on location to see where you are.' : "Can't find you right now. Try again."}
+          </Text>
+          {off ? <Text style={styles.noteAction}>Open Settings</Text> : null}
+        </Pressable>
+      ) : null}
+      <MapButtons>
+        <MapButton label={off ? 'Near me. Location is off' : 'Near me'} faint={off} onPress={() => void near()}>
+          {finding ? <ActivityIndicator color={theme.map.ink} /> : <Icon name="crosshair" color={theme.map.ink} />}
+        </MapButton>
+        <MapButton label="Whole island" under onPress={onIsland}>
+          <Icon name="maximize" size={20} color={theme.map.ink} />
+        </MapButton>
+      </MapButtons>
     </View>
   );
 }
 
-function Control({ label, faint, onPress, children }: {
-  label: string; faint?: boolean; onPress(): void; children: ReactNode;
-}) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.control}>
-      <View style={faint && styles.faint}>{children}</View>
-    </Pressable>
-  );
-}
-
+const l = theme.light;
 const styles = StyleSheet.create({
-  controls: { position: 'absolute', right: 12, bottom: 28, gap: 8, alignItems: 'flex-end' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  control: {
-    width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22,
-    backgroundColor: theme.dark.panel,
+  // Clear of the sheet's rounded top, which covers the map's last few points.
+  controls: { position: 'absolute', right: 16, bottom: 28, flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  note: {
+    width: 236, gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: theme.radius,
+    backgroundColor: l.bg, boxShadow: `0 1px 0 ${l.edge}`,
   },
-  note: { maxWidth: 230, minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: '#fff' },
-  faint: { opacity: 0.35 },
-  noteAction: { color: theme.light.ink, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
-  noteText: { color: theme.light.ink, fontSize: 13, fontWeight: '600' },
+  noteText: { color: l.ink, fontSize: 15, lineHeight: 20 },
+  noteAction: { alignSelf: 'flex-start', color: l.ink, fontSize: 15, fontWeight: '700', borderBottomWidth: 1.5, borderBottomColor: l.ink },
 });

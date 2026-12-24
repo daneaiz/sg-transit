@@ -215,8 +215,9 @@ describe('questStore', () => {
     const result = store.getLastResult()!;
     expect(result.entry).toEqual(store.getCollection().trips[0]);
     // The first leg's award came from an earlier dispatch.
-    expect(result.rows).toContainEqual({ label: 'First ride on 155 and 7', points: 60 });
-    expect(result.rows.reduce((sum, r) => sum + r.points, 0)).toBe(result.entry.points);
+    expect(result.facts.firstRides).toEqual(['bus:155', 'bus:7']);
+    expect(result.ridden).toHaveLength(2);
+    expect(result.level).toBeUndefined();
     expect(result.newBadges).toEqual(['first']);
 
     const restarted = createQuestStore(s);
@@ -228,6 +229,13 @@ describe('questStore', () => {
     store.dismissResult();
     expect(store.getLastResult()).toBeNull();
     expect(listener).toHaveBeenCalled();
+  });
+
+  it('says when a trip reached a new level', async () => {
+    const s = fakeStorage({ [COLLECTION]: JSON.stringify({ ...emptyCollection(), points: 290 }) });
+    const store = await riding(s, ONE);
+    await store.dispatch({ type: 'myStop', now: LATER });
+    expect(store.getLastResult()!.level).toEqual({ from: 1, to: 2 });
   });
 
   it('lists only badges this trip newly earned, and drops the result when a trip starts', async () => {
@@ -278,8 +286,8 @@ describe('questStore sample trips', () => {
     expect(result.sample).toBe(true);
     expect(result.entry.finished).toBe(true);
     expect(result.newBadges).toEqual([]);
-    expect(result.rows[result.rows.length - 1]).toEqual({ label: 'Sample trip: no XP saved', points: 0 });
-    expect(result.rows.length).toBeGreaterThan(1);
+    expect(result.facts.km).toBeGreaterThan(0);
+    expect(result.level).toBeUndefined();
   });
 
   it('ends early without touching the saved collection', async () => {

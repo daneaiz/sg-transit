@@ -3,8 +3,8 @@ import {
   type ActiveTrip, type Collection, type Fix, type TripEffect, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
 import { findingStop, resultHeadline,
-  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, earnsNothing, followBearing, legBounds, noFixFallback,
-  rideSummary, timelineStops, resultRows, resultTotalLabel, rideLabels, tripLinesGeoJSON, walkOver,
+  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, followBearing, legBounds, noFixFallback,
+  noXpNote, passedLines, resultFacts, riddenParts, rideSummary, stripWindow, timelineStops, rideLabels, tripLinesGeoJSON, walkOver,
 } from './rideView';
 
 // Stops 1 km apart heading north from (1.30, 103.80).
@@ -96,8 +96,8 @@ describe('rideSummary', () => {
 
 describe('boardHint and advanceLabel', () => {
   it('uses the bus or train wording', () => {
-    expect(boardHint(bus)).toBe('Activates once the bus starts moving');
-    expect(boardHint(mrt)).toBe('Activates once the train starts moving');
+    expect(boardHint(bus)).toBe('You can tap this once the bus starts moving.');
+    expect(boardHint(mrt)).toBe('You can tap this once the train starts moving.');
     expect(advanceLabel(bus)).toBe("I'm at the next stop");
     expect(advanceLabel(mrt)).toBe("I'm at the next station");
   });
@@ -161,9 +161,9 @@ describe('map data', () => {
   it('draws every leg: bus in the accent, MRT in its line colour, walks dotted', () => {
     const lines = tripLinesGeoJSON(plan(bus, mrt, walk));
     expect(lines.features.map((f) => f.properties)).toEqual([
-      { kind: 'bus', color: '#272831' },
+      { kind: 'bus', color: '#152238' },
       { kind: 'mrt', color: '#009645' },
-      { kind: 'walk', color: '#6b6c72' },
+      { kind: 'walk', color: '#566575' },
     ]);
     expect(lines.features[0].geometry.coordinates[0]).toEqual([103.8, 1.3]);
   });
@@ -274,19 +274,7 @@ describe('the boarding gate across a walk', () => {
   });
 });
 
-describe('earnsNothing', () => {
-  it('follows the trip once it earns no points, whatever location now says', () => {
-    const t = run(start(), { type: 'board', at: T0, evidence: 'none' });
-    expect(earnsNothing(t, 'granted')).toBe(true);
-    expect(earnsNothing(start(), 'granted')).toBe(false);
-  });
-  it('warns while location is off, unasked or imprecise', () => {
-    for (const state of ['ask', 'denied', 'imprecise'] as const) expect(earnsNothing(start(), state)).toBe(true);
-    expect(earnsNothing(start(), 'unknown')).toBe(false);
-  });
-});
-
-describe('resultRows', () => {
+describe('the result of a trip', () => {
   // Every effect of a trip, leg by leg.
   const effectsOf = (t: ActiveTrip, ...events: TripEvent[]) => {
     const effects: TripEffect[] = [];
@@ -307,75 +295,55 @@ describe('resultRows', () => {
     { type: 'myStop', now: T0 + 180_000 },
   ];
 
-  it('breaks a finished trip into the rows of the scoring table', () => {
+  it('adds up a finished trip', () => {
     const effects = effectsOf(start(emptyCollection(), bus, mrt), ...rideBus, ...rideTrain);
-    expect(resultRows(effects)).toEqual([
-      { label: '3.0 km by bus', points: 15 },
-      { label: '2.0 km by MRT', points: 4 },
-      { label: '5 new stops and stations', points: 15 },
-      { label: 'First ride on 155 and EW', points: 60 },
-      { label: '1 smooth change', points: 20 },
-      { label: 'Finished the whole trip', points: 50 },
-    ]);
-    const close = effects.find((e) => e.type === 'close')!;
-    expect(resultRows(effects).reduce((sum, r) => sum + r.points, 0)).toBe(close.entry.points);
+    expect(resultFacts(effects)).toEqual({ km: 5, newStops: 5, firstRides: ['bus:155', 'mrt:EW'] });
   });
 
-  it('omits rows worth nothing, and the finish bonus when ended early', () => {
+  it('leaves out what was already collected, and the part not ridden', () => {
     const c: Collection = { ...emptyCollection(), seen: ['bus:01001'], rode: ['bus:155'] };
     const effects = effectsOf(start(c, bus, mrt),
       { type: 'board', at: T0, evidence: 'moving' }, { type: 'devAdvance' }, { type: 'endHere', now: T0 + 60_000 });
-    expect(resultRows(effects)).toEqual([{ label: '1.0 km by bus', points: 5 }]);
-  });
-
-  it('says one new stop or station in the singular', () => {
-    const c: Collection = { ...emptyCollection(), seen: ['bus:02002', 'bus:03003'] };
-    const effects = effectsOf(start(c, bus), ...rideBus);
-    expect(resultRows(effects)).toContainEqual({ label: '1 new stop or station', points: 3 });
-  });
-
-  it('counts several changes together', () => {
-    const second = leg('bus', '7', ['D', 'E']);
-    const third = leg('bus', '10', ['E', 'F']);
-    const ride = (at: number): TripEvent[] => [{ type: 'board', at, evidence: 'moving' }, { type: 'myStop', now: at + 600_000 }];
-    const rows = resultRows(effectsOf(start(emptyCollection(), bus, second, third),
-      ...ride(T0), ...ride(T0 + 700_000), ...ride(T0 + 1_400_000)));
-    expect(rows).toContainEqual({ label: '2 smooth changes', points: 40 });
-    expect(rows).toContainEqual({ label: 'First ride on 155, 7 and 10', points: 90 });
-  });
-
-  it('says only that location was off on a trip that earned no points', () => {
-    const effects = effectsOf(start(emptyCollection(), bus),
-      { type: 'board', at: T0, evidence: 'none' }, { type: 'myStop', now: T0 + 600_000 });
-    expect(resultRows(effects)).toEqual([{ label: 'No XP: location was off', points: 0 }]);
-  });
-
-  it('keeps what was awarded before location went off', () => {
-    const effects = effectsOf(start(emptyCollection(), bus, mrt), ...rideBus,
-      { type: 'board', at: T0 + 120_000, evidence: 'none' }, { type: 'myStop', now: T0 + 900_000 });
-    expect(resultRows(effects)).toEqual([
-      { label: '3.0 km by bus', points: 15 },
-      { label: '3 new stops and stations', points: 9 },
-      { label: 'First ride on 155', points: 30 },
-      { label: 'No XP: location was off', points: 0 },
-    ]);
-  });
-
-  it('ends a sample trip with what it would have earned, and says none of it was saved', () => {
-    const effects = effectsOf(start(emptyCollection(), bus, mrt), ...rideBus, ...rideTrain);
-    const rows = resultRows(effects, true);
-    expect(rows.slice(0, -1)).toEqual(resultRows(effects));
-    expect(rows[rows.length - 1]).toEqual({ label: 'Sample trip: no XP saved', points: 0 });
+    expect(resultFacts(effects)).toEqual({ km: 1, newStops: 0, firstRides: [] });
+    const [part, ...others] = riddenParts(plan(bus, mrt), effects);
+    expect(others).toEqual([]);
+    expect(part.stops.map((s) => (s as TripStop).name)).toEqual(['A', 'B']);
+    expect(part.line[part.line.length - 1].lat).toBeCloseTo(1.3 + KM_LAT);
   });
 });
 
-describe('resultTotalLabel', () => {
-  it('says what a sample trip would have earned', () => {
-    expect(resultTotalLabel(120, true)).toBe('Would have earned 120 XP');
+describe('noXpNote', () => {
+  const entry = { at: 1, to: 'Home', legs: ['bus:154'], km: 3, points: 50, finished: true, noPoints: false };
+  it('says why XP was not saved', () => {
+    expect(noXpNote(entry)).toBeNull();
+    expect(noXpNote(entry, true)).toContain('sample trip');
+    expect(noXpNote({ ...entry, noPoints: true, points: 0 })).toBe('Location was off, so this trip earned no XP.');
+    expect(noXpNote({ ...entry, noPoints: true })).toContain('part of the trip');
   });
+  it('reassures a rider who ended early', () =>
+    expect(noXpNote({ ...entry, finished: false })).toBe('You keep the XP for the part you rode.'));
+});
 
-  it('states the points of a real trip', () => {
-    expect(resultTotalLabel(120, false)).toBe('120 XP');
+describe('passedLines', () => {
+  it('has nothing before boarding, then the line so far', () => {
+    expect(passedLines(start(emptyCollection(), bus), 0)).toEqual([]);
+    const t = run(start(emptyCollection(), bus), { type: 'board', at: T0, evidence: 'moving' });
+    const [line] = passedLines(t, 1.5);
+    expect(line).toHaveLength(3);
+    expect(line[2].lat).toBeCloseTo(1.3 + 1.5 * KM_LAT);
+  });
+});
+
+describe('stripWindow', () => {
+  const long = leg('mrt', 'EW', ['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+  it('shows five stations with the train among them', () => {
+    const w = stripWindow(long, 3.5, 3);
+    expect(w.shown.map((s) => s.name)).toEqual(['C', 'D', 'E', 'F', 'G']);
+    expect(w.at).toBeCloseTo(1.5);
+  });
+  it('copes with a short leg, and its last station', () => {
+    expect(stripWindow(mrt, 0, 0)).toMatchObject({ from: 0, at: 0 });
+    expect(stripWindow(mrt, 2, 2).at).toBe(2);
   });
 });
 
@@ -387,10 +355,10 @@ describe('rideLabels', () => {
 
 describe('a ride with no destination', () => {
   const entry = { at: 1, to: 'Bugis Stn', legs: ['bus:154'], km: 3, points: 50, finished: false, noPoints: false };
-  it('is named by its bus and where it ended', () => {
-    expect(resultHeadline({ ...entry, ride: true })).toBe('You rode bus 154 to Bugis Stn');
+  it('is named by where it ended', () => {
+    expect(resultHeadline({ ...entry, ride: true })).toBe('You rode to Bugis Stn');
     expect(resultHeadline(entry)).toBe('You ended the trip early');
-    expect(resultHeadline({ ...entry, finished: true })).toBe('You made it to Bugis Stn');
+    expect(resultHeadline({ ...entry, finished: true })).toBe('Bugis Stn reached');
   });
   it('waits for the first fix after the app is opened, but not for long', () => {
     expect(findingStop(true, null, 0, 5000)).toBe(true);

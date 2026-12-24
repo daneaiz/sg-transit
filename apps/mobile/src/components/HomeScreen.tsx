@@ -1,8 +1,6 @@
-import { router } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, BackHandler, Platform, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { theme } from '@transport/shared';
 import { BusesPanel } from './BusesPanel';
 import { QuestHome } from './quest/QuestHome';
 import { StatsPanel } from './StatsPanel';
@@ -10,13 +8,14 @@ import { TabBar, type Tab } from './TabBar';
 import { Planner } from './trip/Planner';
 import { RideView } from './trip/RideView';
 import { TripResult } from './trip/TripResult';
+import { usePalette } from '../hooks/usePalette';
 import { useQuest } from '../hooks/useQuest';
 
 /** How long to wait for the saved trip before showing the quest anyway. */
 const LOAD_WAIT_MS = 2000;
 
 export function HomeScreen() {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const p = usePalette();
   const { ready, trip, collection, start, startSample, lastResult, dismissResult } = useQuest();
   const [waited, setWaited] = useState(false);
   const [tab, setTab] = useState<Tab>('quest');
@@ -48,60 +47,41 @@ export function HomeScreen() {
 
   if (!ready && !waited) {
     return (
-      <View style={[styles.center, { backgroundColor: theme.light.top }]}>
-        <ActivityIndicator color="#fff" />
+      <View style={[styles.center, { backgroundColor: p.bg }]}>
+        <ActivityIndicator color={p.ink} />
       </View>
     );
   }
 
   // A trip, from planning to its result, has the screen to itself.
-  if (lastResult || trip || planning) {
+  if (lastResult) {
     return (
-      <View style={[styles.fill, { backgroundColor: p.bg }]}>
-        <Header title={trip || lastResult ? 'Quest' : 'New quest'}>
-          {trip ? (
-            <>
-              <HeaderButton label="Bus times" onPress={() => router.push('/bus-times')} />
-              <HeaderButton label="Stats" onPress={() => router.push('/stats')} />
-            </>
-          ) : lastResult ? null : (
-            <HeaderButton label="Cancel" onPress={() => setPlanning(false)} />
-          )}
-        </Header>
-        {/* Keep the bottom buttons clear of the home indicator. */}
-        <View style={[styles.fill, { paddingBottom: insets.bottom }]}>
-          {lastResult ? (
-            <TripResult result={lastResult} onDone={dismissResult} />
-          ) : trip ? (
-            <RideView />
-          ) : (
-            <Planner collection={collection} onStart={start} />
-          )}
-        </View>
-      </View>
+      <TripResult
+        result={lastResult}
+        onDone={dismissResult}
+        onPlan={() => {
+          setPlanning(true);
+          dismissResult();
+        }}
+      />
     );
   }
+  if (trip) return <RideView />;
+  if (planning) return <Planner collection={collection} onStart={start} onClose={() => setPlanning(false)} />;
 
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
       <View style={styles.fill}>
-        {tab === 'quest' ? (
-          <QuestHome
-            collection={collection}
-            onPlan={() => setPlanning(true)}
-          />
-        ) : null}
+        {tab === 'quest' ? <QuestHome collection={collection} onPlan={() => setPlanning(true)} /> : null}
         {tab === 'buses' ? (
-          <>
-            <Header title="Buses" />
+          <View style={[styles.fill, { paddingTop: insets.top + 12 }]}>
             <BusesPanel onSample={() => void startSample(Date.now())} />
-          </>
+          </View>
         ) : null}
         {tab === 'me' ? (
-          <>
-            <Header title="Me" />
+          <View style={[styles.fill, { paddingTop: insets.top + 12 }]}>
             <StatsPanel />
-          </>
+          </View>
         ) : null}
       </View>
       <TabBar tab={tab} onChange={setTab} />
@@ -109,31 +89,7 @@ export function HomeScreen() {
   );
 }
 
-function Header({ title, children }: { title: string; children?: ReactNode }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={[styles.header, { paddingTop: insets.top, backgroundColor: p.top }]}>
-      <Text accessibilityRole="header" style={[styles.title, { color: p.onTop }]}>{title}</Text>
-      {children}
-    </View>
-  );
-}
-
-function HeaderButton({ label, onPress }: { label: string; onPress(): void }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={styles.headerButton}>
-      <Text style={[styles.headerButtonText, { color: p.onTop }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
-  title: { flex: 1, paddingVertical: 8, fontSize: 30, fontWeight: '800' },
-  headerButton: { justifyContent: 'center', minHeight: 44, paddingLeft: 16 },
-  headerButtonText: { fontSize: 17, fontWeight: '600' },
 });

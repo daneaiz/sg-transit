@@ -1,4 +1,4 @@
-import { distanceKm, planReward, theme, type Collection, type Point, type TripLeg, type TripPlan } from '@transport/shared';
+import { distanceKm, type Point, type TripLeg, type TripPlan } from '@transport/shared';
 
 export { lineColor } from '@transport/shared';
 
@@ -25,10 +25,9 @@ function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Text colour for a chip filled with `fill`: white or black, whichever contrasts more. */
+/** Text colour on a line's own: white, as on station signs, unless the line is too light for it. */
 export function chipText(fill: string): string {
-  const l = luminance(fill);
-  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#fff' : '#000';
+  return 1.05 / (luminance(fill) + 0.05) >= 3 ? '#fff' : '#000';
 }
 
 /** The plans worth offering as trips: a walk-only plan has nothing to ride. */
@@ -36,17 +35,21 @@ export function offerablePlans(plans: TripPlan[]): TripPlan[] {
   return plans.filter((p) => p.legs.some((l) => l.mode !== 'walk')).slice(0, MAX_PLANS);
 }
 
-/** "12 new stops · 2 first rides", or null when nothing on the way is new. */
+/** "12 new stops, 2 first rides", or null when nothing on the way is new. */
 export function newOnTheWay(r: { newStops: number; firstRides: number }): string | null {
   const count = (n: number, noun: string) => (n > 0 ? [`${n} ${noun}${n === 1 ? '' : 's'}`] : []);
-  return [...count(r.newStops, 'new stop'), ...count(r.firstRides, 'first ride')].join(' · ') || null;
+  return [...count(r.newStops, 'new stop'), ...count(r.firstRides, 'first ride')].join(', ') || null;
 }
 
-/** Index of the plan that earns the most, or null when there is no single best. */
-export function mostPoints(plans: TripPlan[], c: Collection): number | null {
-  const points = plans.map((p) => planReward(p, c).points);
-  const best = Math.max(...points);
-  return plans.length > 1 && points.filter((n) => n === best).length === 1 ? points.indexOf(best) : null;
+/** "45 min, 2 buses, 1 train". */
+export function planSummary(plan: TripPlan): string {
+  const rides = (mode: TripLeg['mode']) => plan.legs.filter((l) => l.mode === mode).length;
+  const [buses, trains] = [rides('bus'), rides('mrt')];
+  return [
+    `${plan.minutes} min`,
+    ...(buses ? [`${buses} bus${buses === 1 ? '' : 'es'}`] : []),
+    ...(trains ? [`${trains} train${trains === 1 ? '' : 's'}`] : []),
+  ].join(', ');
 }
 
 /** Whether plans searched from `lastOrigin` are out of date for someone now at `current`. */

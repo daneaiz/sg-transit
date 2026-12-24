@@ -2,20 +2,25 @@ import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-nati
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
-import { stops, theme } from '@transport/shared';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { stops, theme, type Point } from '@transport/shared';
 import { getDeviceLocation } from '../lib/deviceLocation';
-import { locateTarget, oneMapStyle, stopsGeoJSON } from '../lib/mapData';
+import { locateTarget, oneMapStyle, pointsGeoJSON, stopsGeoJSON } from '../lib/mapData';
+import { LINE_LOOK } from '../lib/mapLayers';
+import { Icon } from './ui/Icons';
+import { MapButton, MapButtons } from './ui/MapButton';
+import { MapCredit } from './ui/MapCredit';
 
 const mapStyle = oneMapStyle();
 const SG = locateTarget(null);
 
-/** `selected` is the code of the stop shown in red; `onSelect` gets the tapped stop, or null for the bare map. */
+/** `selected` is the code of the stop shown filled in; `onSelect` gets the tapped stop, or null for the bare map. */
 export default function StopMap({ selected, onSelect }: { selected: string | null; onSelect(code: string | null): void }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const camera = useRef<CameraRef>(null);
   const data = useMemo(() => stopsGeoJSON(stops), []);
   const [locating, setLocating] = useState(false);
+  const [me, setMe] = useState<Point | null>(null);
+  const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
   const lastStopPress = useRef(0);
 
   // Centre on the user at start, only if permission was already granted (never prompts here).
@@ -27,6 +32,7 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
         if (perm.status !== 'granted') return;
         const loc = await getDeviceLocation();
         if (cancelled || !loc) return;
+        setMe(loc);
         const target = locateTarget(loc);
         camera.current?.flyTo({ center: target.center, zoom: target.zoom, duration: 1000 });
       } catch {
@@ -41,7 +47,9 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
   async function locate() {
     if (locating) return;
     setLocating(true);
-    const target = locateTarget(await getDeviceLocation());
+    const loc = await getDeviceLocation();
+    if (loc) setMe(loc);
+    const target = locateTarget(loc);
     setLocating(false);
     camera.current?.flyTo({ center: target.center, zoom: target.zoom, duration: 1500 });
   }
@@ -59,6 +67,10 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
         }}
       >
         <Camera ref={camera} initialViewState={{ center: SG.center, zoom: SG.zoom }} />
+        <GeoJSONSource id="me" data={here}>
+          <Layer id="me-halo" type="circle" style={LINE_LOOK.halo} />
+          <Layer id="me-dot" type="circle" style={LINE_LOOK.me} />
+        </GeoJSONSource>
         <GeoJSONSource
           id="stops"
           data={data}
@@ -75,54 +87,28 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
             type="circle"
             minzoom={16}
             style={{
-              circleRadius: 6,
-              circleColor: ['case', ['==', ['get', 'code'], selected ?? ''], theme.alert, theme.route],
-              circleStrokeColor: '#ffffff',
-              circleStrokeWidth: 1.5,
+              circleRadius: 7,
+              circleColor: ['case', ['==', ['get', 'code'], selected ?? ''], theme.map.ink, '#ffffff'],
+              circleStrokeColor: theme.map.ink,
+              circleStrokeWidth: 3,
             }}
           />
         </GeoJSONSource>
       </Map>
 
-      <Pressable
-        onPress={locate}
-        accessibilityRole="button"
-        accessibilityLabel="Locate me"
-        style={[styles.locate, { backgroundColor: p.panel, borderColor: p.line }]}
-      >
-        <Text style={{ color: p.ink, fontWeight: '600' }}>{locating ? 'Locating…' : 'Locate me'}</Text>
-      </Pressable>
-
-      <Text
-        style={[styles.credit, { color: p.ink, backgroundColor: p.panel }]}
-        accessibilityLabel="Map data © OneMap, © Singapore Land Authority"
-      >
-        © OneMap © Singapore Land Authority
-      </Text>
+      <View style={styles.controls}>
+        <MapButtons>
+          <MapButton label="Near me" onPress={() => void locate()}>
+            {locating ? <ActivityIndicator color={theme.map.ink} /> : <Icon name="crosshair" color={theme.map.ink} />}
+          </MapButton>
+        </MapButtons>
+      </View>
+      <MapCredit />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  locate: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    paddingHorizontal: 14,
-    minHeight: 44,
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: 999,
-  },
-  credit: {
-    position: 'absolute',
-    left: 8,
-    bottom: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    fontSize: 11,
-    opacity: 0.9,
-  },
+  controls: { position: 'absolute', top: 16, right: 16 },
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  bearingAt, boardingStep, canAdvance, distanceKm, indexAtKm, isGoodFix, nearEnd, pointAtKm, snapKm, timeIndex,
+  bearingAt, boardingStep, canAdvance, distanceKm, indexAtKm, isGoodFix, lineUntil, nearEnd, pointAtKm, snapKm, timeIndex,
   type BoardingState, type Fix, type TripLeg,
 } from "../src";
 
@@ -28,6 +28,15 @@ describe("isGoodFix", () => {
     expect(isGoodFix(f, 130_000)).toBe(false);
     expect(isGoodFix({ ...f, accuracy: 51 }, 100_000)).toBe(false);
   });
+});
+
+describe("lineUntil", () => {
+  it("keeps the bends passed and ends at km", () => {
+    const line = lineUntil(loop, 1.7);
+    expect(line).toHaveLength(3);
+    expect(line[2]).toEqual(pointAtKm(loop, 1.7));
+  });
+  it("is empty at the start", () => expect(lineUntil(east, 0)).toEqual([]));
 });
 
 describe("snapKm", () => {

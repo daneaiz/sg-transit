@@ -119,6 +119,13 @@ export function pointAtKm(leg: TripLeg, km: number): Point {
   return between(s, Math.min(Math.max((km - s.from) / (s.to - s.from), 0), 1));
 }
 
+/** The leg's line from its start to km. */
+export function lineUntil(leg: TripLeg, km: number): Point[] {
+  const done = segments(leg).filter((s) => s.from < km);
+  if (done.length === 0) return [];
+  return [...done.map((s) => s.a), pointAtKm(leg, km)];
+}
+
 /** Compass direction of the line at km: 0 is north, 90 east. */
 export function bearingAt(leg: TripLeg, km: number): number {
   const s = segmentAt(leg, km);

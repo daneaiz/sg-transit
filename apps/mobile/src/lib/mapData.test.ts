@@ -1,4 +1,4 @@
-import { islandPadding, locateTarget, oneMapStyle, stopsGeoJSON } from './mapData';
+import { islandPadding, litPairs, locateTarget, networkPairs, oneMapStyle, stopsGeoJSON } from './mapData';
 
 const stop = (code: string, lat: number, lng: number) => ({ code, name: `Stop ${code}`, road: 'Road', lat, lng });
 
@@ -8,6 +8,15 @@ it('islandPadding leaves twice as much spare height below the island as above', 
   expect(p.top).toBeCloseTo(100 + spare / 3);
   expect(p.bottom).toBeCloseTo((spare * 2) / 3);
   expect(islandPadding({ width: 390, height: 200 }, 100)).toMatchObject({ top: 100, bottom: 0 });
+});
+
+describe('networkPairs', () => {
+  const [a, b, c, far] = [stop('1', 1.3, 103.8), stop('2', 1.305, 103.8), stop('3', 1.31, 103.8), stop('4', 1.4, 103.8)];
+  const route = (...stops: string[]) => ({ stops, km: stops.map((_, i) => i) });
+  const pairs = networkPairs({ '10': [route('1', '2', '3'), route('3', '2', '1')], '20': [route('2', '3', '4')] }, [a, b, c, far]);
+  it('has each pair once, whichever way buses run, without long gaps', () => expect(pairs).toEqual([[a, b], [b, c]]));
+  it('lights a pair once both its stops are collected', () =>
+    expect(litPairs(pairs, new Set(['2', '3']))).toEqual([[b, c]]));
 });
 
 describe('stopsGeoJSON', () => {
@@ -31,7 +40,7 @@ describe('oneMapStyle', () => {
     expect(srcs).toHaveLength(1);
     expect(srcs[0]).toMatchObject({
       type: 'raster',
-      tiles: ['https://www.onemap.gov.sg/maps/tiles/Default/{z}/{x}/{y}.png'],
+      tiles: ['https://www.onemap.gov.sg/maps/tiles/Grey/{z}/{x}/{y}.png'],
       tileSize: 256,
       minzoom: 10,
       maxzoom: 19,

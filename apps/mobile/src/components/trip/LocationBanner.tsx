@@ -1,11 +1,14 @@
-import { Linking, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { theme } from '@transport/shared';
+import { usePalette } from '../../hooks/usePalette';
+import { openSettings } from '../../lib/openSettings';
 import type { LocationState } from '../../lib/tripLocation';
+import { Button } from '../ui/Button';
+import { Text } from '../ui/Text';
 
-const openSettings = () => void Linking.openSettings();
-
+/** Asks for the location a trip needs. Nothing once it is allowed. */
 export function LocationBanner({ state, onAllow }: { state: LocationState; onAllow(): void }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const p = usePalette();
   if (state === 'granted' || state === 'unknown') return null;
   const { message, action, onPress } = {
     ask: {
@@ -14,31 +17,22 @@ export function LocationBanner({ state, onAllow }: { state: LocationState; onAll
       action: 'Allow location',
       onPress: onAllow,
     },
-    denied: { message: 'Location is off. Trips earn no XP', action: 'Open Settings', onPress: openSettings },
+    denied: { message: 'Location is off, so trips earn no XP.', action: 'Open Settings', onPress: openSettings },
     imprecise: {
-      message: 'Turn on Precise Location so trips can tell when your bus moves',
+      message: 'Turn on Precise Location so trips can tell when your bus moves.',
       action: 'Open Settings',
       onPress: openSettings,
     },
   }[state];
   return (
-    <View style={[styles.box, { backgroundColor: p.panel, borderColor: theme.highlight }]}>
-      <Text style={{ color: p.ink }}>{message}</Text>
-      <Pressable onPress={onPress} accessibilityRole="button" style={styles.button}>
-        <Text style={styles.buttonText}>{action}</Text>
-      </Pressable>
+    <View style={[styles.box, { backgroundColor: p.panel }]}>
+      <Text style={[styles.message, { color: p.ink }]}>{message}</Text>
+      <Button small label={action} onPress={onPress} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { margin: 12, padding: 12, borderRadius: theme.radius, borderWidth: 1, gap: 8 },
-  button: {
-    alignSelf: 'flex-start',
-    backgroundColor: theme.accent,
-    borderRadius: theme.radius,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  buttonText: { color: theme.onAccent, fontWeight: '700' },
+  box: { marginBottom: 12, padding: 14, borderRadius: theme.radius, gap: 12 },
+  message: { fontSize: 15, lineHeight: 20 },
 });

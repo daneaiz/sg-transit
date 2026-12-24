@@ -1,23 +1,35 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useCallback, useEffect, useState, type ComponentType } from 'react';
-import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  boardingStep, isRide, lineColor, pointAtKm, theme,
+  boardingStep, etaLabel, isRide, lineColor, mergeServices, pointAtKm, stopServices, theme,
   type ActiveTrip, type BoardingState, type Fix,
 } from '@transport/shared';
+import { useArrivals } from '../../hooks/useArrivals';
 import { useAppActive } from '../../hooks/useAppActive';
+import { useNow } from '../../hooks/useNow';
+import { usePalette } from '../../hooks/usePalette';
 import { questStore, useQuest } from '../../hooks/useQuest';
 import { useSampleLocation } from '../../hooks/useSampleLocation';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, earnsNothing, findingStop, followBearing, rideButtons, rideSummary,
+  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, findingStop, followBearing, passedLines, rideButtons, rideSummary,
   timelineStops, UNDERGROUND_NOTE, walkOver,
 } from '../../lib/rideView';
-import { LegChip } from './LegChip';
+import { timesGrey } from '../../lib/stopView';
+import { legLabel } from '../../lib/tripPlanner';
+import { Button } from '../ui/Button';
+import { Icon } from '../ui/Icons';
+import { LegPlate } from '../ui/Plate';
+import { Text } from '../ui/Text';
+import { Time } from '../ui/Time';
 import { LocationBanner } from './LocationBanner';
 import { StopTimeline } from './StopTimeline';
 import { Toast } from './Toast';
+import { TrainStrip } from './TrainStrip';
 import type { TripMapLabel, TripMapProps } from './TripMap';
 
 // Expo Go has no MapLibre native code, and importing MapLibre there crashes at load: list only there.
@@ -38,7 +50,8 @@ const BOARDING_MS = 1000;
 const waitingVehicle = (t: ActiveTrip) => t.plan.legs[t.leg].mode !== 'walk' && t.legs[t.leg].status === 'waiting';
 
 export function RideView() {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
   const { trip, collection, dispatch, lastToast } = useQuest();
   // Every time on this screen comes from the trip's clock: virtual time throughout a sample trip.
   const sample = trip?.sample === true;
@@ -122,6 +135,10 @@ export function RideView() {
   const finding = findingStop(granted, lastFixAt, since.at, now);
   const endHere = () => void dispatch({ type: 'endHere', now: clockNow() });
   const color = leg.mode === 'mrt' ? lineColor(leg.service) : leg.mode === 'bus' ? p.ink : p.mute;
+  const status = trip.legs[trip.leg].status;
+  const riding = leg.mode !== 'walk' && status === 'riding';
+  const waitingFor = leg.mode === 'bus' && status === 'waiting' && !sample ? leg.stops[0].code : undefined;
+  const passed = passedLines(trip, km);
 
   const board = () =>
     void dispatch({ type: 'board', at: boardGate.at ?? clockNow(), evidence: boardGate.evidence });
@@ -142,50 +159,37 @@ export function RideView() {
   if (tripEnd) addLabel('trip-end', trip.to, tripEnd);
 
   return (
-    <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      {sample ? null : <LocationBanner state={boardGate.noFixes ? 'denied' : state} onAllow={location.request} />}
-
-      <View style={[styles.header, { borderBottomColor: p.line }]}>
+    <View style={[styles.fill, { backgroundColor: p.bg, paddingTop: insets.top }]}>
+      <View style={styles.header}>
         <View style={styles.headerTop}>
-          <LegChip leg={leg} />
-          {sample ? (
-            <Text style={[styles.sampleTag, { color: p.ink, borderColor: p.line, backgroundColor: p.panel }]}>
-              Sample trip
-            </Text>
-          ) : null}
-          <Text style={[styles.towards, { color: p.mute }]} numberOfLines={1}>
-            to {leg.mode === 'walk' && trip.leg === trip.plan.legs.length - 1 ? trip.to : leg.towards}
-          </Text>
-          {ride ? null : (
-            <Pressable
-              onPress={() => setMenu(!menu)}
-              accessibilityRole="button"
-              accessibilityLabel="Trip menu"
-              hitSlop={8}
-              style={styles.menuButton}
-            >
-              <Text style={{ color: p.ink, fontSize: 20, fontWeight: '700' }}>⋯</Text>
-            </Pressable>
+          {leg.mode === 'walk'
+            ? <Text style={[styles.towards, { color: p.mute }]}>{legLabel(leg)}</Text>
+            : <LegPlate leg={leg} />}
+          {leg.mode === 'walk' ? null : (
+            <Text style={[styles.towards, { color: p.mute }]} numberOfLines={1}>to {leg.towards}</Text>
           )}
+          <Pressable
+            onPress={() => setMenu(!menu)}
+            accessibilityRole="button"
+            accessibilityLabel="Trip menu"
+            style={styles.menuButton}
+          >
+            <Icon name="more-horizontal" size={24} color={p.ink} />
+          </Pressable>
         </View>
-        <Text style={{ color: p.mute }}>{summary.nextLabel}</Text>
-        <Text style={[styles.next, { color: p.ink }]} numberOfLines={1}>{summary.nextName}</Text>
-        <Text style={{ color: p.ink }}>
-          {summary.kmSoFar.toFixed(1)} km · {summary.pointsSoFar} XP
-        </Text>
-        {earnsNothing(trip, state) ? <Text style={{ color: p.mute }}>Turn on location to earn XP</Text> : null}
+        <Text accessibilityRole="header" style={[styles.next, { color: p.ink }]} numberOfLines={1}>{summary.nextName}</Text>
+        <View style={styles.headerRow}>
+          <Text style={[styles.nextLabel, { color: p.mute }]}>{summary.nextLabel}{sample ? ', sample trip' : ''}</Text>
+          {waitingFor
+            ? <BoardTime service={leg.service} code={waitingFor} />
+            : <Text style={[styles.soFar, { color: p.ink }]}>{summary.pointsSoFar} XP so far</Text>}
+        </View>
         {menu ? (
-          <View style={[styles.menu, { backgroundColor: p.panel, borderColor: p.line }]}>
-            <Pressable
-              onPress={() => {
-                setMenu(false);
-                endHere();
-              }}
-              accessibilityRole="button"
-              style={styles.menuItem}
-            >
-              <Text style={{ color: p.ink, fontWeight: '600' }}>End trip here</Text>
-            </Pressable>
+          <View style={[styles.menu, { backgroundColor: p.card, borderColor: p.line }]}>
+            <MenuItem label="Bus times" onPress={() => { setMenu(false); router.push('/bus-times'); }} />
+            <MenuItem label="Stats" onPress={() => { setMenu(false); router.push('/stats'); }} />
+            {/* A ride with no destination has its own buttons to end it. */}
+            {ride ? null : <MenuItem label="End trip here" onPress={() => { setMenu(false); endHere(); }} />}
           </View>
         ) : null}
       </View>
@@ -194,84 +198,85 @@ export function RideView() {
       <View style={styles.toastLayer} pointerEvents="none">
         <Toast text={lastToast} />
       </View>
-      {TripMap ? (
+      {summary.underground ? (
+        <>
+          <View style={styles.strip}><TrainStrip leg={leg} km={km} reached={trip.legs[trip.leg].reached} /></View>
+          <Text style={[styles.note, { color: p.mute, backgroundColor: p.panel }]}>{UNDERGROUND_NOTE}</Text>
+        </>
+      ) : TripMap ? (
         <View style={styles.map}>
           <TripMap
             plan={trip.plan}
             legIndex={trip.leg}
             marker={marker}
             bearing={followBearing(leg, km, fix, now)}
+            passed={passed}
             labels={labels}
           />
         </View>
       ) : null}
 
-      {summary.underground ? (
-        <Text style={[styles.note, { color: p.mute, backgroundColor: p.panel }]}>{UNDERGROUND_NOTE}</Text>
-      ) : null}
-
-      <View style={TripMap ? styles.timelineWithMap : styles.fill}>
-        <StopTimeline stops={timelineStops(trip, collection)} color={color} />
+      <View style={TripMap || summary.underground ? styles.timelineWithMap : styles.fill}>
+        <StopTimeline stops={timelineStops(trip, collection)} color={color} riding={riding} earning={!trip.noPoints} />
       </View>
 
-      <View style={[styles.actions, { borderTopColor: p.line }]}>
+      <View style={[styles.actions, { paddingBottom: insets.bottom + 10 }]}>
+        {sample ? null : <LocationBanner state={boardGate.noFixes ? 'denied' : state} onAllow={location.request} />}
+        {/* The banner says so too, unless the trip started without location and has it now. */}
+        {trip.noPoints && state === 'granted' && !boardGate.noFixes
+          ? <Text style={[styles.hint, styles.noPoints, { color: p.mute }]}>Location was off, so this trip earns no XP.</Text>
+          : null}
         {summary.boardText !== null ? (
           <>
-            <ActionButton label={summary.boardText} enabled={summary.boardEnabled} onPress={board} />
+            <Button label={summary.boardText} disabled={!summary.boardEnabled} onPress={board} />
             {!summary.boardEnabled && granted ? (
               <Text style={[styles.hint, { color: p.mute }]}>{boardHint(leg)}</Text>
             ) : null}
-            {ride ? <ActionButton label="Cancel ride" enabled secondary onPress={endHere} /> : null}
+            {ride ? <Button plain label="Cancel ride" onPress={endHere} /> : null}
           </>
         ) : null}
         {buttons.riding ? (
           <>
             {ride ? (
               <>
-                <ActionButton label={finding ? 'Finding your stop…' : 'I got off'} enabled={!finding} onPress={endHere} />
-                <Text style={[styles.hint, { color: p.mute }]}>
-                  You can lock your phone. Open the app when you get off.
-                </Text>
+                <Button label={finding ? 'Finding your stop…' : 'I got off'} disabled={finding} onPress={endHere} />
+                <Text style={[styles.hint, { color: p.mute }]}>You can lock your phone. Open the app when you get off.</Text>
               </>
             ) : null}
             {buttons.showMyStop ? (
-              <ActionButton
-                label="This is my stop"
-                enabled
-                onPress={() => void dispatch({ type: 'myStop', now: clockNow() })}
+              <Button label="This is my stop" onPress={() => void dispatch({ type: 'myStop', now: clockNow() })} />
+            ) : null}
+            {/* Left out until it can be used, unless it would leave the rider with no button at all. */}
+            {buttons.canNext || (!ride && !buttons.showMyStop) ? (
+              <Button
+                label={advanceLabel(leg)}
+                disabled={!buttons.canNext}
+                plain={ride || buttons.showMyStop}
+                onPress={() => void dispatch({ type: 'nextStop', now: clockNow() })}
               />
             ) : null}
-            <ActionButton
-              label={advanceLabel(leg)}
-              enabled={buttons.canNext}
-              secondary={ride || buttons.showMyStop}
-              onPress={() => void dispatch({ type: 'nextStop', now: clockNow() })}
-            />
-            {__DEV__ ? (
-              <ActionButton label="Fast-forward" enabled secondary onPress={() => void dispatch({ type: 'devAdvance' })} />
-            ) : null}
+            {__DEV__ ? <Button plain label="Fast-forward" onPress={() => void dispatch({ type: 'devAdvance' })} /> : null}
           </>
         ) : null}
       </View>
-
     </View>
   );
 }
 
-function ActionButton({ label, enabled, secondary, onPress }: {
-  label: string; enabled: boolean; secondary?: boolean; onPress(): void;
-}) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
-  const fill = secondary ? 'transparent' : enabled ? theme.accent : p.line;
+/** When the bus to board comes. Nothing while unknown. */
+function BoardTime({ service, code }: { service: string; code: string }) {
+  const { data, error, lastSuccess } = useArrivals(code);
+  const now = useNow();
+  const row = data && mergeServices(data.services, stopServices[code]).find((r) => r.service === service);
+  const label = row?.operating ? row.next.map((b) => etaLabel(b.eta, now)).find((l) => l !== null) : undefined;
+  return label ? <Time strong label={label} old={timesGrey(now, lastSuccess, error)} /> : null;
+}
+
+function MenuItem({ label, onPress }: { label: string; onPress(): void }) {
+  const p = usePalette();
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={!enabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !enabled }}
-      style={[styles.button, { backgroundColor: fill, borderColor: secondary ? p.line : fill, opacity: enabled ? 1 : 0.6 }]}
-    >
-      <Text style={[styles.buttonText, { color: secondary ? p.ink : enabled ? theme.onAccent : p.mute }]}>{label}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" style={styles.menuItem}>
+      <Text style={[styles.menuText, { color: p.ink }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -279,25 +284,25 @@ function ActionButton({ label, enabled, secondary, onPress }: {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   toastLayer: { height: 0, zIndex: 3, elevation: 3 },
-  header: { paddingHorizontal: 16, paddingVertical: 10, gap: 2, borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 2 },
-  headerTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  towards: { flex: 1 },
-  sampleTag: {
-    paddingHorizontal: 8, paddingVertical: 2, borderWidth: 1, borderRadius: 999, fontSize: 12, fontWeight: '700',
-    overflow: 'hidden',
-  },
-  menuButton: { paddingHorizontal: 8 },
+  header: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 12, zIndex: 2 },
+  headerTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 24 },
+  towards: { flex: 1, fontSize: 16 },
+  next: { marginTop: 2, fontSize: 28, lineHeight: 34, fontWeight: '700' },
+  nextLabel: { fontSize: 16 },
+  soFar: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  menuButton: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   menu: {
-    position: 'absolute', top: 40, right: 12, borderWidth: 1, borderRadius: theme.radius, elevation: 4,
-    shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 },
+    position: 'absolute', top: 50, right: 16, minWidth: 170, paddingVertical: 4, borderWidth: 1, borderRadius: theme.radius,
+    elevation: 4, boxShadow: '0 4px 14px #15223826',
   },
-  menuItem: { paddingHorizontal: 16, paddingVertical: 12 },
-  next: { fontSize: 20, fontWeight: '700' },
+  menuItem: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 16 },
+  menuText: { fontSize: 16, fontWeight: '600' },
   map: { flex: 3 },
-  note: { paddingHorizontal: 16, paddingVertical: 6, fontSize: 13 },
+  strip: { flex: 2 },
+  note: { paddingHorizontal: 20, paddingVertical: 12, fontSize: 15, lineHeight: 20 },
   timelineWithMap: { flex: 2 },
-  actions: { padding: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth },
-  hint: { textAlign: 'center', fontSize: 13 },
-  button: { paddingVertical: 14, borderRadius: 10, borderWidth: 1, alignItems: 'center' },
-  buttonText: { fontWeight: '700', fontSize: 16 },
+  actions: { paddingHorizontal: 20, paddingTop: 10 },
+  hint: { marginTop: 8, textAlign: 'center', fontSize: 15 },
+  noPoints: { marginTop: 0, marginBottom: 10 },
 });

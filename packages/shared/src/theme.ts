@@ -1,29 +1,31 @@
 export type Palette = {
   bg: string; ink: string; mute: string; line: string; panel: string;
-  /** The top of Home, the text on it, and its icons. */
-  top: string; onTop: string; topIcon: string;
+  /** Buttons and bus number plates, and the text on them. */
+  button: string; onButton: string;
+  /** What lies behind cards, the cards, and the soft edge under anything raised. */
+  page: string; card: string; edge: string;
 };
 
 export const theme = {
-  // mute is a darker shade of the palette's #929397, which is too faint for small text on white.
   light: {
-    bg: "#ffffff", ink: "#272831", mute: "#6b6c72", line: "#dedee2", panel: "#f5f5f6",
-    top: "#272831", onTop: "#ffffff", topIcon: "#fed415",
+    bg: "#ffffff", ink: "#152238", mute: "#566575", line: "#dce4e8", panel: "#eef2f4",
+    button: "#152238", onButton: "#ffffff",
+    page: "#e6ecef", card: "#ffffff", edge: "#b9c6ce",
   } satisfies Palette,
   dark: {
-    bg: "#272831", ink: "#f5f5f6", mute: "#b8b9c1", line: "#43444f", panel: "#32333d",
-    top: "#1c1d24", onTop: "#ffffff", topIcon: "#fed415",
+    bg: "#0f1928", ink: "#edf2f6", mute: "#a3b3c2", line: "#2a3a4e", panel: "#1a2738",
+    button: "#edf2f6", onButton: "#152238",
+    page: "#0a121d", card: "#1a2738", edge: "#33465c",
   } satisfies Palette,
-  /** Primary yellow. Text and icons on it use onAccent; on white or a map it is too faint for lines and dots. */
+  /** Yellow, only for what the rider has earned or lit. Text and icons on it use onAccent. */
   accent: "#fed415",
-  onAccent: "#272831",
-  /** Rewards and notices; also takes onAccent text. */
-  highlight: "#fda014",
-  /** What must stand out on the map, and service disruptions. */
+  onAccent: "#152238",
+  /** The rider, the destination, and service disruptions. */
   alert: "#e14535",
-  /** A bus that is arriving. Too faint for text on white: use it as a fill with onAccent text. */
+  /** A bus that is arriving. Too faint for text on white: use it as a fill with onArriving text. */
   arriving: "#5fc756",
-  /** Bus routes and stops on the map, which is light in both modes. */
-  route: "#272831",
-  radius: 6,
+  onArriving: "#14231a",
+  /** The maps, which are light in both modes. */
+  map: { ground: "#dce4e8", road: "#ffffff", stop: "#9fb0bb", ink: "#152238", walk: "#566575" },
+  radius: 8,
 } as const;

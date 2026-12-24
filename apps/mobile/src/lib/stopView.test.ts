@@ -1,4 +1,4 @@
-import { couldntUpdateLabel, isStale, timesGrey, busesNote, crowdLabel, deckLabel, lineCodeFromDataMall, stopTitle, updatedLabel, rowLabels } from './stopView';
+import { couldntUpdateLabel, isStale, nextBusesText, staleTimesLabel, timesGrey, busesNote, crowdLabel, deckLabel, lineCodeFromDataMall, stopTitle, updatedLabel, rowLabels } from './stopView';
 
 const stop = { code: '83139', name: 'Blk 1', road: 'Some Rd', lat: 1, lng: 1 };
 
@@ -62,11 +62,28 @@ describe('lineCodeFromDataMall', () => {
 
 describe('couldntUpdateLabel', () => {
   it('shows minutes since last success', () =>
-    expect(couldntUpdateLabel(185_000, 0)).toBe("Couldn't update · 3 min ago"));
+    expect(couldntUpdateLabel(185_000, 0)).toBe("Couldn't update. Times are 3 min old"));
   it('says under a minute as 0 min', () =>
-    expect(couldntUpdateLabel(20_000, 0)).toBe("Couldn't update · 0 min ago"));
+    expect(couldntUpdateLabel(20_000, 0)).toBe("Couldn't update. Times are 0 min old"));
   it('has no time when never succeeded', () =>
     expect(couldntUpdateLabel(20_000, undefined)).toBe("Couldn't update"));
+});
+
+it('staleTimesLabel says how old the times are', () => {
+  expect(staleTimesLabel(185_000, 0)).toBe("Times are 3 min old. Couldn't update.");
+  expect(staleTimesLabel(20_000, 0)).toBe("Couldn't update these times.");
+});
+
+describe('nextBusesText', () => {
+  const row = (operating: boolean, ...mins: number[]) => ({
+    service: '1', operator: '', operating,
+    next: mins.map((m) => ({ eta: new Date(m * 60_000).toISOString(), load: 'SEA' as const, wheelchair: true, type: 'SD' as const })),
+  });
+  it('puts the next bus first', () => {
+    expect(nextBusesText(row(true, 6, 20, 35), 0)).toEqual({ first: 'In 6 min', rest: ', then 20 and 35' });
+    expect(nextBusesText(row(true, 1), 0)).toEqual({ first: 'Arriving now', rest: '' });
+  });
+  it('is null when none are due', () => expect(nextBusesText(row(false, 6), 0)).toBeNull());
 });
 
 describe('timesGrey', () => {

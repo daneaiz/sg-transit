@@ -1,5 +1,5 @@
 import { stops } from '@transport/shared';
-import { createRequestGate, localStopResults, shouldSearchPlaces, stopAsPlace } from './search';
+import { calmCase, createRequestGate, localStopResults, shouldSearchPlaces, stopAsPlace } from './search';
 
 describe('shouldSearchPlaces', () => {
   it('rejects empty and 1-char', () => {
@@ -57,4 +57,10 @@ describe('createRequestGate', () => {
     gate.invalidate();
     expect(cur()).toBe(false);
   });
+});
+
+it('calmCase takes place names out of capitals', () => {
+  expect(calmCase('BUGIS MRT STATION (EW12 / DT14)')).toBe('Bugis MRT Station (EW12 / DT14)');
+  expect(calmCase('201 VICTORIA STREET BUGIS+ SINGAPORE 188067')).toBe('201 Victoria Street Bugis+');
+  expect(calmCase('Opp Bugis Stn Exit C')).toBe('Opp Bugis Stn Exit C');
 });

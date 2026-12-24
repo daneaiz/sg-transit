@@ -1,29 +1,33 @@
 import { Fragment, type ReactNode } from 'react';
-import { StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { theme, type TripLeg } from '@transport/shared';
+import { usePalette } from '../../hooks/usePalette';
 import { legLabel, legStops, lineColor } from '../../lib/tripPlanner';
-import { LegChip } from './LegChip';
+import { LegPlate } from '../ui/Plate';
+import { Text } from '../ui/Text';
 
 type Props = {
   legs: TripLeg[];
   from: string;
+  /** The address of the start, when it is where the rider is. */
+  address?: string | null;
   to: string;
   /** More to show under a leg. */
   extra(leg: TripLeg, index: number): ReactNode;
 };
 
 /** The journey top to bottom: places as dots on a line, and between them how to get to the next one. */
-export function JourneyTimeline({ legs, from, to, extra }: Props) {
+export function JourneyTimeline({ legs, from, address, to, extra }: Props) {
   return (
-    <View style={styles.list}>
-      <Place name={from} kind="start" />
+    <View>
+      <Place name={from} />
       {legs.map((leg, i) => {
         const last = i === legs.length - 1;
         return (
           // Not a View: places must be siblings of the legs to sit above their lines.
           <Fragment key={i}>
-            <Leg leg={leg}>{extra(leg, i)}</Leg>
-            <Place name={last ? to : leg.towards} kind={last ? 'end' : 'change'} />
+            <Leg leg={leg} address={i === 0 ? address : null}>{extra(leg, i)}</Leg>
+            <Place name={last ? to : leg.towards} end={last} />
           </Fragment>
         );
       })}
@@ -31,25 +35,20 @@ export function JourneyTimeline({ legs, from, to, extra }: Props) {
   );
 }
 
-function Place({ name, kind }: { name: string; kind: 'start' | 'change' | 'end' }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+function Place({ name, end }: { name: string; end?: boolean }) {
+  const p = usePalette();
   return (
     <View style={styles.place}>
       <View style={styles.rail}>
-        <View
-          style={[
-            styles.dot,
-            { borderColor: kind === 'end' ? theme.highlight : p.ink, backgroundColor: kind === 'end' ? theme.highlight : p.bg },
-          ]}
-        />
+        <View style={[styles.dot, end ? styles.end : { borderColor: p.ink, backgroundColor: p.bg }]} />
       </View>
       <Text style={[styles.name, { color: p.ink }]}>{name}</Text>
     </View>
   );
 }
 
-function Leg({ leg, children }: { leg: TripLeg; children: ReactNode }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+function Leg({ leg, address, children }: { leg: TripLeg; address?: string | null; children: ReactNode }) {
+  const p = usePalette();
   const walk = leg.mode === 'walk';
   return (
     <View style={styles.leg}>
@@ -65,12 +64,13 @@ function Leg({ leg, children }: { leg: TripLeg; children: ReactNode }) {
         )}
       </View>
       <View style={styles.detail}>
+        {address ? <Text style={[styles.soft, { color: p.mute }]}>{address}</Text> : null}
         {walk ? (
           <Text style={[styles.soft, { color: p.mute }]}>{legLabel(leg)}</Text>
         ) : (
-          <View accessible style={styles.ride}>
-            <LegChip leg={leg} />
-            <Text style={[styles.soft, { color: p.mute }]}>{legStops(leg)} · {leg.minutes} min</Text>
+          <View accessible accessibilityLabel={`${legLabel(leg)}, ${legStops(leg)}, ${leg.minutes} min`} style={styles.ride}>
+            <LegPlate leg={leg} />
+            <Text style={[styles.soft, { color: p.mute }]}>{legStops(leg)}, {leg.minutes} min</Text>
           </View>
         )}
         {children}
@@ -80,22 +80,22 @@ function Leg({ leg, children }: { leg: TripLeg; children: ReactNode }) {
 }
 
 /** How far a leg's line runs on under the place above and below it. */
-const REACH = 14;
+const REACH = 13;
 /** Enough for a tall leg: those that do not fit are cut off. */
 const WALK_DOTS = 20;
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8 },
   // Above the lines, which run on beneath the dots.
-  place: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 28, zIndex: 1 },
-  rail: { width: 16, alignItems: 'center' },
-  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 3 },
-  name: { flex: 1, fontSize: 16, fontWeight: '700' },
-  leg: { flexDirection: 'row', gap: 12 },
-  detail: { flex: 1, gap: 10, paddingTop: 4, paddingBottom: 14 },
-  ride: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  soft: { fontSize: 14 },
-  rideLine: { position: 'absolute', top: -REACH, bottom: -REACH, width: 5 },
+  place: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 26, zIndex: 1 },
+  rail: { width: 20, alignItems: 'center' },
+  dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 4 },
+  end: { borderColor: theme.alert, backgroundColor: theme.alert },
+  name: { flex: 1, fontSize: 17, fontWeight: '600' },
+  leg: { flexDirection: 'row', gap: 16 },
+  detail: { flex: 1, gap: 6, paddingTop: 1, paddingBottom: 20 },
+  ride: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingTop: 2 },
+  soft: { fontSize: 16 },
+  rideLine: { position: 'absolute', top: -REACH, bottom: -REACH, width: 4 },
   walkLine: { position: 'absolute', top: 0, bottom: 0, gap: 5, overflow: 'hidden' },
   step: { width: 4, height: 4, borderRadius: 2 },
 });

@@ -32,3 +32,14 @@ export function createRequestGate() {
     },
   };
 }
+
+/** Stay in capitals. */
+const INITIALS = /^(MRT|LRT|HDB|NUS|NTU|SMU|NTUC|ITE|CC|HQ|UOB|DBS|OCBC|II|III|IV)$/;
+
+/** OneMap writes in capitals: "BUGIS MRT STATION (EW12)" as "Bugis MRT Station (EW12)", without the postcode. */
+export function calmCase(text: string): string {
+  const short = text.replace(/ SINGAPORE \d{6}$/, '');
+  if (short !== short.toUpperCase()) return short;
+  return short.replace(/[A-Z0-9'’]+/g, (word) =>
+    (INITIALS.test(word) || /\d/.test(word) ? word : word[0] + word.slice(1).toLowerCase()));
+}

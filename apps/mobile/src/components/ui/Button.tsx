@@ -1,0 +1,67 @@
+import type { ComponentProps } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { theme } from '@transport/shared';
+import { usePalette } from '../../hooks/usePalette';
+import { Icon } from './Icons';
+import { Text } from './Text';
+
+type Props = {
+  label: string;
+  onPress(): void;
+  disabled?: boolean;
+  /** Plain text, for the lesser of two choices. */
+  plain?: boolean;
+  /** Only as wide as its words. */
+  small?: boolean;
+  /** Puts the label on the left, after this icon. */
+  icon?: ComponentProps<typeof Icon>['name'];
+};
+
+export function Button({ label, onPress, disabled, plain, small, icon }: Props) {
+  const p = usePalette();
+  const ink = disabled ? p.mute : plain ? p.ink : p.onButton;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      style={[
+        styles.button,
+        plain ? styles.plain : { backgroundColor: disabled ? p.line : p.button },
+        small && styles.small,
+        icon && styles.withIcon,
+      ]}
+    >
+      {icon ? <Icon name={icon} color={ink} /> : null}
+      <Text style={[styles.label, (plain || small) && styles.smallLabel, { color: ink }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Leads back to where the rider came from. Sits at the top of a screen, below the clock. */
+export function BackLink({ label, onPress }: { label: string; onPress(): void }) {
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ paddingTop: insets.top + 4 }}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Back to ${label}`} hitSlop={8} style={styles.back}>
+        <Icon name="chevron-left" size={24} color={p.ink} />
+        <Text style={[styles.backText, { color: p.ink }]}>{label}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 18, borderRadius: theme.radius },
+  plain: { minHeight: 48 },
+  small: { minHeight: 44, alignSelf: 'flex-start' },
+  withIcon: { justifyContent: 'flex-start' },
+  label: { fontSize: 19, fontWeight: '600' },
+  smallLabel: { fontSize: 17 },
+  // The arrow's own margin lines it up with the text below.
+  back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2, minHeight: 44, marginLeft: -7 },
+  backText: { fontSize: 17, fontWeight: '600' },
+});

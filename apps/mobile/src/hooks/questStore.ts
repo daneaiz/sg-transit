@@ -1,8 +1,8 @@
 import {
-  applyLeg, closeTrip, emptyCollection, startTrip, tripStep,
+  applyLeg, closeTrip, emptyCollection, levelOf, startTrip, tripStep,
   type ActiveTrip, type Collection, type TripEffect, type TripEvent, type TripLogEntry, type TripPlan,
 } from '@transport/shared';
-import { resultRows, type ResultRow } from '../lib/rideView';
+import { resultFacts, riddenParts, type ResultFacts } from '../lib/rideView';
 import { SAMPLE_PLAN } from '../lib/samplePlan';
 import type { KeyValueStorage } from './favouritesStore';
 
@@ -16,9 +16,13 @@ const BACKUP_KEYS: Record<string, string> = {
 
 /**
  * What the trip just closed earned. newBadges: ids of the badges this close earned.
+ * ridden: the parts of the trip ridden, for the map. level: the new level, when this trip reached one.
  * sample: a sample trip, whose earnings were shown but never saved.
  */
-export type TripResultData = { entry: TripLogEntry; rows: ResultRow[]; newBadges: string[]; sample?: true };
+export type TripResultData = {
+  entry: TripLogEntry; facts: ResultFacts; ridden: ReturnType<typeof riddenParts>; newBadges: string[];
+  level?: { from: number; to: number }; sample?: true;
+};
 
 /** The stored object, or null if the value is missing, corrupt or another version. */
 function parse<T extends { version: 1 }>(raw: string | null): T | null {
@@ -103,6 +107,7 @@ export function createQuestStore(storage: KeyValueStorage) {
     const earlier = trip.legs.flatMap((l): TripEffect[] => (l.award ? [{ type: 'leg', award: l.award }] : []));
     // A sample trip shows what it would earn but never changes the collection, nor writes it.
     const sample = trip.sample === true;
+    const { plan } = trip;
     const step = tripStep(trip, e);
     trip = step.trip;
     for (const effect of step.effects) {
@@ -110,9 +115,15 @@ export function createQuestStore(storage: KeyValueStorage) {
       if (effect.type === 'close') {
         const had = collection.badges;
         if (!sample) collection = closeTrip(collection, effect.entry, effect.finishBonus);
+        const effects = [...earlier, ...step.effects];
+        // The legs' points went in as each one ended.
+        const from = levelOf(collection.points - effect.entry.points).level;
+        const to = levelOf(collection.points).level;
         lastResult = {
           entry: effect.entry,
-          rows: resultRows([...earlier, ...step.effects], sample),
+          facts: resultFacts(effects),
+          ridden: riddenParts(plan, effects),
+          ...(!sample && to > from && { level: { from, to } }),
           newBadges: collection.badges.filter((id) => !had.includes(id)),
           ...(sample && { sample: true as const }),
         };

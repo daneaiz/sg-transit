@@ -1,32 +1,30 @@
-import { StyleSheet, Text, View, useColorScheme } from 'react-native';
-import { lineColor, theme } from '@transport/shared';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { theme } from '@transport/shared';
 import { useAlerts } from '../hooks/useAlerts';
+import { usePalette } from '../hooks/usePalette';
 import { lineCodeFromDataMall } from '../lib/stopView';
+import { LineTag } from './ui/Plate';
+import { Text } from './ui/Text';
 
-export function AlertBanner() {
+/** Says when trains are disrupted. Nothing otherwise. */
+export function AlertBanner({ style }: { style?: StyleProp<ViewStyle> }) {
   const alerts = useAlerts();
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const p = usePalette();
   if (!alerts || alerts.status === 'normal') return null;
   return (
-    <View style={[styles.box, { backgroundColor: p.panel, borderColor: theme.alert }]}>
-      <View style={styles.badges}>
-        {alerts.lines.map((l) => {
-          const code = lineCodeFromDataMall(l);
-          return (
-            <View key={l} style={[styles.badge, { backgroundColor: lineColor(code) }]}>
-              <Text style={styles.badgeText}>{code}</Text>
-            </View>
-          );
-        })}
+    <View style={[styles.box, { backgroundColor: p.card }, style]}>
+      <View style={styles.top}>
+        {alerts.lines.map((l) => <LineTag key={l} line={lineCodeFromDataMall(l)} />)}
+        <Text style={[styles.title, { color: p.ink }]}>Train disruption</Text>
       </View>
-      <Text style={{ color: p.ink }}>{alerts.message}</Text>
+      <Text style={[styles.message, { color: p.ink }]}>{alerts.message}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { margin: 12, padding: 12, borderRadius: theme.radius, borderWidth: 1, gap: 8 },
-  badges: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: theme.radius },
-  badgeText: { color: '#fff', fontWeight: '700' },
+  box: { marginBottom: 14, padding: 14, borderRadius: 10, borderWidth: 2, borderColor: theme.alert, gap: 8 },
+  top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  title: { fontSize: 17, fontWeight: '600' },
+  message: { fontSize: 15, lineHeight: 20 },
 });

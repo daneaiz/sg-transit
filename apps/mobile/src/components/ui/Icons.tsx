@@ -1,0 +1,102 @@
+import Feather from '@expo/vector-icons/Feather';
+import type { ComponentProps } from 'react';
+import { StyleSheet, View } from 'react-native';
+import type { NextBus } from '@transport/shared';
+
+type Name = ComponentProps<typeof Feather>['name'];
+
+/** A line icon. Buses, trains, pins and roads are drawn below, as the set has none that fit. */
+export function Icon({ name, size = 22, color }: { name: Name; size?: number; color: string }) {
+  return <Feather name={name} size={size} color={color} />;
+}
+
+type Drawn = { size?: number; color: string };
+
+/** The front of a bus. Drawn on a grid of 24. */
+export function BusIcon({ size = 22, color }: Drawn) {
+  const u = size / 24;
+  const w = Math.max(2, 2 * u);
+  const foot = { position: 'absolute' as const, top: 17 * u, width: w, height: 3.2 * u, borderRadius: w / 2, backgroundColor: color };
+  return (
+    <View style={{ width: size, height: size }}>
+      <View style={[styles.abs, { left: 3 * u, top: 3 * u, width: 18 * u, height: 15 * u, borderRadius: 3.5 * u, borderWidth: w, borderColor: color }]} />
+      <View style={[styles.abs, { left: 4 * u, top: 10.5 * u, width: 16 * u, height: w, backgroundColor: color }]} />
+      <View style={[foot, { left: 6.5 * u }]} />
+      <View style={[foot, { right: 6.5 * u }]} />
+    </View>
+  );
+}
+
+/** The front of a train, on its rails. */
+export function TrainIcon({ size = 22, color }: Drawn) {
+  const u = size / 24;
+  const w = Math.max(2, 2 * u);
+  const rail = { position: 'absolute' as const, top: 16.6 * u, width: w, height: 5.4 * u, borderRadius: w / 2, backgroundColor: color };
+  return (
+    <View style={{ width: size, height: size }}>
+      <View style={[styles.abs, { left: 4 * u, top: 2 * u, width: 16 * u, height: 16 * u, borderRadius: 5 * u, borderWidth: w, borderColor: color }]} />
+      <View style={[styles.abs, { left: 5 * u, top: 9.5 * u, width: 14 * u, height: w, backgroundColor: color }]} />
+      <View style={[rail, { left: 6.2 * u, transform: [{ rotate: '32deg' }] }]} />
+      <View style={[rail, { right: 6.2 * u, transform: [{ rotate: '-32deg' }] }]} />
+    </View>
+  );
+}
+
+/** A road going off into the distance. */
+export function RoadIcon({ size = 22, color }: Drawn) {
+  const u = size / 24;
+  const edge = { position: 'absolute' as const, top: 3 * u, width: 2 * u, height: 18 * u, borderRadius: u, backgroundColor: color };
+  const dash = { position: 'absolute' as const, left: 11 * u, width: 2 * u, height: 3.5 * u, backgroundColor: color };
+  return (
+    <View style={{ width: size, height: size }}>
+      <View style={[edge, { left: 6.5 * u, transform: [{ rotate: '9deg' }] }]} />
+      <View style={[edge, { right: 6.5 * u, transform: [{ rotate: '-9deg' }] }]} />
+      <View style={[dash, { top: 4 * u }]} />
+      <View style={[dash, { top: 10.2 * u }]} />
+      <View style={[dash, { top: 16.5 * u }]} />
+    </View>
+  );
+}
+
+/** A bus from the side: one deck or two; a bendy bus is longer, with a joint. */
+export function DeckIcon({ type, color }: { type: NextBus['type']; color: string }) {
+  const line = { height: 1.5, backgroundColor: color };
+  return (
+    <View style={styles.side}>
+      <View style={[styles.body, { borderColor: color, width: type === 'BD' ? 27 : 18, height: type === 'DD' ? 15 : 9 }]}>
+        <View style={[line, { marginTop: 3 }]} />
+        {type === 'DD' ? <View style={[line, { marginTop: 3 }]} /> : null}
+        {type === 'BD' ? <View style={[styles.joint, { backgroundColor: color }]} /> : null}
+      </View>
+      <View style={styles.wheels}>
+        <View style={[styles.wheel, { backgroundColor: color }]} />
+        <View style={[styles.wheel, { backgroundColor: color }]} />
+      </View>
+    </View>
+  );
+}
+
+/** A map-tack: outlined, or filled when `filled`. */
+export function PinIcon({ color, filled }: { color: string; filled: boolean }) {
+  return (
+    <View style={styles.pin}>
+      <View style={[styles.head, { borderColor: color }, filled && { backgroundColor: color }]} />
+      <View style={[styles.plate, { backgroundColor: color }]} />
+      <View style={[styles.needle, { backgroundColor: color }]} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  abs: { position: 'absolute' },
+  // Tall enough for two decks, so single deckers stand on the same line.
+  side: { height: 18, justifyContent: 'flex-end', alignItems: 'center' },
+  body: { borderWidth: 1.5, borderRadius: 2.5 },
+  joint: { position: 'absolute', top: 0, bottom: 0, left: 11, width: 1.5 },
+  wheels: { flexDirection: 'row', gap: 6 },
+  wheel: { width: 2, height: 2.5, borderBottomLeftRadius: 1, borderBottomRightRadius: 1 },
+  pin: { alignItems: 'center' },
+  head: { width: 8, height: 8, borderWidth: 1.5, borderBottomWidth: 0, borderTopLeftRadius: 2, borderTopRightRadius: 2 },
+  plate: { width: 12, height: 1.5, borderRadius: 1 },
+  needle: { width: 1.5, height: 5 },
+});

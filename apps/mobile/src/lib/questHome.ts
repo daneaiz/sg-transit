@@ -1,28 +1,42 @@
 import { BADGES, levelOf, minutesUntil, stations, type Collection, type ServiceRow, type Station } from '@transport/shared';
 
-export type Goal = { title: string; detail: string; /** 0 to 1, or null when it is one step. */ progress: number | null };
+/** Reads as one line, "1 more trip to earn Regular": the lead, then the name in bold. */
+export type Goal = { lead: string; name: string };
 
 const plural = (n: number, noun: string) => `${n} more ${noun}${n === 1 ? '' : 's'}`;
+// As for badges: trips that earned no points do not count.
+const finishedTrips = (c: Collection) => c.trips.filter((t) => t.finished && !t.noPoints).length;
+const kmLeft = (c: Collection) => (50 - c.km).toFixed(1);
 
 /** What to aim for next: the first trip, then whichever unearned badge is closest, then the next level. */
 export function nextGoal(c: Collection): Goal {
-  // As for badges: trips that earned no points do not count.
-  const finished = c.trips.filter((t) => t.finished && !t.noPoints).length;
+  const finished = finishedTrips(c);
   const left = BADGES.filter((b) => !c.badges.includes(b.id));
-  const has = (id: string) => left.some((b) => b.id === id);
-  if (has('first')) {
-    return { title: 'Light up your first stops', detail: 'Finish a trip to earn your first badge', progress: null };
-  }
+  const goal = (id: string, todo?: string) => {
+    const badge = BADGES.find((b) => b.id === id)!;
+    return { lead: `${todo ?? badge.how} to earn`, name: badge.name };
+  };
+  if (left.some((b) => b.id === 'first')) return goal('first');
   const counted = [
-    { id: 'explore', at: c.seen.length / 25, detail: plural(Math.ceil(25 - c.seen.length), 'stop') },
-    { id: 'km50', at: c.km / 50, detail: `${(50 - c.km).toFixed(1)} km to go` },
-    { id: 'regular', at: finished / 5, detail: plural(5 - finished, 'trip') },
-  ].filter((g) => has(g.id) && g.at < 1).sort((a, b) => b.at - a.at);
-  const name = (id: string) => `Next badge: ${BADGES.find((b) => b.id === id)!.name}`;
-  if (counted.length > 0) return { title: name(counted[0].id), detail: counted[0].detail, progress: counted[0].at };
-  if (left.length > 0) return { title: name(left[0].id), detail: left[0].how, progress: null };
+    { id: 'explore', at: c.seen.length / 25, todo: plural(25 - c.seen.length, 'stop') },
+    { id: 'km50', at: c.km / 50, todo: `${kmLeft(c)} km more` },
+    { id: 'regular', at: finished / 5, todo: plural(5 - finished, 'trip') },
+  ].filter((g) => left.some((b) => b.id === g.id) && g.at < 1).sort((a, b) => b.at - a.at);
+  if (counted.length > 0) return goal(counted[0].id, counted[0].todo);
+  if (left.length > 0) return goal(left[0].id);
   const { level, toNext } = levelOf(c.points);
-  return { title: `Reach level ${level + 1}`, detail: `${toNext} XP to go`, progress: null };
+  return { lead: `${toNext} XP more to reach`, name: `Level ${level + 1}` };
+}
+
+/** How far along a badge that takes counting is; null for one earned in a single step. */
+export function badgeProgress(id: string, c: Collection): { share: number; text: string } | null {
+  const trips = finishedTrips(c);
+  switch (id) {
+    case 'explore': return { share: Math.min(c.seen.length / 25, 1), text: `${c.seen.length} done, ${25 - c.seen.length} to go` };
+    case 'km50': return { share: Math.min(c.km / 50, 1), text: `${c.km.toFixed(1)} km done, ${kmLeft(c)} km to go` };
+    case 'regular': return { share: Math.min(trips / 5, 1), text: `${trips} done, ${5 - trips} to go` };
+    default: return null;
+  }
 }
 
 /** Codes of the bus stops collected. */

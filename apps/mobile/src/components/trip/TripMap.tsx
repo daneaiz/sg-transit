@@ -1,10 +1,15 @@
 import { Camera, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { theme, type Point, type TripPlan } from '@transport/shared';
-import { ONEMAP_ATTRIBUTION, oneMapStyle } from '../../lib/mapData';
+import { linesGeoJSON, oneMapStyle } from '../../lib/mapData';
+import { LINE_LOOK } from '../../lib/mapLayers';
 import { legBounds, tripLinesGeoJSON, tripStopsGeoJSON } from '../../lib/rideView';
+import { Icon } from '../ui/Icons';
+import { MapButton, MapButtons } from '../ui/MapButton';
+import { MapCredit } from '../ui/MapCredit';
+import { Text } from '../ui/Text';
 
 export type TripMapLabel = { key: string; name: string; at: Point };
 export type TripMapProps = {
@@ -14,20 +19,21 @@ export type TripMapProps = {
   marker: Point;
   /** Follow mode's rotation, degrees from north. */
   bearing: number;
+  /** What has been ridden so far. */
+  passed: Point[][];
   labels: TripMapLabel[];
 };
 
 const mapStyle = oneMapStyle();
-const FOLLOW = { zoom: 16, pitch: 50 };
+const FOLLOW = { zoom: 15.5, pitch: 0 };
 const EDGE = 40;
 
 /**
- * The whole trip drawn on the OneMap tiles. Follow (default) tracks the marker tilted, rotated to the direction of
- * travel and placed in the lower third; Overview fits the current leg north up. Panning in Follow offers "Re-centre".
+ * The whole trip drawn on the OneMap tiles, yellow where it has been ridden. Follow (default) tracks the marker, rotated to the direction of
+ * travel and placed in the lower third; Overview fits the current leg north up. Panning in Follow offers a way back.
  * Loaded only outside Expo Go, which has no MapLibre native code.
  */
-export default function TripMap({ plan, legIndex, marker, bearing, labels }: TripMapProps) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+export default function TripMap({ plan, legIndex, marker, bearing, passed, labels }: TripMapProps) {
   const camera = useRef<CameraRef>(null);
   const [mode, setMode] = useState<'follow' | 'overview'>('follow');
   const [detached, setDetached] = useState(false);
@@ -35,6 +41,7 @@ export default function TripMap({ plan, legIndex, marker, bearing, labels }: Tri
   const [height, setHeight] = useState(0);
   const lines = useMemo(() => tripLinesGeoJSON(plan), [plan]);
   const dots = useMemo(() => tripStopsGeoJSON(plan), [plan]);
+  const done = useMemo(() => linesGeoJSON(passed), [passed]);
   const leg = plan.legs[legIndex];
   const bounds = useMemo(() => legBounds(leg), [leg]);
 
@@ -83,7 +90,7 @@ export default function TripMap({ plan, legIndex, marker, bearing, labels }: Tri
             id="trip-ride"
             type="line"
             filter={['!=', ['get', 'kind'], 'walk']}
-            style={{ lineColor: ['get', 'color'], lineWidth: 5, lineCap: 'round', lineJoin: 'round' }}
+            style={{ lineColor: ['get', 'color'], lineWidth: 6, lineCap: 'round', lineJoin: 'round' }}
           />
           <Layer
             id="trip-walk"
@@ -92,66 +99,53 @@ export default function TripMap({ plan, legIndex, marker, bearing, labels }: Tri
             style={{ lineColor: ['get', 'color'], lineWidth: 3, lineDasharray: [1, 2], lineCap: 'round' }}
           />
         </GeoJSONSource>
+        <GeoJSONSource id="trip-passed" data={done}>
+          <Layer id="passed-edge" type="line" style={LINE_LOOK.litEdge} />
+          <Layer id="passed-line" type="line" style={LINE_LOOK.lit} />
+        </GeoJSONSource>
         <GeoJSONSource id="trip-stops" data={dots}>
           <Layer
             id="trip-stop-dots"
             type="circle"
-            style={{ circleRadius: 4, circleColor: '#ffffff', circleStrokeColor: theme.route, circleStrokeWidth: 2 }}
+            style={{ circleRadius: 5, circleColor: '#ffffff', circleStrokeColor: theme.map.ink, circleStrokeWidth: 3 }}
           />
         </GeoJSONSource>
         {labels.map((l) => (
           <Marker key={l.key} id={`label-${l.key}`} lngLat={[l.at.lng, l.at.lat]} anchor="bottom" offset={[0, -8]}>
-            <View style={[styles.label, { backgroundColor: p.panel, borderColor: p.line }]}>
-              <Text style={{ color: p.ink, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>
+            <View style={styles.label}>
+              <Text style={styles.labelText} numberOfLines={1}>
                 {l.name}
               </Text>
             </View>
           </Marker>
         ))}
         <Marker id="rider" lngLat={[marker.lng, marker.lat]} anchor="center">
-          <View style={styles.rider} accessibilityLabel="You are here" />
+          <View style={styles.halo} accessibilityLabel="You are here"><View style={styles.rider} /></View>
         </Marker>
       </Map>
 
       <View style={styles.controls}>
-        <Pressable
-          onPress={toggle}
-          accessibilityRole="button"
-          style={[styles.control, { backgroundColor: p.panel, borderColor: p.line }]}
-        >
-          <Text style={{ color: p.ink, fontWeight: '600' }}>{mode === 'follow' ? 'Overview' : 'Follow'}</Text>
-        </Pressable>
-        {mode === 'follow' && detached ? (
-          <Pressable
-            onPress={() => setDetached(false)}
-            accessibilityRole="button"
-            style={[styles.control, { backgroundColor: p.panel, borderColor: p.line }]}
-          >
-            <Text style={{ color: p.ink, fontWeight: '600' }}>Re-centre</Text>
-          </Pressable>
-        ) : null}
+        <MapButtons>
+          <MapButton label={mode === 'follow' ? 'Show the whole leg' : 'Follow me'} onPress={toggle}>
+            <Icon name={mode === 'follow' ? 'maximize' : 'crosshair'} size={mode === 'follow' ? 20 : 22} color={theme.map.ink} />
+          </MapButton>
+          {mode === 'follow' && detached ? (
+            <MapButton label="Back to me" under onPress={() => setDetached(false)}>
+              <Icon name="crosshair" color={theme.map.ink} />
+            </MapButton>
+          ) : null}
+        </MapButtons>
       </View>
-
-      <Text
-        style={[styles.credit, { color: p.ink, backgroundColor: p.panel }]}
-        accessibilityLabel="Map data © OneMap, © Singapore Land Authority"
-      >
-        {ONEMAP_ATTRIBUTION}
-      </Text>
+      <MapCredit />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  controls: { position: 'absolute', top: 12, right: 12, gap: 8, alignItems: 'flex-end' },
-  control: { paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderRadius: 999 },
-  label: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: theme.radius, borderWidth: 1, maxWidth: 160 },
-  rider: {
-    width: 18, height: 18, borderRadius: 9, backgroundColor: theme.alert, borderWidth: 3, borderColor: '#ffffff',
-  },
-  credit: {
-    position: 'absolute', left: 8, bottom: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4,
-    fontSize: 11, opacity: 0.9,
-  },
+  controls: { position: 'absolute', top: 12, right: 16 },
+  label: { maxWidth: 160, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4, backgroundColor: theme.map.ink },
+  labelText: { color: '#ffffff', fontSize: 13, fontWeight: '600' },
+  halo: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e1453540' },
+  rider: { width: 20, height: 20, borderRadius: 10, backgroundColor: theme.alert, borderWidth: 3, borderColor: '#ffffff' },
 });

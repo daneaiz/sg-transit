@@ -1,23 +1,31 @@
 import { emptyCollection, type Collection, type ServiceRow, type TripLogEntry } from '@transport/shared';
-import { litStations, litStops, nextGoal, sideQuests, type NearStop } from './questHome';
+import { badgeProgress, litStations, litStops, nextGoal, sideQuests, type NearStop } from './questHome';
 
 const trip = (finished = true): TripLogEntry => ({ at: 0, to: '', legs: [], km: 1, points: 1, finished, noPoints: false });
 const some = (over: Partial<Collection>): Collection => ({ ...emptyCollection(), badges: ['first'], ...over });
 
 describe('nextGoal', () => {
-  it('starts with a first trip', () => expect(nextGoal(emptyCollection()).title).toBe('Light up your first stops'));
+  it('starts with a first trip', () =>
+    expect(nextGoal(emptyCollection())).toEqual({ lead: 'Finish a trip to earn', name: 'First trip' }));
   it('picks the badge that is closest', () => {
     const seen = Array.from({ length: 18 }, (_, i) => `bus:${i}`);
-    expect(nextGoal(some({ seen, km: 5, trips: [trip()] }))).toEqual({
-      title: 'Next badge: Explorer', detail: '7 more stops', progress: 18 / 25,
-    });
-    expect(nextGoal(some({ seen, trips: [trip(), trip(), trip(), trip()] })).detail).toBe('1 more trip');
+    expect(nextGoal(some({ seen, km: 5, trips: [trip()] }))).toEqual({ lead: '7 more stops to earn', name: 'Explorer' });
+    expect(nextGoal(some({ seen, trips: [trip(), trip(), trip(), trip()] })))
+      .toEqual({ lead: '1 more trip to earn', name: 'Regular' });
   });
   it('skips earned badges, then turns to levels', () => {
-    expect(nextGoal(some({ badges: ['first', 'explore', 'km50', 'regular', 'line'] })).title).toBe('Next badge: Bus and train');
+    expect(nextGoal(some({ badges: ['first', 'explore', 'km50', 'regular', 'line'] })).name).toBe('Bus and train');
     expect(nextGoal(some({ badges: ['first', 'explore', 'km50', 'regular', 'line', 'both'], points: 460 })))
-      .toEqual({ title: 'Reach level 3', detail: '140 XP to go', progress: null });
+      .toEqual({ lead: '140 XP more to reach', name: 'Level 3' });
   });
+});
+
+describe('badgeProgress', () => {
+  it('counts towards a badge', () =>
+    expect(badgeProgress('km50', some({ km: 31.4 }))).toEqual({ share: 31.4 / 50, text: '31.4 km done, 18.6 km to go' }));
+  it('leaves out trips that earned nothing', () =>
+    expect(badgeProgress('regular', some({ trips: [trip(), trip(false)] }))?.text).toBe('1 done, 4 to go'));
+  it('has none for a badge earned in one step', () => expect(badgeProgress('line', some({}))).toBeNull());
 });
 
 it('litStops keeps bus stops only', () => {

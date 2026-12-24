@@ -1,29 +1,34 @@
-import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
-import { planReward, theme, type Collection, type TripPlan } from '@transport/shared';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { planReward, type Collection, type TripPlan } from '@transport/shared';
+import { usePalette } from '../../hooks/usePalette';
 import { legLabel, newOnTheWay } from '../../lib/tripPlanner';
-import { LegChip } from './LegChip';
-import { Reward } from './Reward';
+import { LegPlate } from '../ui/Plate';
+import { Text } from '../ui/Text';
 
-type Props = { plan: TripPlan; collection: Collection; /** Earns more than the other options. */ most: boolean; onPress(): void };
+type Props = { plan: TripPlan; collection: Collection; onPress(): void };
 
-/** A trip option: what it earns first, then how long it takes and the way there. */
-export function PlanCard({ plan, collection, most, onPress }: Props) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+/** A trip option: how long it takes, what it earns, and the way there. */
+export function PlanCard({ plan, collection, onPress }: Props) {
+  const p = usePalette();
   const reward = planReward(plan, collection);
-  const spoken = [`${reward.points} XP`, most && 'most XP', newOnTheWay(reward), `${plan.minutes} minutes`];
+  const fresh = newOnTheWay(reward);
+  const spoken = [`${reward.points} XP`, fresh, `${plan.minutes} minutes`].filter(Boolean).join(', ');
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Earn ${spoken.filter(Boolean).join(', ')}: ${plan.legs.map(legLabel).join(', ')}`}
-      style={[styles.card, { backgroundColor: p.panel, borderColor: most ? theme.accent : p.line }]}
+      accessibilityLabel={`Earn ${spoken}: ${plan.legs.map(legLabel).join(', ')}`}
+      style={[styles.card, { backgroundColor: p.card, boxShadow: `0 1px 0 ${p.edge}` }]}
     >
-      {most ? <Text style={[styles.most, { color: p.ink }]}>Most XP</Text> : null}
-      <Reward reward={reward} />
-      <View style={styles.chips}>
+      <View style={styles.top}>
         <Text style={[styles.minutes, { color: p.ink }]}>{plan.minutes} min</Text>
-        {plan.legs.map((leg, i) => (
-          <LegChip key={i} leg={leg} />
+        <Text style={[styles.xp, { color: p.ink }]}>{reward.points} XP</Text>
+      </View>
+      {fresh ? <Text style={[styles.soft, { color: p.mute }]}>{fresh}</Text> : null}
+      <View style={styles.legs}>
+        {plan.legs.map((leg, i) => (leg.mode === 'walk'
+          ? <Text key={i} style={[styles.soft, { color: p.mute }]}>{legLabel(leg)}</Text>
+          : <LegPlate key={i} leg={leg} size="small" />
         ))}
       </View>
     </Pressable>
@@ -31,8 +36,10 @@ export function PlanCard({ plan, collection, most, onPress }: Props) {
 }
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 12, marginVertical: 6, padding: 12, borderWidth: 2, borderRadius: theme.radius, gap: 10 },
-  most: { fontSize: 13, fontWeight: '800' },
-  minutes: { marginRight: 4, fontSize: 17, fontWeight: '700' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  card: { marginBottom: 12, padding: 16, borderRadius: 10 },
+  top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  minutes: { fontSize: 23, lineHeight: 28, fontWeight: '700' },
+  xp: { fontSize: 18, fontWeight: '700' },
+  soft: { fontSize: 15 },
+  legs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 8, marginTop: 12 },
 });

@@ -1,7 +1,8 @@
 import {
-  bearingAt, canAdvance, isGoodFix, legAward, lineColor, POINTS, seenKey, theme, timeIndex,
-  isRide, type ActiveTrip, type Collection, type Fix, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
+  bearingAt, canAdvance, isGoodFix, legAward, lineColor, lineUntil, seenKey, theme, timeIndex,
+  isRide, type ActiveTrip, type Collection, type Fix, type Point, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
 } from '@transport/shared';
+import { boundsOf } from './mapData';
 import type { LocationState } from './tripLocation';
 
 // What the riding and result screens show, worked out from the trip. Pure, so it can be tested without a phone.
@@ -107,16 +108,12 @@ export function boardingLeg(t: ActiveTrip): number | null {
 export const walkOver = (t: ActiveTrip, gateLeg: number | null, evidence: unknown): boolean =>
   evidence !== undefined && gateLeg === t.leg + 1 && !isVehicle(t.plan.legs[t.leg]) && t.legs[t.leg].status === 'riding';
 
-/** Whether to say "Turn on location to earn XP": the trip earns nothing, or location is off or imprecise. */
-export const earnsNothing = (t: ActiveTrip, location: LocationState): boolean =>
-  t.noPoints || location === 'ask' || location === 'denied' || location === 'imprecise';
-
 export const boardHint = (leg: TripLeg) =>
-  `Activates once the ${leg.mode === 'bus' ? 'bus' : 'train'} starts moving`;
+  `You can tap this once the ${leg.mode === 'bus' ? 'bus' : 'train'} starts moving.`;
 
 export const advanceLabel = (leg: TripLeg) => `I'm at the next ${leg.mode === 'bus' ? 'stop' : 'station'}`;
 
-export const UNDERGROUND_NOTE = 'Underground: your position is estimated from time since boarding.';
+export const UNDERGROUND_NOTE = 'Underground, so your position is a guess based on time since you boarded.';
 
 /** Which ride buttons apply now: the same rules the trip machine uses. */
 export function rideButtons(t: ActiveTrip, now: number): { canNext: boolean; showMyStop: boolean; riding: boolean } {
@@ -159,6 +156,16 @@ export function currentKm(t: ActiveTrip, now: number): number {
   return Math.max(s.km, leg.stops[s.reached].km);
 }
 
+const STRIP_STATIONS = 5;
+
+/** The stations to show around a train, and how far along them it is: 1.5 is halfway from the second to the third. */
+export function stripWindow(leg: TripLeg, km: number, reached: number): { from: number; shown: TripLeg['stops']; at: number } {
+  const from = Math.max(0, Math.min(reached - 1, leg.stops.length - STRIP_STATIONS));
+  const [a, b] = [leg.stops[reached], leg.stops[reached + 1]];
+  const share = b && b.km > a.km ? Math.min(Math.max((km - a.km) / (b.km - a.km), 0), 1) : 0;
+  return { from, shown: leg.stops.slice(from, from + STRIP_STATIONS), at: reached - from + share };
+}
+
 const MOVING_SPEED = 10 / 3.6; // m/s
 
 /** Follow mode's map rotation: the GPS course when moving on a good fix, else the line's direction at km. */
@@ -169,8 +176,6 @@ export function followBearing(leg: TripLeg, km: number, fix: (Fix & { heading: n
   }
   return bearingAt(leg, km);
 }
-
-const WALK_COLOR = theme.light.mute;
 
 export function tripLinesGeoJSON(
   plan: TripPlan,
@@ -183,10 +188,19 @@ export function tripLinesGeoJSON(
       geometry: { type: 'LineString', coordinates: leg.line.map(([lat, lng]) => [lng, lat]) },
       properties: {
         kind: leg.mode,
-        color: leg.mode === 'bus' ? theme.route : leg.mode === 'mrt' ? lineColor(leg.service) : WALK_COLOR,
+        color: leg.mode === 'bus' ? theme.map.ink : leg.mode === 'mrt' ? lineColor(leg.service) : theme.map.walk,
       },
     })),
   };
+}
+
+/** What has been ridden so far: whole legs, then the current one up to km. */
+export function passedLines(t: ActiveTrip, km: number): Point[][] {
+  return t.plan.legs.slice(0, t.leg + 1).flatMap((leg, i) => {
+    if (!isVehicle(leg) || t.legs[i].status === 'waiting') return [];
+    const line = lineUntil(leg, i < t.leg ? leg.stops[t.legs[i].reached].km : km);
+    return line.length > 1 ? [line] : [];
+  });
 }
 
 export function tripStopsGeoJSON(plan: TripPlan): GeoJSON.FeatureCollection<GeoJSON.Point> {
@@ -202,21 +216,16 @@ export function tripStopsGeoJSON(plan: TripPlan): GeoJSON.FeatureCollection<GeoJ
 
 /** [west, south, east, north] around the leg's line and stops. */
 export function legBounds(leg: TripLeg): [number, number, number, number] {
-  const points = [...leg.line, ...leg.stops.map((s): [number, number] => [s.lat, s.lng])];
-  const lats = points.map(([lat]) => lat), lngs = points.map(([, lng]) => lng);
-  return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
+  return boundsOf([...leg.line.map(([lat, lng]) => ({ lat, lng })), ...leg.stops]);
 }
 
 /** "bus:155" → "155", "mrt:EW" → "EW". */
 export const rideLabels = (keys: string[]) => keys.map((k) => k.slice(k.indexOf(':') + 1));
 
-const andList = (items: string[]) =>
-  items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
-
 /** The result screen's headline. */
 export function resultHeadline(e: TripLogEntry): string {
-  if (e.ride) return `You rode bus ${rideLabels(e.legs).join(', ')} to ${e.to}`;
-  return e.finished ? `You made it to ${e.to}` : 'You ended the trip early';
+  if (e.ride) return `You rode to ${e.to}`;
+  return e.finished ? `${e.to} reached` : 'You ended the trip early';
 }
 
 const FIND_STOP_MS = 10_000;
@@ -228,43 +237,35 @@ const FIND_STOP_MS = 10_000;
 export const findingStop = (granted: boolean, lastFixAt: number | null, since: number, now: number): boolean =>
   granted && lastFixAt === null && now - since < FIND_STOP_MS;
 
-export type ResultRow = { label: string; points: number };
+/** What the result screen says a trip did. firstRides: the services ridden for the first time, as ride keys. */
+export type ResultFacts = { km: number; newStops: number; firstRides: string[] };
 
-/** The result screen's total. A sample trip's points were never saved, so it says they would have been earned. */
-export const resultTotalLabel = (points: number, sample = false) =>
-  sample ? `Would have earned ${points} XP` : `${points} XP`;
-
-/**
- * The result screen's breakdown, from every effect of one trip. Rows worth nothing are left out.
- * sample: the trip was a sample, whose points were never saved.
- */
-export function resultRows(effects: TripEffect[], sample = false): ResultRow[] {
-  const awards = effects.flatMap((e) => (e.type === 'leg' ? [e.award] : []));
-  const close = effects.flatMap((e) => (e.type === 'close' ? [e] : []))[0];
-
-  const distance = (mode: LegAward['mode'], name: string): ResultRow => {
-    const legs = awards.filter((a) => a.mode === mode);
-    const km = legs.reduce((sum, a) => sum + a.km, 0);
-    return { label: `${km.toFixed(1)} km by ${name}`, points: legs.reduce((sum, a) => sum + a.distancePoints, 0) };
+/** From every effect of one trip. */
+export function resultFacts(effects: TripEffect[]): ResultFacts {
+  const awards = legAwards(effects);
+  return {
+    km: awards.reduce((sum, a) => sum + a.km, 0),
+    newStops: awards.reduce((sum, a) => sum + a.newStops.length, 0),
+    firstRides: awards.filter((a) => a.firstRide).map((a) => a.rideKey),
   };
-  const newStops = awards.reduce((sum, a) => sum + a.newStops.length, 0);
-  const firstRides = awards.filter((a) => a.firstRide).map((a) => a.rideKey);
-  const changes = awards.filter((a) => a.change).length;
+}
 
-  const rows = [
-    distance('bus', 'bus'),
-    distance('mrt', 'MRT'),
-    {
-      label: newStops === 1 ? '1 new stop or station' : `${newStops} new stops and stations`,
-      points: newStops * POINTS.newStop,
-    },
-    { label: `First ride on ${andList(rideLabels(firstRides))}`, points: firstRides.length * POINTS.firstRide },
-    { label: `${changes} smooth change${changes === 1 ? '' : 's'}`, points: changes * POINTS.change },
-    { label: 'Finished the whole trip', points: close?.finishBonus ? POINTS.finish : 0 },
-  ].filter((row) => row.points > 0);
+const legAwards = (effects: TripEffect[]): LegAward[] => effects.flatMap((e) => (e.type === 'leg' ? [e.award] : []));
 
-  // Legs ridden before location went off keep their points; this row stands for the rest.
-  if (close?.entry.noPoints) rows.push({ label: 'No XP: location was off', points: 0 });
-  if (sample) rows.push({ label: 'Sample trip: no XP saved', points: 0 });
-  return rows;
+/** The part of each leg ridden, with the stops reached, for the result screen's map. */
+export function riddenParts(plan: TripPlan, effects: TripEffect[]): { line: Point[]; stops: Point[] }[] {
+  // Vehicle legs are ridden, and awarded, in order.
+  const awards = legAwards(effects);
+  return plan.legs.filter(isVehicle).slice(0, awards.length).flatMap((leg, i) => {
+    const line = lineUntil(leg, awards[i].km);
+    return line.length > 1 ? [{ line, stops: leg.stops.filter((s) => s.km <= awards[i].km) }] : [];
+  });
+}
+
+/** Why a trip's XP was not saved, or null when it was. */
+export function noXpNote(e: TripLogEntry, sample = false): string | null {
+  if (sample) return 'This was a sample trip, so no XP was saved.';
+  // Legs ridden before location went off keep their XP.
+  if (e.noPoints) return e.points > 0 ? 'Location went off, so part of the trip earned no XP.' : 'Location was off, so this trip earned no XP.';
+  return !e.finished && !e.ride && e.points > 0 ? 'You keep the XP for the part you rode.' : null;
 }

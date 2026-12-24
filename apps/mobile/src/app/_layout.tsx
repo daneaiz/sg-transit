@@ -1,37 +1,25 @@
-import { Stack, usePathname } from 'expo-router';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'react-native';
-import { theme } from '@transport/shared';
+import { View } from 'react-native';
+import { FONT_FILES } from '../lib/fonts';
+import { usePalette } from '../hooks/usePalette';
 
 export default function RootLayout() {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
-  const path = usePathname();
+  const p = usePalette();
+  const [loaded, failed] = useFonts(FONT_FILES);
+  // The app works without its fonts, so a failure does not hold it up.
+  if (!loaded && !failed) return <View style={{ flex: 1, backgroundColor: p.bg }} />;
   return (
     <>
-      {/* The clock and battery must read on the top of each screen: yellow on Stats, dark on the others. */}
-      <StatusBar style={path === '/stats' ? 'dark' : 'light'} />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: p.top },
-          headerTintColor: p.onTop,
-          headerTitleStyle: { color: p.onTop },
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: p.bg },
-        }}
-      >
-        <Stack.Screen name="index" options={{ title: 'Quest', headerShown: false }} />
+      <StatusBar style="auto" />
+      {/* Each screen draws its own top. */}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg } }}>
+        <Stack.Screen name="index" options={{ title: 'Quest' }} />
         <Stack.Screen name="bus-times" options={{ title: 'Bus times' }} />
         <Stack.Screen name="stop/[code]" options={{ title: 'Bus stop' }} />
         <Stack.Screen name="ride/[stop]/[service]" options={{ title: 'Just ride' }} />
-        <Stack.Screen
-          name="stats"
-          options={{
-            title: 'Stats',
-            headerStyle: { backgroundColor: theme.accent },
-            headerTintColor: theme.onAccent,
-            headerTitleStyle: { color: theme.onAccent },
-          }}
-        />
+        <Stack.Screen name="stats" options={{ title: 'Stats' }} />
       </Stack>
     </>
   );

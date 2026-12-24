@@ -1,52 +1,80 @@
 import { useEffect, useRef } from 'react';
-import { ScrollView, StyleSheet, Text, View, useColorScheme, type ScrollViewInstance } from 'react-native';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { theme } from '@transport/shared';
+import { usePalette } from '../../hooks/usePalette';
 import type { TimelineStop } from '../../lib/rideView';
+import { Text } from '../ui/Text';
 
-/** The current leg's stops: passed ones dimmed, new ones tagged, scrolled to where the rider is. */
-export function StopTimeline({ stops, color }: { stops: TimelineStop[]; color: string }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+type Props = {
+  stops: TimelineStop[];
+  /** The line's own. */
+  color: string;
+  /** On board: the stops reached are lit. */
+  riding?: boolean;
+  /** The ride earns XP, so its stops light up. */
+  earning?: boolean;
+};
+
+/** The current leg's stops: reached ones in yellow, new ones marked, scrolled to where the rider is. */
+export function StopTimeline({ stops, color, riding = false, earning = true }: Props) {
+  const p = usePalette();
   const scroll = useRef<ScrollViewInstance>(null);
   const rows = useRef<number[]>([]);
   const current = stops.findIndex((s) => s.current);
 
   useEffect(() => {
     const y = rows.current[current];
-    if (y !== undefined) scroll.current?.scrollTo({ y: Math.max(y - 40, 0), animated: true });
+    if (y !== undefined) scroll.current?.scrollTo({ y: Math.max(y - ROW, 0), animated: true });
   }, [current]);
 
   return (
     <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.content}>
-      {stops.map((s, i) => (
-        <View
-          key={i}
-          style={[styles.row, { opacity: s.passed ? 0.45 : 1 }]}
-          onLayout={(e) => {
-            rows.current[i] = e.nativeEvent.layout.y;
-            if (i === current) scroll.current?.scrollTo({ y: Math.max(e.nativeEvent.layout.y - 40, 0) });
-          }}
-        >
-          <View style={[styles.dot, { borderColor: color, backgroundColor: s.passed || s.current ? color : p.bg }]} />
-          <Text style={[styles.name, { color: p.ink, fontWeight: s.current ? '700' : '400' }]} numberOfLines={1}>
-            {s.name}
-          </Text>
-          {s.isNew ? (
-            <View style={styles.tag}>
-              <Text style={styles.tagText}>new</Text>
+      {stops.map((s, i) => {
+        const reached = riding && (s.passed || s.current);
+        const label = reached && earning ? 'Lit' : s.isNew ? 'New' : null;
+        return (
+          <View
+            key={i}
+            style={styles.row}
+            onLayout={(e) => {
+              rows.current[i] = e.nativeEvent.layout.y;
+              if (i === current) scroll.current?.scrollTo({ y: Math.max(e.nativeEvent.layout.y - ROW, 0) });
+            }}
+          >
+            <View style={styles.rail}>
+              {i > 0 ? <View style={[styles.above, { backgroundColor: reached ? color : p.line }]} /> : null}
+              {i < stops.length - 1 ? <View style={[styles.below, { backgroundColor: riding && s.passed ? color : p.line }]} /> : null}
+              <View
+                style={[
+                  styles.dot,
+                  { borderColor: reached || s.current ? p.ink : p.mute, backgroundColor: reached && earning ? theme.accent : p.bg },
+                ]}
+              />
             </View>
-          ) : null}
-        </View>
-      ))}
+            <Text
+              style={[styles.name, { color: s.passed ? p.mute : p.ink, fontWeight: s.current ? '700' : '500' }]}
+              numberOfLines={1}
+            >
+              {s.name}
+            </Text>
+            {label ? <Text style={[styles.label, { color: s.current ? p.ink : p.mute }]}>{label}</Text> : null}
+          </View>
+        );
+      })}
     </ScrollView>
   );
 }
 
+const ROW = 38;
+
 const styles = StyleSheet.create({
   list: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingVertical: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
-  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
-  name: { flex: 1, fontSize: 15 },
-  tag: { backgroundColor: theme.highlight, borderRadius: theme.radius, paddingHorizontal: 6, paddingVertical: 1 },
-  tagText: { color: theme.onAccent, fontSize: 12, fontWeight: '700' },
+  content: { paddingHorizontal: 20, paddingVertical: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 16, height: ROW },
+  rail: { width: 16, height: ROW, alignItems: 'center', justifyContent: 'center' },
+  above: { position: 'absolute', top: 0, height: ROW / 2, width: 3 },
+  below: { position: 'absolute', bottom: 0, height: ROW / 2, width: 3 },
+  dot: { width: 15, height: 15, borderRadius: 7.5, borderWidth: 3 },
+  name: { flex: 1, fontSize: 17 },
+  label: { fontSize: 15, fontWeight: '500' },
 });

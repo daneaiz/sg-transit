@@ -1,14 +1,20 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { planReward, theme } from '@transport/shared';
 import type { BusStop, Collection, PlaceResult, Point, TripPlan } from '@transport/shared';
 import { api } from '../../api';
+import { useAddress } from '../../hooks/useAddress';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
+import { usePalette } from '../../hooks/usePalette';
 import { questStore } from '../../hooks/useQuest';
-import { createRequestGate, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
-import { mostPoints, offerablePlans, shouldReplan } from '../../lib/tripPlanner';
+import { calmCase, createRequestGate, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
+import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
 import { AlertBanner } from '../AlertBanner';
+import { BackLink, Button } from '../ui/Button';
+import { BusIcon, Icon } from '../ui/Icons';
+import { Note } from '../ui/Note';
+import { Text, TextInput } from '../ui/Text';
 import { PlanCard } from './PlanCard';
 import { PlanDetail } from './PlanDetail';
 
@@ -19,13 +25,15 @@ type Search = { status: 'idle' | 'searching' | 'error' } | { status: 'done'; pla
 type Props = {
   collection: Collection;
   onStart(plan: TripPlan, to: string, now: number): Promise<void>;
+  onClose(): void;
 };
 
-const placeName = (pl: PlaceResult) => pl.building || pl.address;
+const placeName = (pl: PlaceResult) => calmCase(pl.building || pl.address);
 
-export function Planner({ collection, onStart }: Props) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+export function Planner({ collection, onStart, onClose }: Props) {
+  const p = usePalette();
   const { device, state, request } = useDeviceLocation();
+  const address = useAddress(device);
   const [stop, setStop] = useState<BusStop | null>(null);
   const [place, setPlace] = useState<PlaceResult | null>(null);
   const [fromQuery, setFromQuery] = useState('');
@@ -80,20 +88,18 @@ export function Planner({ collection, onStart }: Props) {
 
   if (chosen && place) {
     return (
-      <ScrollView style={{ backgroundColor: p.bg }}>
-        <AlertBanner />
-        <PlanDetail
-          plan={chosen}
-          reward={planReward(chosen, collection)}
-          from={stop ? stop.name : 'Your location'}
-          to={placeName(place)}
-          location={device && state === 'ask' ? 'granted' : state}
-          onAllowLocation={() => void request()}
-          onBack={() => setChosen(null)}
-          onStart={() => void startTrip(chosen, placeName(place))}
-        />
-        {startFailed && <Text style={[styles.message, { color: p.ink }]}>Couldn&apos;t start the trip. Try again.</Text>}
-      </ScrollView>
+      <PlanDetail
+        plan={chosen}
+        reward={planReward(chosen, collection)}
+        from={stop ? stop.name : 'Your location'}
+        address={stop ? null : address}
+        to={placeName(place)}
+        location={device && state === 'ask' ? 'granted' : state}
+        failed={startFailed}
+        onAllowLocation={() => void request()}
+        onBack={() => setChosen(null)}
+        onStart={() => void startTrip(chosen, placeName(place))}
+      />
     );
   }
 
@@ -111,80 +117,77 @@ export function Planner({ collection, onStart }: Props) {
   const body = () => {
     if (choosingStart && fromQuery.trim()) return <StopResults query={fromQuery} onPick={pickStart} />;
     if (!place && toQuery.trim()) return <DestinationResults query={toQuery} onPick={pickPlace} />;
-    if (place) {
+    if (!place) return <Note text="Type a place or a bus stop to see the trips you can take." />;
+    if (choosingStart) return <Note text="Choose a stop to start from." />;
+    if (search.status === 'error') {
       return (
-        <>
-          {choosingStart && (
-            <Text style={[styles.message, { color: p.mute }]}>Choose a stop to start from.</Text>
-          )}
-          {search.status === 'searching' && (
-            <Text style={[styles.message, { color: p.mute }]}>Searching for trips…</Text>
-          )}
-          {search.status === 'error' && (
-            <View>
-              <Text style={[styles.message, { color: p.ink }]}>Couldn&apos;t find trips.</Text>
-              <Pressable onPress={() => setRetry((n) => n + 1)} accessibilityRole="button" style={styles.retry}>
-                <Text style={styles.retryText}>Retry</Text>
-              </Pressable>
-            </View>
-          )}
-          {search.status === 'done' && search.plans.length === 0 && (
-            <Text style={[styles.message, { color: p.mute }]}>No trips found. Try a nearby place.</Text>
-          )}
-          {search.status === 'done' &&
-            search.plans.map((plan, i) => (
-              <PlanCard
-                key={i}
-                plan={plan}
-                collection={collection}
-                most={i === mostPoints(search.plans, collection)}
-                onPress={() => {
-                  setStartFailed(false);
-                  setChosen(plan);
-                }}
-              />
-            ))}
-        </>
+        <Note title="Couldn't find trips" text="Check your connection, then try again.">
+          <Button small label="Try again" onPress={() => setRetry((n) => n + 1)} />
+        </Note>
       );
     }
+    if (search.status !== 'done') return search.status === 'searching' ? <Note text="Finding trips…" /> : null;
+    if (search.plans.length === 0) return <Note title="No trips found" text="Try a nearby place." />;
     return (
-      <Text style={[styles.message, { color: p.mute }]}>Type a place or a bus stop to see the trips you can take.</Text>
+      <View style={styles.cards}>
+        {search.plans.map((plan, i) => (
+          <PlanCard
+            key={i}
+            plan={plan}
+            collection={collection}
+            onPress={() => {
+              setStartFailed(false);
+              setChosen(plan);
+            }}
+          />
+        ))}
+      </View>
     );
   };
 
+  // Trips are cards, which need a page to lie on.
+  const cards = place !== null && search.status === 'done' && search.plans.length > 0;
+  const edge = cards ? 16 : 20;
+
   return (
-    <View style={styles.fill}>
-      <View style={[styles.top, { backgroundColor: p.top }]}>
-        <View style={[styles.card, { backgroundColor: p.bg }]}>
-          <View style={[styles.line, styles.firstLine, { borderColor: p.line }]}>
-            <View style={[styles.dot, styles.startDot, { borderColor: p.ink }]} />
+    <View style={[styles.fill, { backgroundColor: cards ? p.page : p.bg }]}>
+      <View style={{ paddingHorizontal: edge }}>
+        <BackLink label="Quest" onPress={onClose} />
+        <View style={[styles.box, cards ? { backgroundColor: p.card, boxShadow: `0 1px 0 ${p.edge}` } : { backgroundColor: p.panel }]}>
+          <View style={styles.line}>
+            <View style={[styles.dot, { borderColor: p.mute }]} />
             {stop ? (
               <Picked label="From" name={stop.name} onClear={() => setStop(null)} />
             ) : choosingStart ? (
               <Field label="Choose a stop to start from" value={fromQuery} onChange={setFromQuery} />
             ) : (
-              <Text style={[styles.lineText, { color: device ? p.ink : p.mute }]}>
-                {device ? 'Your location' : 'Finding your location…'}
-              </Text>
+              <View style={styles.here}>
+                <Text style={[styles.lineText, { color: device ? p.ink : p.mute }]}>
+                  {device ? 'Your location' : 'Finding your location…'}
+                </Text>
+                {device && address ? <Text style={{ color: p.mute, fontSize: 15 }} numberOfLines={1}>{address}</Text> : null}
+              </View>
             )}
           </View>
+          <View style={[styles.rule, { backgroundColor: p.line }]} />
           <View style={styles.line}>
             <View style={[styles.dot, styles.endDot]} />
             {place ? (
               <Picked label="To" name={placeName(place)} onClear={() => setPlace(null)} />
             ) : (
-              <Field label="Where to?" value={toQuery} onChange={setToQuery} strong autoFocus />
+              <Field label="Where to?" value={toQuery} onChange={setToQuery} autoFocus />
             )}
           </View>
         </View>
       </View>
       <ScrollView
         style={styles.fill}
+        contentContainerStyle={styles.body}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
       >
-        <AlertBanner />
+        <AlertBanner style={{ marginHorizontal: edge }} />
         {body()}
       </ScrollView>
     </View>
@@ -192,7 +195,7 @@ export function Planner({ collection, onStart }: Props) {
 }
 
 function Picked({ label, name, onClear }: { label: string; name: string; onClear(): void }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const p = usePalette();
   return (
     <Pressable
       onPress={onClear}
@@ -200,16 +203,16 @@ function Picked({ label, name, onClear }: { label: string; name: string; onClear
       accessibilityLabel={`${label}: ${name}. Change`}
       style={styles.picked}
     >
-      <Text style={[styles.lineText, { color: p.ink }]} numberOfLines={1}>{name}</Text>
-      <Text style={{ color: p.mute, fontSize: 17 }}>✕</Text>
+      <Text style={[styles.lineText, styles.pickedName, { color: p.ink }]} numberOfLines={1}>{name}</Text>
+      <Icon name="x" size={20} color={p.mute} />
     </Pressable>
   );
 }
 
-export function Field({ label, value, strong, autoFocus, onChange }: {
-  label: string; value: string; strong?: boolean; autoFocus?: boolean; onChange(q: string): void;
+export function Field({ label, value, autoFocus, onChange }: {
+  label: string; value: string; autoFocus?: boolean; onChange(q: string): void;
 }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const p = usePalette();
   return (
     <TextInput
       value={value}
@@ -222,7 +225,7 @@ export function Field({ label, value, strong, autoFocus, onChange }: {
       clearButtonMode="while-editing"
       returnKeyType="search"
       accessibilityLabel={label}
-      style={[styles.input, strong && styles.strong, { color: p.ink }]}
+      style={[styles.input, { color: p.ink }]}
     />
   );
 }
@@ -231,20 +234,21 @@ export function Field({ label, value, strong, autoFocus, onChange }: {
 function Result({ title, detail, onPress, onBuses }: {
   title: string; detail: string; onPress(): void; onBuses?(): void;
 }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const p = usePalette();
   return (
-    <View style={[styles.row, { borderColor: p.line }]}>
+    <View style={[styles.row, { borderBottomColor: p.line }]}>
       <Pressable onPress={onPress} accessibilityRole="button" style={styles.rowMain}>
         <Text style={[styles.rowTitle, { color: p.ink }]}>{title}</Text>
-        <Text style={{ color: p.mute }}>{detail}</Text>
+        <Text style={{ color: p.mute, fontSize: 15 }}>{detail}</Text>
       </Pressable>
       {onBuses ? (
         <Pressable
           onPress={onBuses}
           accessibilityRole="button"
           accessibilityLabel={`Buses at ${title}`}
-          style={[styles.buses, { borderColor: p.mute }]}
+          style={styles.buses}
         >
+          <BusIcon size={20} color={p.ink} />
           <Text style={[styles.busesText, { color: p.ink }]}>Buses</Text>
         </Pressable>
       ) : null}
@@ -253,16 +257,15 @@ function Result({ title, detail, onPress, onBuses }: {
 }
 
 export function StopResults({ query, onPick }: { query: string; onPick(s: BusStop): void }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const results = useMemo(() => localStopResults(query), [query]);
-  if (results.length === 0) return <Text style={[styles.message, { color: p.mute }]}>No stops found.</Text>;
+  if (results.length === 0) return <Note title="No stops found" text="Try part of the stop's name, or its 5-digit code." />;
   return results.map((s) => (
-    <Result key={s.code} title={s.name} detail={`${s.code} · ${s.road}`} onPress={() => onPick(s)} />
+    <Result key={s.code} title={s.name} detail={`Stop ${s.code}, ${s.road}`} onPress={() => onPick(s)} />
   ));
 }
 
 function DestinationResults({ query, onPick }: { query: string; onPick(pl: PlaceResult): void }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const p = usePalette();
   const stopResults = useMemo(() => localStopResults(query), [query]);
   const [places, setPlaces] = useState<PlaceResult[]>([]);
   const [message, setMessage] = useState('');
@@ -299,7 +302,7 @@ function DestinationResults({ query, onPick }: { query: string; onPick(pl: Place
         <Result
           key={`${pl.postcode}-${pl.lat}-${pl.lng}-${i}`}
           title={placeName(pl)}
-          detail={pl.address}
+          detail={calmCase(pl.address)}
           onPress={() => onPick(pl)}
         />
       ))}
@@ -310,7 +313,7 @@ function DestinationResults({ query, onPick }: { query: string; onPick(pl: Place
         <Result
           key={s.code}
           title={s.name}
-          detail={`${s.code} · ${s.road}`}
+          detail={`Stop ${s.code}, ${s.road}`}
           onPress={() => onPick(stopAsPlace(s))}
           onBuses={() => router.push(`/stop/${s.code}`)}
         />
@@ -321,34 +324,23 @@ function DestinationResults({ query, onPick }: { query: string; onPick(pl: Place
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  top: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
-  card: { borderRadius: theme.radius },
-  line: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingLeft: 14, gap: 14 },
-  firstLine: { borderBottomWidth: StyleSheet.hairlineWidth },
-  dot: { width: 14, height: 14, borderRadius: 7 },
-  startDot: { borderWidth: 3 },
-  endDot: { backgroundColor: theme.highlight },
-  lineText: { flex: 1, fontSize: 17 },
-  input: { flex: 1, alignSelf: 'stretch', minHeight: 56, paddingRight: 12, fontSize: 17 },
-  strong: { fontSize: 19, fontWeight: '700' },
-  picked: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 16 },
-  row: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  rowMain: { flex: 1, minHeight: 60, justifyContent: 'center', paddingVertical: 10 },
-  rowTitle: { fontSize: 16, fontWeight: '600' },
-  buses: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderRadius: theme.radius },
-  busesText: { fontSize: 15, fontWeight: '700' },
-  heading: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4, fontSize: 18, fontWeight: '800' },
-  message: { marginHorizontal: 16, marginVertical: 12 },
-  retry: {
-    alignSelf: 'flex-start',
-    marginHorizontal: 16,
-    backgroundColor: theme.accent,
-    borderRadius: theme.radius,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  retryText: { color: theme.onAccent, fontWeight: '700' },
+  box: { marginTop: 4, paddingHorizontal: 16, paddingVertical: 2, borderRadius: 10 },
+  line: { flexDirection: 'row', alignItems: 'center', minHeight: 54, gap: 14 },
+  rule: { height: 1, marginLeft: 28 },
+  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 4 },
+  endDot: { borderColor: theme.alert },
+  here: { flex: 1, paddingVertical: 9 },
+  lineText: { fontSize: 17, fontWeight: '600' },
+  input: { flex: 1, alignSelf: 'stretch', minHeight: 50, paddingRight: 12, fontSize: 17, fontWeight: '500' },
+  picked: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pickedName: { flex: 1 },
+  body: { paddingTop: 16, paddingBottom: 24 },
+  cards: { paddingHorizontal: 16 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, borderBottomWidth: 1 },
+  rowMain: { flex: 1, minHeight: 64, justifyContent: 'center', paddingVertical: 10, gap: 1 },
+  rowTitle: { fontSize: 17, fontWeight: '600' },
+  buses: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingLeft: 12 },
+  busesText: { fontSize: 15, fontWeight: '600' },
+  heading: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 2, fontSize: 19, fontWeight: '700' },
+  message: { marginHorizontal: 20, marginVertical: 12, fontSize: 16 },
 });

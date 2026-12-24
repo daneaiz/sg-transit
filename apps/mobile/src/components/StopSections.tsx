@@ -1,13 +1,19 @@
 import { useMemo, useState } from 'react';
 import type { ComponentProps, ComponentType } from 'react';
-import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
-import { findStop, inSingapore, nearestStops, stops, theme, type Point } from '@transport/shared';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { distanceKm, findStop, inSingapore, nearestStops, stops, type Point } from '@transport/shared';
 import { useFavourites } from '../hooks/useFavourites';
+import { usePalette } from '../hooks/usePalette';
 import { inExpoGo } from '../lib/expoGo';
+import { openSettings } from '../lib/openSettings';
 import { savedEntries } from '../lib/saved';
 import { getStopsView, setStopsView, type StopsView } from '../lib/stopsView';
+import type { LocationState } from '../lib/tripLocation';
 import { StopCard } from './StopCard';
 import type StopMapType from './StopMap';
+import { Button } from './ui/Button';
+import { Note } from './ui/Note';
+import { Text } from './ui/Text';
 
 const StopMap: ComponentType<ComponentProps<typeof StopMapType>> | null = inExpoGo
   ? null
@@ -26,13 +32,16 @@ const VIEWS: { key: StopsView; label: string }[] = [
 type Props = {
   /** Where to look for stops: undefined while finding out, null when unknown. */
   from: Point | null | undefined;
+  location: LocationState;
+  /** Asks for permission to use the location. */
+  onAllow(): void;
   /** Change this value to refresh every stop shown. */
   refreshToken: number;
 };
 
 /** Tabs of bus stops: Nearby, Map and My Stops. */
-export function StopSections({ from, refreshToken }: Props) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+export function StopSections({ from, location, onAllow, refreshToken }: Props) {
+  const p = usePalette();
   const [view, setShown] = useState(getStopsView);
 
   const choose = (next: StopsView) => {
@@ -42,43 +51,46 @@ export function StopSections({ from, refreshToken }: Props) {
 
   return (
     <View>
-      <View accessibilityRole="tablist" style={[styles.switch, { backgroundColor: p.line }]}>
+      <View accessibilityRole="tablist" style={styles.tabs}>
         {VIEWS.map(({ key, label }) => (
           <Pressable
             key={key}
             onPress={() => choose(key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: key === view }}
-            style={[styles.option, key === view && { backgroundColor: p.ink }]}
+            style={[styles.tab, key === view && { borderBottomColor: p.ink }]}
           >
-            <Text style={[styles.optionText, { color: key === view ? p.bg : p.ink }]}>{label}</Text>
+            <Text style={[styles.tabText, { color: key === view ? p.ink : p.mute, fontWeight: key === view ? '700' : '500' }]}>{label}</Text>
           </Pressable>
         ))}
       </View>
       {/* Only the chosen view is mounted, so the others stop polling. */}
-      {view === 'nearby' ? <Nearby from={from} refreshToken={refreshToken} /> : null}
+      {view === 'nearby' ? <Nearby from={from} location={location} onAllow={onAllow} refreshToken={refreshToken} /> : null}
       {view === 'map' ? <MapView refreshToken={refreshToken} /> : null}
-      {view === 'saved' ? <Saved refreshToken={refreshToken} /> : null}
+      {view === 'saved' ? <Saved from={from} refreshToken={refreshToken} /> : null}
     </View>
   );
 }
 
-function Saved({ refreshToken }: { refreshToken: number }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+function Saved({ from, refreshToken }: { from: Point | null | undefined; refreshToken: number }) {
   const { codes } = useFavourites();
   const saved = useMemo(() => savedEntries(codes, stops), [codes]);
   if (saved.length === 0) {
-    return (
-      <Text style={[styles.message, { color: p.mute }]}>
-        No stops saved yet. Open a stop and tap ☆, or pin a bus, to keep it here.
-      </Text>
-    );
+    return <Note title="No stops saved yet" text="Open a stop and tap the star, or pin a bus, to keep it here." />;
   }
-  return saved.map((e) => <StopCard key={e.code} code={e.code} stop={e.stop} refreshToken={refreshToken} />);
+  return saved.map((e) => (
+    <StopCard
+      key={e.code}
+      code={e.code}
+      stop={e.stop}
+      km={from && e.stop && inSingapore(from) ? distanceKm(from, e.stop) : undefined}
+      refreshToken={refreshToken}
+    />
+  ));
 }
 
-function Nearby({ from, refreshToken }: Props) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+function Nearby({ from, location, onAllow, refreshToken }: Props) {
+  const p = usePalette();
   const [all, setAll] = useState(false);
   const lat = from?.lat;
   const lng = from?.lng;
@@ -87,14 +99,13 @@ function Nearby({ from, refreshToken }: Props) {
     [lat, lng],
   );
   if (near.length === 0) {
+    if (from === undefined) return <Note text="Finding stops near you…" />;
+    if (from) return <Note title="No stops here" text="This app covers Singapore only." />;
+    const ask = location === 'ask';
     return (
-      <Text style={[styles.message, { color: p.mute }]}>
-        {from === undefined
-          ? 'Finding stops near you…'
-          : from
-            ? 'No stops here. This app covers Singapore only.'
-            : 'Turn on location to see stops near you.'}
-      </Text>
+      <Note title="See stops near you" text="Turn on location, or find a stop by name above.">
+        <Button small label={ask ? 'Turn on location' : 'Open Settings'} onPress={ask ? onAllow : openSettings} />
+      </Note>
     );
   }
   return (
@@ -110,15 +121,8 @@ function Nearby({ from, refreshToken }: Props) {
 }
 
 function MapView({ refreshToken }: { refreshToken: number }) {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const [code, setCode] = useState<string | null>(null);
-  if (!StopMap) {
-    return (
-      <Text style={[styles.message, { color: p.mute }]}>
-        The map needs the full app. Expo Go can&apos;t show it.
-      </Text>
-    );
-  }
+  if (!StopMap) return <Note text="The map needs the full app. Expo Go can't show it." />;
   return (
     <View>
       <View style={styles.map}>
@@ -127,18 +131,17 @@ function MapView({ refreshToken }: { refreshToken: number }) {
       {code ? (
         <StopCard key={code} code={code} stop={findStop(stops, code)} refreshToken={refreshToken} />
       ) : (
-        <Text style={[styles.message, { color: p.mute }]}>Zoom in and tap a stop to see its buses.</Text>
+        <Note text="Zoom in and tap a stop to see its buses." />
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  switch: { flexDirection: 'row', gap: 3, marginHorizontal: 16, marginTop: 16, marginBottom: 8, padding: 3, borderRadius: theme.radius },
-  option: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius - 2 },
-  optionText: { fontSize: 16, fontWeight: '700' },
-  map: { height: 380 },
-  message: { paddingHorizontal: 16, paddingVertical: 16, fontSize: 15 },
-  more: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
-  moreText: { fontSize: 15, fontWeight: '700' },
+  tabs: { flexDirection: 'row', marginHorizontal: 20 },
+  tab: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  tabText: { fontSize: 16 },
+  map: { height: 420 },
+  more: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 20 },
+  moreText: { fontSize: 17, fontWeight: '600' },
 });
