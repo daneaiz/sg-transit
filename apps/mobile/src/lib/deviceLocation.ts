@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import type { Point } from '@transport/shared';
+import { isBetterFix, toFix, type TripFix } from './tripLocation';
 
 const LOCATION_TIMEOUT_MS = 10_000;
 
@@ -20,4 +21,45 @@ export async function getDeviceLocation(opts: { ask?: boolean } = {}): Promise<P
   } catch {
     return null;
   }
+}
+
+const REFINE_MS = 20_000;
+/** As close as a phone gets among buildings: no need to look on. */
+const ENOUGH_M = 12;
+
+/**
+ * Follows up a quick position, which can be 100 m out, with closer ones as GPS finds them. Gives up after 20 s.
+ * Never prompts. Returns a function that stops it.
+ */
+export function refineDeviceLocation(onBetter: (at: Point) => void): () => void {
+  let best: TripFix | null = null;
+  let stopped = false;
+  let subscription: Location.LocationSubscription | undefined;
+  const stop = () => {
+    stopped = true;
+    clearTimeout(timer);
+    subscription?.remove();
+    subscription = undefined;
+  };
+  const timer = setTimeout(stop, REFINE_MS);
+  void (async () => {
+    try {
+      if ((await Location.getForegroundPermissionsAsync()).status !== 'granted' || stopped) return;
+      const s = await Location.watchPositionAsync(
+        { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 },
+        (location) => {
+          const f = toFix(location);
+          if (stopped || !isBetterFix(best, f, Date.now())) return;
+          best = f;
+          onBetter({ lat: f.lat, lng: f.lng });
+          if (f.accuracy <= ENOUGH_M) stop();
+        },
+      );
+      if (stopped) s.remove();
+      else subscription = s;
+    } catch {
+      // Keep the quick position.
+    }
+  })();
+  return stop;
 }

@@ -34,7 +34,11 @@ export function Planner({ collection, onStart, onClose }: Props) {
   const p = usePalette();
   const { device, state, request } = useDeviceLocation();
   const address = useAddress(device);
-  const [stop, setStop] = useState<BusStop | null>(null);
+  // Where to start, when it is not where the phone is.
+  const [start, setStart] = useState<PlaceResult | null>(null);
+  const [changingStart, setChangingStart] = useState(false);
+  // Goes up with each start picked, to move on to the destination.
+  const [starts, setStarts] = useState(0);
   const [place, setPlace] = useState<PlaceResult | null>(null);
   const [fromQuery, setFromQuery] = useState('');
   const [toQuery, setToQuery] = useState('');
@@ -44,12 +48,12 @@ export function Planner({ collection, onStart, onClose }: Props) {
   const [startFailed, setStartFailed] = useState(false);
   const gate = useRef(createRequestGate()).current;
 
-  // A picked stop wins over the device position.
-  const from: Point | null = stop ?? device ?? null;
+  // A picked start wins over the device position.
+  const from: Point | null = start ?? device ?? null;
   const fromRef = useRef(from);
   fromRef.current = from;
   // Search again when the start changes kind; moves of the device position are checked below.
-  const fromKey = stop ? stop.code : device ? 'device' : null;
+  const fromKey = start ? `${start.lat},${start.lng}` : device ? 'device' : null;
 
   const searchedFrom = useRef<Point | null>(null);
 
@@ -73,10 +77,11 @@ export function Planner({ collection, onStart, onClose }: Props) {
     );
   }, [fromKey, place, retry, gate]);
 
-  // The rider has moved since the last search: search again, which also closes an open plan.
+  // The rider has moved since the last search, or was found more closely: search again. This closes an open plan, so
+  // it then takes a bigger move.
   // Must stay below the search effect, so a search it has just started is not repeated.
   useEffect(() => {
-    if (!stop && place && device && shouldReplan(searchedFrom.current, device)) setRetry((n) => n + 1);
+    if (!start && place && device && shouldReplan(searchedFrom.current, device, chosen ? 0.3 : 0.05)) setRetry((n) => n + 1);
   }, [device]);
 
   // Start stays pressable: the store waits for storage itself, and ignores a second start.
@@ -91,8 +96,8 @@ export function Planner({ collection, onStart, onClose }: Props) {
       <PlanDetail
         plan={chosen}
         reward={planReward(chosen, collection)}
-        from={stop ? stop.name : 'Your location'}
-        address={stop ? null : address}
+        from={start ? placeName(start) : 'Your location'}
+        address={start ? null : address}
         to={placeName(place)}
         location={device && state === 'ask' ? 'granted' : state}
         failed={startFailed}
@@ -103,22 +108,35 @@ export function Planner({ collection, onStart, onClose }: Props) {
     );
   }
 
-  const pickStart = (s: BusStop) => {
-    setStop(s);
+  /** null: from where the phone is. */
+  const pickStart = (pl: PlaceResult | null) => {
+    setStart(pl);
+    setChangingStart(false);
     setFromQuery('');
+    setStarts((n) => n + 1);
   };
   const pickPlace = (pl: PlaceResult) => {
     setPlace(pl);
     setToQuery('');
   };
-  const choosingStart = !stop && device === null;
+  const choosingStart = changingStart || (!start && device === null);
 
   // What the fields ask for shows below them.
   const body = () => {
-    if (choosingStart && fromQuery.trim()) return <StopResults query={fromQuery} onPick={pickStart} />;
-    if (!place && toQuery.trim()) return <DestinationResults query={toQuery} onPick={pickPlace} />;
+    if (changingStart || (choosingStart && fromQuery.trim())) {
+      return (
+        <>
+          {device ? (
+            <Result title="Your location" detail={address ?? 'Where your phone is now'} onPress={() => pickStart(null)} />
+          ) : null}
+          {fromQuery.trim() ? <PlaceResults query={fromQuery} onPick={pickStart} />
+            : <Note text="Type the place or bus stop you're starting from." />}
+        </>
+      );
+    }
+    if (!place && toQuery.trim()) return <PlaceResults query={toQuery} onPick={pickPlace} />;
     if (!place) return <Note text="Type a place or a bus stop to see the trips you can take." />;
-    if (choosingStart) return <Note text="Choose a stop to start from." />;
+    if (choosingStart) return <Note text="Choose where to start from." />;
     if (search.status === 'error') {
       return (
         <Note title="Couldn't find trips" text="Check your connection, then try again.">
@@ -146,7 +164,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
   };
 
   // Trips are cards, which need a page to lie on.
-  const cards = place !== null && search.status === 'done' && search.plans.length > 0;
+  const cards = !choosingStart && place !== null && search.status === 'done' && search.plans.length > 0;
   const edge = cards ? 16 : 20;
 
   return (
@@ -156,17 +174,14 @@ export function Planner({ collection, onStart, onClose }: Props) {
         <View style={[styles.box, cards ? { backgroundColor: p.card, boxShadow: `0 1px 0 ${p.edge}` } : { backgroundColor: p.panel }]}>
           <View style={styles.line}>
             <View style={[styles.dot, { borderColor: p.mute }]} />
-            {stop ? (
-              <Picked label="From" name={stop.name} onClear={() => setStop(null)} />
-            ) : choosingStart ? (
-              <Field label="Choose a stop to start from" value={fromQuery} onChange={setFromQuery} />
+            {choosingStart ? (
+              <Field label="Where from?" value={fromQuery} onChange={setFromQuery} autoFocus={changingStart} />
             ) : (
-              <View style={styles.here}>
-                <Text style={[styles.lineText, { color: device ? p.ink : p.mute }]}>
-                  {device ? 'Your location' : 'Finding your location…'}
-                </Text>
-                {device && address ? <Text style={{ color: p.mute, fontSize: 15 }} numberOfLines={1}>{address}</Text> : null}
-              </View>
+              <Start
+                name={start ? placeName(start) : device ? 'Your location' : 'Finding your location…'}
+                detail={start || !device ? null : state === 'imprecise' ? 'Not exact: Precise Location is off' : address}
+                onChange={() => setChangingStart(true)}
+              />
             )}
           </View>
           <View style={[styles.rule, { backgroundColor: p.line }]} />
@@ -175,7 +190,17 @@ export function Planner({ collection, onStart, onClose }: Props) {
             {place ? (
               <Picked label="To" name={placeName(place)} onClear={() => setPlace(null)} />
             ) : (
-              <Field label="Where to?" value={toQuery} onChange={setToQuery} autoFocus />
+              <Field
+                key={starts}
+                label="Where to?"
+                value={toQuery}
+                onChange={setToQuery}
+                autoFocus
+                onFocus={() => {
+                  setChangingStart(false);
+                  setFromQuery('');
+                }}
+              />
             )}
           </View>
         </View>
@@ -194,6 +219,25 @@ export function Planner({ collection, onStart, onClose }: Props) {
   );
 }
 
+/** Where the trip starts. A tap changes it. */
+function Start({ name, detail, onChange }: { name: string; detail: string | null; onChange(): void }) {
+  const p = usePalette();
+  return (
+    <Pressable
+      onPress={onChange}
+      accessibilityRole="button"
+      accessibilityLabel={`From: ${name}${detail ? `, ${detail}` : ''}. Change`}
+      style={styles.picked}
+    >
+      <View style={styles.here}>
+        <Text style={[styles.lineText, { color: p.ink }]} numberOfLines={1}>{name}</Text>
+        {detail ? <Text style={{ color: p.mute, fontSize: 15 }} numberOfLines={1}>{detail}</Text> : null}
+      </View>
+      <Text style={[styles.change, { color: p.mute }]}>Change</Text>
+    </Pressable>
+  );
+}
+
 function Picked({ label, name, onClear }: { label: string; name: string; onClear(): void }) {
   const p = usePalette();
   return (
@@ -209,14 +253,15 @@ function Picked({ label, name, onClear }: { label: string; name: string; onClear
   );
 }
 
-export function Field({ label, value, autoFocus, onChange }: {
-  label: string; value: string; autoFocus?: boolean; onChange(q: string): void;
+export function Field({ label, value, autoFocus, onChange, onFocus }: {
+  label: string; value: string; autoFocus?: boolean; onChange(q: string): void; onFocus?(): void;
 }) {
   const p = usePalette();
   return (
     <TextInput
       value={value}
       onChangeText={onChange}
+      onFocus={onFocus}
       placeholder={label}
       autoFocus={autoFocus}
       placeholderTextColor={p.mute}
@@ -264,7 +309,8 @@ export function StopResults({ query, onPick }: { query: string; onPick(s: BusSto
   ));
 }
 
-function DestinationResults({ query, onPick }: { query: string; onPick(pl: PlaceResult): void }) {
+/** Places and bus stops matching what was typed. */
+function PlaceResults({ query, onPick }: { query: string; onPick(pl: PlaceResult): void }) {
   const p = usePalette();
   const stopResults = useMemo(() => localStopResults(query), [query]);
   const [places, setPlaces] = useState<PlaceResult[]>([]);
@@ -334,6 +380,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, alignSelf: 'stretch', minHeight: 50, paddingRight: 12, fontSize: 17, fontWeight: '500' },
   picked: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12 },
   pickedName: { flex: 1 },
+  change: { fontSize: 15, fontWeight: '600' },
   body: { paddingTop: 16, paddingBottom: 24 },
   cards: { paddingHorizontal: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, borderBottomWidth: 1 },

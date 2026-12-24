@@ -30,6 +30,15 @@ export function permissionState(p: LocationPermission | null, coarseForMs: numbe
 export const coarseSince = (since: number | null, f: Fix): number | null =>
   f.accuracy > IMPRECISE_M ? (since ?? f.at) : null;
 
+/** A fix this old is where the phone was, not where it is. */
+const OLD_MS = 10_000;
+/** Good enough to tell one side of a road from the other, more or less. */
+const CLOSE_M = 30;
+
+/** Whether a new fix should replace the best so far. Among close ones the latest wins, as the rider may be moving. */
+export const isBetterFix = (best: Pick<Fix, 'accuracy'> | null, f: Fix, now: number): boolean =>
+  now - f.at < OLD_MS && f.accuracy <= Math.max(best?.accuracy ?? Infinity, CLOSE_M) && f.accuracy <= IMPRECISE_M;
+
 const UNREADABLE: LocationPermission = { status: 'denied', canAskAgain: false };
 
 /** Reads the permission; a read that fails counts as denied, so the trip screen is never stuck waiting. */

@@ -1,4 +1,4 @@
-import { coarseSince, permissionState, readPermission, toFix } from './tripLocation';
+import { isBetterFix, coarseSince, permissionState, readPermission, toFix } from './tripLocation';
 
 const granted = { status: 'granted', canAskAgain: true };
 
@@ -72,5 +72,19 @@ describe('toFix', () => {
   it('never counts a fix with no accuracy, or a negative one, as a good one', () => {
     expect(at(1, null).accuracy).toBe(Infinity);
     expect(at(1, -1).accuracy).toBe(Infinity);
+  });
+});
+
+describe('isBetterFix', () => {
+  const fix = (accuracy: number, at = 0) => ({ lat: 1.3, lng: 103.8, accuracy, speed: null, at });
+  it('takes closer fixes, and the latest among close ones', () => {
+    expect(isBetterFix(null, fix(200), 0)).toBe(true);
+    expect(isBetterFix(fix(100), fix(60), 0)).toBe(true);
+    expect(isBetterFix(fix(60), fix(100), 0)).toBe(false);
+    expect(isBetterFix(fix(10), fix(25), 0)).toBe(true);
+  });
+  it('ignores one the phone remembered from before, or too rough to help', () => {
+    expect(isBetterFix(null, fix(10), 60_000)).toBe(false);
+    expect(isBetterFix(null, fix(3000), 0)).toBe(false);
   });
 });

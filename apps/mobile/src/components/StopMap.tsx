@@ -4,7 +4,7 @@ import * as Location from 'expo-location';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { stops, theme, type Point } from '@transport/shared';
-import { getDeviceLocation } from '../lib/deviceLocation';
+import { getDeviceLocation, refineDeviceLocation } from '../lib/deviceLocation';
 import { locateTarget, oneMapStyle, pointsGeoJSON, stopsGeoJSON } from '../lib/mapData';
 import { LINE_LOOK } from '../lib/mapLayers';
 import { Icon } from './ui/Icons';
@@ -18,6 +18,7 @@ const SG = locateTarget(null);
 export default function StopMap({ selected, onSelect }: { selected: string | null; onSelect(code: string | null): void }) {
   const camera = useRef<CameraRef>(null);
   const data = useMemo(() => stopsGeoJSON(stops), []);
+  const stopRefining = useRef<() => void>(() => {});
   const [locating, setLocating] = useState(false);
   const [me, setMe] = useState<Point | null>(null);
   const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
@@ -33,6 +34,7 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
         const loc = await getDeviceLocation();
         if (cancelled || !loc) return;
         setMe(loc);
+        stopRefining.current = refineDeviceLocation(setMe);
         const target = locateTarget(loc);
         camera.current?.flyTo({ center: target.center, zoom: target.zoom, duration: 1000 });
       } catch {
@@ -41,6 +43,7 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
     })();
     return () => {
       cancelled = true;
+      stopRefining.current();
     };
   }, []);
 
@@ -48,7 +51,11 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
     if (locating) return;
     setLocating(true);
     const loc = await getDeviceLocation();
-    if (loc) setMe(loc);
+    if (loc) {
+      setMe(loc);
+      stopRefining.current();
+      stopRefining.current = refineDeviceLocation(setMe);
+    }
     const target = locateTarget(loc);
     setLocating(false);
     camera.current?.flyTo({ center: target.center, zoom: target.zoom, duration: 1500 });
