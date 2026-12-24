@@ -18,3 +18,5 @@ export function route(from: { lat: number; lng: number }, to: { lat: number; lng
 export function decodePolyline(s: string): [number, number][];
 export function parseTripPlans(json: unknown): TripPlan[];
 export function tripPlans(from: { lat: number; lng: number }, to: { lat: number; lng: number }, now?: Date): Promise<TripPlan[]>;
+
+export function stationName(name: string): string;

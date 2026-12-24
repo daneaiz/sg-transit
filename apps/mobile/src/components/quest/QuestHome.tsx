@@ -12,7 +12,7 @@ import { useNow } from '../../hooks/useNow';
 import { usePinList } from '../../hooks/usePins';
 import { inExpoGo } from '../../lib/expoGo';
 import { isPinned } from '../../lib/pins';
-import { litStops, nextGoal, questBuses, type QuestBus } from '../../lib/questHome';
+import { litStations, litStops, nextGoal, questBuses, type QuestBus } from '../../lib/questHome';
 import { timesGrey } from '../../lib/stopView';
 import { AlertBanner } from '../AlertBanner';
 import { PinIcon } from '../PinIcon';
@@ -31,6 +31,7 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
   const { device } = useDeviceLocation();
   const { level, into, toNext } = levelOf(c.points);
   const lit = useMemo(() => litStops(c), [c]);
+  const trains = useMemo(() => litStations(c), [c]);
   const goal = nextGoal(c);
   const buses = useQuestBuses(device && inSingapore(device) ? device : null, c.rode);
   const newPlayer = c.trips.length === 0;
@@ -53,10 +54,13 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
       </View>
 
       <View style={styles.map}>
-        {QuestMap ? <QuestMap lit={lit} me={device ?? null} /> : null}
+        {QuestMap ? <QuestMap lit={lit} stations={trains} me={device ?? null} /> : null}
         <View pointerEvents="none" style={styles.caption}>
           <Text style={styles.count}>{lit.size.toLocaleString('en-SG')}</Text>
           <Text style={styles.soft}>of {stops.length.toLocaleString('en-SG')} bus stops lit</Text>
+          {trains.length > 0 ? (
+            <Text style={styles.soft}>and {trains.length} train station{trains.length === 1 ? '' : 's'}</Text>
+          ) : null}
         </View>
       </View>
 

@@ -1,5 +1,5 @@
 import { emptyCollection, type Collection, type ServiceRow, type TripLogEntry } from '@transport/shared';
-import { litStops, nextGoal, questBuses, type NearStop } from './questHome';
+import { litStations, litStops, nextGoal, questBuses, type NearStop } from './questHome';
 
 const trip = (finished = true): TripLogEntry => ({ at: 0, to: '', legs: [], km: 1, points: 1, finished, noPoints: false });
 const some = (over: Partial<Collection>): Collection => ({ ...emptyCollection(), badges: ['first'], ...over });
@@ -22,6 +22,12 @@ describe('nextGoal', () => {
 
 it('litStops keeps bus stops only', () => {
   expect([...litStops(some({ seen: ['bus:01012', 'mrt:Bugis'] }))]).toEqual(['01012']);
+});
+
+it('litStations places the stations collected', () => {
+  const lit = litStations(some({ seen: ['bus:01012', 'mrt:Bugis', 'mrt:Nowhere'] }));
+  expect(lit.map((s) => s.name)).toEqual(['Bugis']);
+  expect(lit[0].lat).toBeCloseTo(1.3, 1);
 });
 
 describe('questBuses', () => {

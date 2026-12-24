@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
-import { theme } from '@transport/shared';
+import { planReward, theme } from '@transport/shared';
 import type { BusStop, Collection, PlaceResult, Point, TripPlan } from '@transport/shared';
 import { api } from '../../api';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
 import { questStore } from '../../hooks/useQuest';
 import { createRequestGate, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
-import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
+import { mostPoints, offerablePlans, shouldReplan } from '../../lib/tripPlanner';
 import { AlertBanner } from '../AlertBanner';
 import { PlanCard } from './PlanCard';
 import { PlanDetail } from './PlanDetail';
@@ -86,6 +86,7 @@ export function Planner({ collection, onStart, onSample }: Props) {
         <AlertBanner />
         <PlanDetail
           plan={chosen}
+          reward={planReward(chosen, collection)}
           to={placeName(place)}
           location={device && state === 'ask' ? 'granted' : state}
           onAllowLocation={() => void request()}
@@ -137,6 +138,7 @@ export function Planner({ collection, onStart, onSample }: Props) {
                 key={i}
                 plan={plan}
                 collection={collection}
+                most={i === mostPoints(search.plans, collection)}
                 onPress={() => {
                   setStartFailed(false);
                   setChosen(plan);

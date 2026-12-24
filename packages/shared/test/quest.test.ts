@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  BADGES, POINTS, applyLeg, closeTrip, emptyCollection, estimatePlan, legAward, levelOf,
+  BADGES, POINTS, applyLeg, closeTrip, emptyCollection, estimatePlan, legAward, levelOf, planReward,
   rideKey, seenKey, type Collection, type TripLeg, type TripLogEntry, type TripPlan, type TripStop,
 } from "../src";
 
@@ -81,6 +81,21 @@ describe("legAward", () => {
     expect(a.firstRide).toBe(false);
     expect(a.change).toBe(true);
     expect(a.points).toBe(29 + 16 * POINTS.newStop + POINTS.change);
+  });
+});
+
+describe("planReward", () => {
+  const plan: TripPlan = { minutes: 30, walkMinutes: 6, changes: 1, legs: [walk, bus, walk, mrt, walk] };
+
+  it("totals the points and counts what is new", () => {
+    expect(planReward(plan, emptyCollection())).toEqual({ points: 226, newStops: 19, firstRides: 2 });
+  });
+
+  it("does not count a stop or service twice, or one already collected", () => {
+    const twice = { ...plan, legs: [bus, bus] };
+    expect(planReward(twice, emptyCollection())).toMatchObject({ newStops: 17, firstRides: 1 });
+    const c = collection({ seen: bus.stops.map((s) => seenKey(bus, s)), rode: ["bus:10"] });
+    expect(planReward(twice, c)).toMatchObject({ newStops: 0, firstRides: 0 });
   });
 });
 

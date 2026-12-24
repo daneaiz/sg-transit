@@ -21,13 +21,12 @@ export const ISLAND: [number, number, number, number] = [103.6, 1.2, 104.04, 1.4
 /** For the quest map. The sea colour is the Night tiles' own, for where there are none. */
 export const QUEST_COLORS = { sea: '#023754', unlit: '#b8b9c1' } as const;
 
-/** A single point, or nothing when it is not known. */
-export function pointGeoJSON(at: Point | null): GeoJSON.FeatureCollection<GeoJSON.Point> {
+export function pointsGeoJSON(at: Point[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
     type: 'FeatureCollection',
-    features: at
-      ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: [at.lng, at.lat] }, properties: {} }]
-      : [],
+    features: at.map((p) => ({
+      type: 'Feature', geometry: { type: 'Point', coordinates: [p.lng, p.lat] }, properties: {},
+    })),
   };
 }
 

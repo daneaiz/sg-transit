@@ -1,15 +1,17 @@
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
-import { mergeServices, stopServices, stops, theme, type TripLeg, type TripPlan } from '@transport/shared';
+import { mergeServices, planReward, stopServices, stops, theme, type TripLeg, type TripPlan } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useNow } from '../../hooks/useNow';
 import { couldntUpdateLabel, rowLabels, timesGrey } from '../../lib/stopView';
 import type { LocationState } from '../../lib/tripLocation';
 import { ServiceRow } from '../ServiceRow';
 import { LegChip } from './LegChip';
+import { Reward } from './Reward';
 import { LocationBanner } from './LocationBanner';
 
 type Props = {
   plan: TripPlan;
+  reward: ReturnType<typeof planReward>;
   /** Name of the destination, for the walk that ends there. */
   to: string;
   location: LocationState;
@@ -52,7 +54,7 @@ function legDetail(leg: TripLeg): string {
   return `${count} ${noun}${count === 1 ? '' : 's'} · ${leg.minutes} min`;
 }
 
-export function PlanDetail({ plan, to, location, onAllowLocation, onBack, onStart }: Props) {
+export function PlanDetail({ plan, reward, to, location, onAllowLocation, onBack, onStart }: Props) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const firstBus = plan.legs.findIndex((l) => l.mode === 'bus');
   return (
@@ -63,6 +65,7 @@ export function PlanDetail({ plan, to, location, onAllowLocation, onBack, onStar
       <Text style={[styles.title, { color: p.ink }]}>
         {plan.minutes} min to {to}
       </Text>
+      <Reward reward={reward} style={styles.reward} />
       {plan.legs.map((leg, i) => (
         <View key={i} style={[styles.leg, { borderBottomColor: p.line }]}>
           <LegChip leg={leg} />
@@ -91,7 +94,8 @@ export function PlanDetail({ plan, to, location, onAllowLocation, onBack, onStar
 
 const styles = StyleSheet.create({
   back: { paddingHorizontal: 12, paddingVertical: 12, alignSelf: 'flex-start', minHeight: 44 },
-  title: { fontSize: 20, fontWeight: '700', marginHorizontal: 12, marginBottom: 4 },
+  title: { fontSize: 20, fontWeight: '700', marginHorizontal: 12, marginBottom: 8 },
+  reward: { marginHorizontal: 12, marginBottom: 4 },
   leg: { paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, gap: 4 },
   towards: { fontSize: 16, fontWeight: '600' },
   note: { marginHorizontal: 12, textAlign: 'center' },

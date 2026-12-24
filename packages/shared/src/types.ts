@@ -1,4 +1,5 @@
 export type BusStop = { code: string; name: string; road: string; lat: number; lng: number };
+export type Station = { name: string; lat: number; lng: number };
 export type StopServices = Record<string, string[]>;
 export type Load = "SEA" | "SDA" | "LSD";
 export type NextBus = { eta: string; load: Load; wheelchair: boolean; type: "SD" | "DD" | "BD" };

@@ -1,4 +1,4 @@
-import { BADGES, levelOf, minutesUntil, type Collection, type ServiceRow } from '@transport/shared';
+import { BADGES, levelOf, minutesUntil, stations, type Collection, type ServiceRow, type Station } from '@transport/shared';
 
 export type Goal = { title: string; detail: string; /** 0 to 1, or null when it is one step. */ progress: number | null };
 
@@ -25,9 +25,15 @@ export function nextGoal(c: Collection): Goal {
   return { title: `Reach level ${level + 1}`, detail: `${toNext} points to go`, progress: null };
 }
 
-/** Codes of the bus stops collected. Stations are collected by name, with no position to show. */
+/** Codes of the bus stops collected. */
 export function litStops(c: Collection): Set<string> {
   return new Set(c.seen.filter((k) => k.startsWith('bus:')).map((k) => k.slice(4)));
+}
+
+/** The stations collected, with where they are. One missing from the station list is left out. */
+export function litStations(c: Collection): Station[] {
+  const names = new Set(c.seen.filter((k) => k.startsWith('mrt:')).map((k) => k.slice(4)));
+  return stations.filter((s) => names.has(s.name));
 }
 
 export type NearStop = { code: string; name: string; km: number; rows: ServiceRow[] };

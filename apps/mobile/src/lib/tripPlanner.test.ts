@@ -1,5 +1,5 @@
-import type { TripLeg, TripMode, TripPlan } from '@transport/shared';
-import { chipText, legLabel, lineColor, offerablePlans, shouldReplan } from './tripPlanner';
+import { emptyCollection, type TripLeg, type TripMode, type TripPlan } from '@transport/shared';
+import { chipText, legLabel, lineColor, mostPoints, newOnTheWay, offerablePlans, shouldReplan } from './tripPlanner';
 
 const leg = (mode: TripMode, service: string, minutes = 5): TripLeg => ({
   mode, service, minutes, towards: 'X', km: 1, line: [], stops: [],
@@ -27,6 +27,25 @@ describe('chipText', () => {
     expect(chipText('#d42e12')).toBe('#fff'); // North-South red
     expect(chipText('#005ec4')).toBe('#fff');
     expect(chipText('#fed415')).toBe('#000'); // bus yellow
+  });
+});
+
+it('newOnTheWay says what is new, or nothing', () => {
+  expect(newOnTheWay({ newStops: 12, firstRides: 1 })).toBe('12 new stops · 1 first ride');
+  expect(newOnTheWay({ newStops: 1, firstRides: 0 })).toBe('1 new stop');
+  expect(newOnTheWay({ newStops: 0, firstRides: 0 })).toBeNull();
+});
+
+describe('mostPoints', () => {
+  const ride = (km: number, service = '155') => plan({ ...leg('bus', service), km, stops: [
+    { code: '1', name: 'A', lat: 1.3, lng: 103.8, km: 0 }, { code: '2', name: 'B', lat: 1.3, lng: 103.8, km },
+  ] });
+  it('finds the plan that earns the most', () => {
+    expect(mostPoints([ride(2), ride(20), ride(5)], emptyCollection())).toBe(1);
+  });
+  it('is null for a tie or a single plan', () => {
+    expect(mostPoints([ride(5), ride(5)], emptyCollection())).toBeNull();
+    expect(mostPoints([ride(5)], emptyCollection())).toBeNull();
   });
 });
 

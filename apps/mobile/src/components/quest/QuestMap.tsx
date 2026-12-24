@@ -2,20 +2,21 @@ import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-nati
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useMemo, useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { stops, theme, type Point } from '@transport/shared';
-import { ISLAND, ONEMAP_ATTRIBUTION, QUEST_COLORS, oneMapStyle, pointGeoJSON, stopsGeoJSON } from '../../lib/mapData';
+import { stops, theme, type Point, type Station } from '@transport/shared';
+import { ISLAND, ONEMAP_ATTRIBUTION, QUEST_COLORS, oneMapStyle, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
 
-export type QuestMapProps = { /** Codes of the stops collected. */ lit: Set<string>; me: Point | null };
+export type QuestMapProps = { /** Codes of the stops collected. */ lit: Set<string>; stations: Station[]; me: Point | null };
 
 const mapStyle = oneMapStyle('Night');
 const NEAR_ME_ZOOM = 14.5;
 
 /** Every bus stop in Singapore as a faint dot, with collected ones lit. Starts on the whole island. */
-export default function QuestMap({ lit, me }: QuestMapProps) {
+export default function QuestMap({ lit, stations, me }: QuestMapProps) {
   const camera = useRef<CameraRef>(null);
   const all = useMemo(() => stopsGeoJSON(stops), []);
   const collected = useMemo(() => stopsGeoJSON(stops.filter((s) => lit.has(s.code))), [lit]);
-  const here = useMemo(() => pointGeoJSON(me), [me]);
+  const trains = useMemo(() => pointsGeoJSON(stations), [stations]);
+  const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
 
   return (
     <View style={styles.fill}>
@@ -38,6 +39,22 @@ export default function QuestMap({ lit, me }: QuestMapProps) {
             id="lit"
             type="circle"
             style={{ circleRadius: ['interpolate', ['linear'], ['zoom'], 10, 2, 14, 6], circleColor: theme.accent }}
+          />
+        </GeoJSONSource>
+        {/* Stations are bigger, with a white ring, so they stand out from stops. */}
+        <GeoJSONSource id="lit-stations" data={trains}>
+          <Layer
+            id="station-glow"
+            type="circle"
+            style={{ circleRadius: ['interpolate', ['linear'], ['zoom'], 10, 10, 14, 26], circleColor: theme.accent, circleOpacity: 0.35, circleBlur: 1 }}
+          />
+          <Layer
+            id="station"
+            type="circle"
+            style={{
+              circleRadius: ['interpolate', ['linear'], ['zoom'], 10, 3.5, 14, 9],
+              circleColor: theme.accent, circleStrokeColor: '#ffffff', circleStrokeWidth: 1.5,
+            }}
           />
         </GeoJSONSource>
         <GeoJSONSource id="me" data={here}>

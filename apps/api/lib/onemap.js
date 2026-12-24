@@ -92,7 +92,7 @@ async function itineraries(from, to, { date, time }, count) {
 }
 
 // "MACPHERSON MRT STATION" → "MacPherson"; bus stop names are kept as given, in title case.
-const stationName = (name) => titleCase(String(name ?? "").replace(/\s+(MRT|LRT)\s+STATION$/i, ""));
+export const stationName = (name) => titleCase(String(name ?? "").replace(/\s+(MRT|LRT)\s+STATION$/i, ""));
 
 /**
  * Public transport route for a weekday morning commute.

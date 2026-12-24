@@ -19,9 +19,9 @@ Replaces the layout in `2026-12-24-home-screen-design.md`.
 - Goal: first trip, then the unearned badge closest to done, then the next level.
 - Buses to try: at the 3 closest stops, never ridden, and reachable on foot in time. Pinned ones come first.
 
-## Known gap
-MRT stations are collected by name, without a position, so they count but do not light up on the map.
+## Stations
+Stations are collected by name. `packages/shared/data/stations.json` says where each one is
+(`npm run stations`, from OneMap). Uncollected stations are not drawn: the list includes unopened ones.
 
 ## Next
-- Trip options that lead with the reward.
 - New stops lighting up on the map after a trip.

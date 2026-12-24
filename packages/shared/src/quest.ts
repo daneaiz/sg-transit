@@ -46,14 +46,29 @@ export function legAward(
   return { km, distancePoints, newStops, firstRide, change: isChange, points, seenAdd, rideKey: key, mode };
 }
 
-/** What riding every vehicle leg of the plan to its end would earn, one row per kind of points. */
-export function estimatePlan(plan: TripPlan, c: Collection): { label: string; points: number }[] {
+/** The awards for riding every vehicle leg of the plan to its end. */
+function planAwards(plan: TripPlan, c: Collection): LegAward[] {
   let after = c;
-  const awards = plan.legs.filter((l) => l.mode !== "walk").map((leg, i) => {
+  return plan.legs.filter((l) => l.mode !== "walk").map((leg, i) => {
     const award = legAward(leg, leg.stops.length - 1, new Set(after.seen), new Set(after.rode), i > 0);
     after = applyLeg(after, award);
     return award;
   });
+}
+
+/** What finishing the plan would earn: all its points, and how much of it is new. */
+export function planReward(plan: TripPlan, c: Collection): { points: number; newStops: number; firstRides: number } {
+  const awards = planAwards(plan, c);
+  return {
+    points: estimatePlan(plan, c).reduce((sum, row) => sum + row.points, 0),
+    newStops: awards.reduce((sum, a) => sum + a.newStops.length, 0),
+    firstRides: awards.filter((a) => a.firstRide).length,
+  };
+}
+
+/** What finishing the plan would earn, one row per kind of points. */
+export function estimatePlan(plan: TripPlan, c: Collection): { label: string; points: number }[] {
+  const awards = planAwards(plan, c);
 
   const distance = (mode: LegAward["mode"], name: string) => {
     const legs = awards.filter((a) => a.mode === mode);

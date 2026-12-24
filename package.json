@@ -6,6 +6,7 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run scripts --passWithNoTests && npm test --workspaces --if-present",
+    "stations": "node --env-file=apps/api/.env.local scripts/build-stations.mjs",
     "stops": "node --env-file=apps/api/.env.local scripts/build-stops.mjs"
   },
   "devDependencies": {
