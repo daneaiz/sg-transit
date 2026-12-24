@@ -55,7 +55,7 @@ const waitingVehicle = (t: ActiveTrip) => t.plan.legs[t.leg].mode !== 'walk' && 
 export function RideView() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { trip, collection, dispatch, lastToast } = useQuest();
+  const { trip, collection, dispatch, lastToast, clearToast } = useQuest();
   // Every time on this screen comes from the trip's clock: virtual time throughout a sample trip.
   const sample = trip?.sample === true;
   const { now: clockNow } = useTripClock(trip);
@@ -244,7 +244,7 @@ export function RideView() {
 
       {/* Below the header, over the top of the map: the header sits above everything else (zIndex 2). */}
       <View style={styles.toastLayer} pointerEvents="none">
-        <Toast text={lastToast} />
+        <Toast toast={lastToast} onGone={clearToast} />
       </View>
       {summary.underground ? (
         <>
