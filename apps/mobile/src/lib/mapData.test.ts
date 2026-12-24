@@ -1,4 +1,4 @@
-import { islandPadding, litPairs, locateTarget, networkPairs, oneMapStyle, stopsGeoJSON } from './mapData';
+import { islandPadding, locateTarget, networkPairs, oneMapStyle, stopsGeoJSON } from './mapData';
 
 const stop = (code: string, lat: number, lng: number) => ({ code, name: `Stop ${code}`, road: 'Road', lat, lng });
 
@@ -15,8 +15,6 @@ describe('networkPairs', () => {
   const route = (...stops: string[]) => ({ stops, km: stops.map((_, i) => i) });
   const pairs = networkPairs({ '10': [route('1', '2', '3'), route('3', '2', '1')], '20': [route('2', '3', '4')] }, [a, b, c, far]);
   it('has each pair once, whichever way buses run, without long gaps', () => expect(pairs).toEqual([[a, b], [b, c]]));
-  it('lights a pair once both its stops are collected', () =>
-    expect(litPairs(pairs, new Set(['2', '3']))).toEqual([[b, c]]));
 });
 
 describe('stopsGeoJSON', () => {

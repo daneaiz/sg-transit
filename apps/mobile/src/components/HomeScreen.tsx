@@ -90,6 +90,7 @@ export function HomeScreen() {
           <QuestHome
             collection={collection}
             onPlan={() => setPlanning(true)}
+            onProfile={() => choose('me')}
             earned={earned}
             onEarned={() => {
               choose('me');

@@ -3,9 +3,8 @@ import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { distanceKm, inSingapore, stops, theme, type Point, type Station } from '@transport/shared';
-import { ISLAND, islandPadding, lineMapStyle, linesGeoJSON, litPairs, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
+import { ISLAND, islandPadding, lineMapStyle, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
 import { LINE_LOOK, LIT_STATION } from '../../lib/mapLayers';
-import { PAIRS } from '../../lib/network';
 import type { LocationState } from '../../lib/tripLocation';
 import { MapControls } from './MapControls';
 import { Stations, Streets } from './Network';
@@ -34,12 +33,11 @@ const RECENTRE_KM = 0.1;
 let lastMe: Point | null = null;
 
 /**
- * Singapore as a line map: every street with a bus in white, and those ridden in yellow. Opens close in on
- * the rider, or on the whole island if the phone has never been found.
+ * Singapore as a line map: every street with a bus in white, and the stops collected in yellow. Opens close
+ * in on the rider, or on the whole island if the phone has never been found.
  */
 export default function QuestMap({ lit, stations, me, lastPlace, top, location, onLocate }: QuestMapProps) {
   const camera = useRef<CameraRef>(null);
-  const ridden = useMemo(() => linesGeoJSON(litPairs(PAIRS, lit)), [lit]);
   const collected = useMemo(() => stopsGeoJSON(stops.filter((s) => lit.has(s.code))), [lit]);
   const trains = useMemo(() => pointsGeoJSON(stations), [stations]);
   const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
@@ -104,14 +102,10 @@ export default function QuestMap({ lit, stations, me, lastPlace, top, location, 
             }
           />
           <Streets />
-          <GeoJSONSource id="ridden" data={ridden}>
-            <Layer id="ridden-edge" type="line" style={LINE_LOOK.litEdge} />
-            <Layer id="ridden-line" type="line" style={LINE_LOOK.lit} />
+          <GeoJSONSource id="lit-stops" data={collected}>
+            <Layer id="lit-stop" type="circle" style={LINE_LOOK.litDot} />
           </GeoJSONSource>
           <Stations />
-          <GeoJSONSource id="lit-stops" data={collected}>
-            <Layer id="lit-stop" type="circle" style={LINE_LOOK.litStop} />
-          </GeoJSONSource>
           <GeoJSONSource id="lit-stations" data={trains}>
             <Layer id="lit-station" type="circle" style={LIT_STATION} />
           </GeoJSONSource>

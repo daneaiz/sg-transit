@@ -3,7 +3,6 @@ import { linesGeoJSON, networkPairs, pointsGeoJSON, stopsGeoJSON } from './mapDa
 
 // The parts of the line map that never change, worked out once.
 
-export const PAIRS = networkPairs(busRoutes, stops);
-export const STREETS = linesGeoJSON(PAIRS);
+export const STREETS = linesGeoJSON(networkPairs(busRoutes, stops));
 export const ALL_STOPS = stopsGeoJSON(stops);
 export const ALL_STATIONS = pointsGeoJSON(stations);

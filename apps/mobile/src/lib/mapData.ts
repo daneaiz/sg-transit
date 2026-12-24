@@ -55,10 +55,6 @@ export function networkPairs(routes: BusRoutes, stops: BusStop[]): [BusStop, Bus
   return [...pairs.values()];
 }
 
-/** The pairs lit: both stops collected. */
-export const litPairs = (pairs: [BusStop, BusStop][], lit: Set<string>) =>
-  pairs.filter(([a, b]) => lit.has(a.code) && lit.has(b.code));
-
 export const ONEMAP_ATTRIBUTION = '© OneMap © Singapore Land Authority';
 
 /** Singapore from Tuas to Changi: [west, south, east, north]. */

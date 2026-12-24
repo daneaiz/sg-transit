@@ -1,5 +1,5 @@
 import { BADGES, emptyCollection, type Collection, type ServiceRow, type TripLogEntry } from '@transport/shared';
-import { badgeNews, badgeProgress, litStations, litStops, nextGoal, sideQuests, type NearStop } from './questHome';
+import { badgeNews, badgeProgress, litStations, litStops, nextGoal, shortCount, sideQuests, type NearStop } from './questHome';
 
 const trip = (finished = true): TripLogEntry => ({ at: 0, to: '', legs: [], km: 1, points: 1, finished, noPoints: false });
 const some = (over: Partial<Collection>): Collection => ({ ...emptyCollection(), badges: ['first'], ...over });
@@ -65,3 +65,6 @@ describe('sideQuests', () => {
     expect(sideQuests([stop('A', 0.25, row('1', 2, 12))], [], NOW)[0].minutes).toBe(12);
   });
 });
+
+it('shortCount shortens thousands without rounding up', () =>
+  expect([0, 999, 1000, 1999, 5212].map(shortCount)).toEqual(['0', '999', '1K', '1.9K', '5.2K']));

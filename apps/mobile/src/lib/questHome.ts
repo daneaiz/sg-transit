@@ -95,3 +95,6 @@ export function sideQuests(near: NearStop[], rode: string[], now: number): SideQ
     return true;
   }).slice(0, MAX_QUESTS);
 }
+
+/** A count for a tight space: 5,212 is 5.2K. Cut short rather than rounded up, so it never says more than is there. */
+export const shortCount = (n: number) => (n < 1000 ? String(n) : `${Math.floor(n / 100) / 10}K`);
