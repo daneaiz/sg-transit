@@ -75,7 +75,7 @@ export function HomeScreen() {
           ) : trip ? (
             <RideView />
           ) : (
-            <Planner collection={collection} onStart={start} onSample={startSample} />
+            <Planner collection={collection} onStart={start} />
           )}
         </View>
       </View>
@@ -89,13 +89,12 @@ export function HomeScreen() {
           <QuestHome
             collection={collection}
             onPlan={() => setPlanning(true)}
-            onSample={() => void startSample(Date.now())}
           />
         ) : null}
         {tab === 'buses' ? (
           <>
             <Header title="Buses" />
-            <BusesPanel />
+            <BusesPanel onSample={() => void startSample(Date.now())} />
           </>
         ) : null}
         {tab === 'me' ? (

@@ -1,24 +1,20 @@
-import { router } from 'expo-router';
 import type { ComponentType, ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  LEVEL_SIZE, POINTS, inSingapore, levelOf, mergeServices, nearestStops, stations, stopServices, stops, theme, type Collection,
+  LEVEL_SIZE, inSingapore, levelOf, mergeServices, nearestStops, stations, stopServices, stops, theme, type Collection,
 } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
 import { useNow } from '../../hooks/useNow';
-import { usePinList } from '../../hooks/usePins';
 import { inExpoGo } from '../../lib/expoGo';
-import { isPinned } from '../../lib/pins';
-import { litStations, litStops, nextGoal, questBuses, type QuestBus } from '../../lib/questHome';
-import { openRide } from '../../lib/openRide';
+import { litStations, litStops, nextGoal, sideQuests, type SideQuest } from '../../lib/questHome';
 import { timesGrey } from '../../lib/stopView';
 import { AlertBanner } from '../AlertBanner';
 import { BusIcon } from '../BusIcon';
-import { PinIcon } from '../PinIcon';
 import { TrainIcon } from './MapIcons';
+import { SideQuests } from './SideQuests';
 import type { QuestMapProps } from './QuestMap';
 
 const QuestMap: ComponentType<QuestMapProps> | null = inExpoGo
@@ -26,10 +22,10 @@ const QuestMap: ComponentType<QuestMapProps> | null = inExpoGo
   : // eslint-disable-next-line @typescript-eslint/no-require-imports
     require('./QuestMap').default;
 
-type Props = { collection: Collection; onPlan(): void; onSample(): void };
+type Props = { collection: Collection; onPlan(): void };
 
 /** The game board: Singapore lit up by the stops collected, what to aim for, and where to start. Dark in both modes. */
-export function QuestHome({ collection: c, onPlan, onSample }: Props) {
+export function QuestHome({ collection: c, onPlan }: Props) {
   const insets = useSafeAreaInsets();
   const { device, locate, state, request } = useDeviceLocation();
   // The map fills the screen's top behind the stats, so it must know how much of it they cover.
@@ -39,8 +35,10 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
   const trains = useMemo(() => litStations(c), [c]);
   const tip = useTip();
   const goal = nextGoal(c);
-  const buses = useQuestBuses(device && inSingapore(device) ? device : null, c.rode);
-  const newPlayer = c.trips.length === 0;
+  const here = device && inSingapore(device) ? device : null;
+  const quests = useSideQuests(here, c.rode);
+  const [drawer, setDrawer] = useState(false);
+  const closeDrawer = useCallback(() => setDrawer(false), []);
 
   return (
     <View style={styles.screen}>
@@ -90,8 +88,10 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
       <View style={styles.sheet}>
         <AlertBanner />
         <View accessible style={styles.goal}>
-          <Text style={styles.goalTitle}>{goal.title}</Text>
-          <Text style={styles.soft}>{goal.detail}</Text>
+          <View style={styles.goalText}>
+            <Text style={styles.goalTitle}>{goal.title}</Text>
+            <Text style={styles.soft}>{goal.detail}</Text>
+          </View>
           {goal.progress !== null ? (
             <View style={styles.bar}>
               <View style={[styles.barFill, { width: `${goal.progress * 100}%` }]} />
@@ -99,26 +99,32 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
           ) : null}
         </View>
 
-        {buses.length > 0 ? (
-          <View style={styles.nearby}>
-            <Text accessibilityRole="header" style={styles.heading}>
-              {buses.some((b) => b.isNew) ? 'Buses to try nearby' : 'Your buses nearby'}
-            </Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.buses}>
-              {buses.map((b) => <BusChip key={b.key} bus={b} />)}
-            </ScrollView>
-          </View>
-        ) : null}
-
-        <Pressable onPress={onPlan} accessibilityRole="button" style={styles.go}>
-          <Text style={styles.goText}>Where to?</Text>
-        </Pressable>
-        {newPlayer ? (
-          <Pressable onPress={onSample} accessibilityRole="button" style={styles.sample}>
-            <Text style={styles.sampleText}>Try a sample trip first</Text>
+        <View style={styles.buttons}>
+          <Pressable onPress={onPlan} accessibilityRole="button" style={[styles.button, styles.go]}>
+            <Text style={styles.goText}>Where to?</Text>
           </Pressable>
-        ) : null}
+          <Pressable
+            onPress={() => setDrawer(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Side quests, ${quests.length} nearby`}
+            style={[styles.button, styles.side]}
+          >
+            <Text style={styles.sideText}>Side quests</Text>
+            {quests.length > 0 ? <Text style={styles.sideCount}>{quests.length}</Text> : null}
+          </Pressable>
+        </View>
       </View>
+
+      {drawer ? (
+        <SideQuests
+          quests={quests}
+          onClose={closeDrawer}
+          emptyNote={
+            here ? 'No new buses nearby right now. Check back in a few minutes.'
+              : 'Turn on location to find buses near you.'
+          }
+        />
+      ) : null}
     </View>
   );
 }
@@ -179,35 +185,8 @@ function CountStat({ count, total, noun, tip, icon }: {
   );
 }
 
-function BusChip({ bus }: { bus: QuestBus }) {
-  const time = bus.minutes <= 1 ? 'Arr' : `${bus.minutes} min`;
-  const arriving = time === 'Arr';
-  const ink = arriving ? theme.onAccent : '#fff';
-  return (
-    <Pressable
-      onPress={() => openRide(bus.stop, bus)}
-      accessibilityRole="button"
-      accessibilityLabel={
-        `${bus.pinned ? 'Pinned bus' : 'Bus'} ${bus.service}, ${arriving ? 'arriving' : time}, at ${bus.stopName}` +
-        (bus.isNew ? `. First ride earns ${POINTS.firstRide} XP` : '')
-      }
-      style={[styles.chip, arriving && { backgroundColor: theme.arriving }]}
-    >
-      <View style={styles.chipTop}>
-        {bus.pinned ? <PinIcon color={ink} filled /> : null}
-        <Text style={[styles.service, { color: ink }]}>{bus.service}</Text>
-        <Text style={[styles.time, { color: ink }]}>{time}</Text>
-      </View>
-      {bus.isNew ? (
-        <Text style={[styles.reward, arriving && { color: ink }]}>First ride +{POINTS.firstRide} XP</Text>
-      ) : null}
-      <Text style={[styles.place, arriving && { color: ink }]} numberOfLines={1}>{bus.stopName}</Text>
-    </Pressable>
-  );
-}
-
-/** Pinned and never-ridden buses at the three closest stops. Times that may be out of date are left out. */
-function useQuestBuses(from: { lat: number; lng: number } | null, rode: string[]): QuestBus[] {
+/** Never-ridden buses at the three closest stops. Times that may be out of date are left out. */
+function useSideQuests(from: { lat: number; lng: number } | null, rode: string[]): SideQuest[] {
   const lat = from?.lat;
   const lng = from?.lng;
   const near = useMemo(
@@ -217,13 +196,12 @@ function useQuestBuses(from: { lat: number; lng: number } | null, rode: string[]
   // One hook per stop, always three, so the order of hooks never changes.
   const arrivals = [useArrivals(near[0]?.code), useArrivals(near[1]?.code), useArrivals(near[2]?.code)];
   const now = useNow();
-  const pins = usePinList();
   const listed = near.map((s, i) => {
     const { data, error, lastSuccess } = arrivals[i];
     const live = data && !timesGrey(now, lastSuccess, error);
     return { code: s.code, name: s.name, km: s.km, rows: live ? mergeServices(data.services, stopServices[s.code]) : [] };
   });
-  return questBuses(listed, rode, (s, row) => isPinned(pins, s.code, row, s.rows), now);
+  return sideQuests(listed, rode, now);
 }
 
 const STAT_HEIGHT = 44;
@@ -251,24 +229,19 @@ const styles = StyleSheet.create({
   levelBar: { height: 5, borderRadius: 2.5, overflow: 'hidden', backgroundColor: '#5a5b67' },
   levelFill: { height: '100%', borderRadius: 2.5, backgroundColor: theme.accent },
   countStat: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  bar: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: d.line },
+  bar: { height: 5, borderRadius: 2.5, overflow: 'hidden', backgroundColor: d.line },
   barFill: { height: '100%', borderRadius: 4, backgroundColor: theme.accent },
   soft: { color: d.mute, fontSize: 14 },
   map: { flex: 1, minHeight: 180 },
   sheet: { paddingVertical: 14, gap: 14 },
-  goal: { marginHorizontal: 16, gap: 6 },
-  goalTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },
-  nearby: { gap: 8 },
-  heading: { paddingHorizontal: 16, color: '#fff', fontSize: 15, fontWeight: '700' },
-  buses: { gap: 8, paddingHorizontal: 16 },
-  chip: { width: 176, gap: 2, padding: 10, borderRadius: theme.radius, backgroundColor: d.panel },
-  chipTop: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  service: { fontSize: 18, fontWeight: '800' },
-  time: { flex: 1, textAlign: 'right', fontSize: 14, fontWeight: '600' },
-  reward: { color: theme.accent, fontSize: 13, fontWeight: '700' },
-  place: { color: d.mute, fontSize: 12 },
-  go: { marginHorizontal: 16, minHeight: 56, justifyContent: 'center', alignItems: 'center', borderRadius: theme.radius, backgroundColor: theme.accent },
-  goText: { color: theme.onAccent, fontSize: 19, fontWeight: '800' },
-  sample: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginVertical: -8 },
-  sampleText: { color: '#fff', fontSize: 15, fontWeight: '600', textDecorationLine: 'underline' },
+  goal: { marginHorizontal: 16, gap: 8 },
+  goalTitle: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  goalText: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12 },
+  buttons: { flexDirection: 'row', gap: 10, marginHorizontal: 16 },
+  button: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: theme.radius },
+  go: { flex: 1, backgroundColor: theme.accent },
+  goText: { color: theme.onAccent, fontSize: 18, fontWeight: '800' },
+  side: { flex: 1, backgroundColor: d.panel, borderWidth: 1, borderColor: d.line },
+  sideText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  sideCount: { color: theme.accent, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
 });

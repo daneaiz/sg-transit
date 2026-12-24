@@ -37,38 +37,30 @@ export function litStations(c: Collection): Station[] {
 }
 
 export type NearStop = { code: string; name: string; km: number; rows: ServiceRow[] };
-export type QuestBus = {
-  key: string; stop: string; stopName: string; service: string; destination?: string; minutes: number; pinned: boolean; isNew: boolean;
+export type SideQuest = {
+  key: string; stop: string; stopName: string; service: string; destination?: string; minutes: number;
 };
 
 /** About 16 minutes a km: walking pace, with roads longer than the straight line. */
 const WALK_MIN_PER_KM = 16;
-const MAX_BUSES = 8;
+const MAX_QUESTS = 8;
 
-/**
- * Buses worth a look at the stops nearby: pinned ones, then ones never ridden that can still be reached on foot.
- * Each group is soonest first, and a new service is offered at one stop only.
- */
-export function questBuses(
-  near: NearStop[], rode: string[], isPinned: (stop: NearStop, row: ServiceRow) => boolean, now: number,
-): QuestBus[] {
-  const all = near.flatMap((s) => s.rows.filter((r) => r.operating).flatMap((r) => {
-    const pinned = isPinned(s, r);
-    const isNew = !rode.includes(`bus:${r.service}`);
-    if (!pinned && !isNew) return [];
+/** Buses at the stops nearby never ridden, and reachable on foot in time. Soonest first, each service at one stop. */
+export function sideQuests(near: NearStop[], rode: string[], now: number): SideQuest[] {
+  const all = near.flatMap((s) => s.rows.filter((r) => r.operating && !rode.includes(`bus:${r.service}`)).flatMap((r) => {
     const minutes = r.next
       .map((b) => minutesUntil(b.eta, now))
-      .find((m) => m !== null && (pinned || m >= s.km * WALK_MIN_PER_KM));
+      .find((m) => m !== null && m >= s.km * WALK_MIN_PER_KM);
     if (minutes === undefined || minutes === null) return [];
     return [{
       key: `${s.code}|${r.service}|${r.destination ?? ''}`,
-      stop: s.code, stopName: s.name, service: r.service, destination: r.destination, minutes, pinned, isNew,
+      stop: s.code, stopName: s.name, service: r.service, destination: r.destination, minutes,
     }];
-  })).sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.minutes - b.minutes);
+  })).sort((a, b) => a.minutes - b.minutes);
   const offered = new Set<string>();
-  return all.filter((b) => {
-    if (!b.pinned && offered.has(b.service)) return false;
-    offered.add(b.service);
+  return all.filter((q) => {
+    if (offered.has(q.service)) return false;
+    offered.add(q.service);
     return true;
-  }).slice(0, MAX_BUSES);
+  }).slice(0, MAX_QUESTS);
 }

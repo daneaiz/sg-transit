@@ -19,13 +19,11 @@ type Search = { status: 'idle' | 'searching' | 'error' } | { status: 'done'; pla
 type Props = {
   collection: Collection;
   onStart(plan: TripPlan, to: string, now: number): Promise<void>;
-  /** Starts the bundled sample trip: a sped-up pretend ride that saves no points. */
-  onSample(now: number): Promise<void>;
 };
 
 const placeName = (pl: PlaceResult) => pl.building || pl.address;
 
-export function Planner({ collection, onStart, onSample }: Props) {
+export function Planner({ collection, onStart }: Props) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const { device, state, request } = useDeviceLocation();
   const [stop, setStop] = useState<BusStop | null>(null);
@@ -149,13 +147,7 @@ export function Planner({ collection, onStart, onSample }: Props) {
       );
     }
     return (
-      <>
-        <Text style={[styles.message, { color: p.mute }]}>Type a place or a bus stop to see the trips you can take.</Text>
-        {/* No trip is under way while the planner shows. */}
-        <Pressable onPress={() => void onSample(Date.now())} accessibilityRole="button" style={styles.sample}>
-          <Text style={[styles.sampleText, { color: p.ink }]}>Try a sample trip</Text>
-        </Pressable>
-      </>
+      <Text style={[styles.message, { color: p.mute }]}>Type a place or a bus stop to see the trips you can take.</Text>
     );
   };
 
@@ -358,6 +350,4 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   retryText: { color: theme.onAccent, fontWeight: '700' },
-  sample: { alignSelf: 'flex-start', marginHorizontal: 16, marginVertical: 12, minHeight: 44, justifyContent: 'center' },
-  sampleText: { fontSize: 16, fontWeight: '600', textDecorationLine: 'underline' },
 });

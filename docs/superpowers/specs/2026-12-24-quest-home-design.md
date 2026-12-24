@@ -7,7 +7,7 @@ Replaces the layout in `2026-12-24-home-screen-design.md`.
 ## Decision (owner agreed to the proposal, then asked for the Quest screen in the preview)
 - Three tabs at the bottom: **Quest** (opens first), **Buses**, **Me**.
 - **Quest** is a night map of Singapore with every bus stop as a faint dot. Collected stops are lit yellow.
-  Around it: level and points, the closest goal, buses to try nearby, and **Where to?**.
+  Around it: level and points, the closest goal, **Where to?** and **Side quests**.
 - **Buses** has stop search, Nearby, Map and My Stops. **Me** is the former Stats.
 - A trip has the screen to itself, from planning to its result. Then the map comes back.
 
@@ -17,7 +17,8 @@ Replaces the layout in `2026-12-24-home-screen-design.md`.
 
 ## Rules (no new scoring)
 - Goal: first trip, then the unearned badge closest to done, then the next level.
-- Buses to try: at the 3 closest stops, never ridden, and reachable on foot in time. Pinned ones come first.
+- Side quests: buses at the 3 closest stops, never ridden, and reachable on foot in time. They open in a drawer from
+  a button beside **Where to?**. The sample trip is offered on the Buses tab only.
 
 ## Top of the screen
 The map fills the top, behind the clock. Three small stats float on it: level with XP towards the next one, bus

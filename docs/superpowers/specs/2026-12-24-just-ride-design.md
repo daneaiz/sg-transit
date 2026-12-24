@@ -5,7 +5,7 @@
 a way to board any bus and collect points.
 
 ## Decision (owner approved the proposal in chat)
-- Tap a bus on Quest, or **Ride this bus** at a stop: its next buses, the most it can earn and the stops ahead.
+- Tap a bus under **Side quests** on Quest, or **Ride this bus** at a stop: its next buses, the most it can earn and the stops ahead.
 - **Ride this bus**, then the usual boarding button, then **I got off** at any stop.
 - Same points as a trip for distance, new stops and first ride. No finish bonus, and a ride never counts as a
   finished trip for badges: otherwise one stop would earn both.
