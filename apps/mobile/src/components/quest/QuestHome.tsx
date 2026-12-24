@@ -51,22 +51,10 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
         >
           <LevelBar points={c.points} />
         </View>
-        <View pointerEvents="none" accessible style={styles.caption}>
-          {lit.size > 0 ? (
-            <>
-              <Text style={styles.count}>{lit.size.toLocaleString('en-SG')}</Text>
-              <Text style={styles.captionText}>of {stops.length.toLocaleString('en-SG')} stops lit</Text>
-            </>
-          ) : (
-            <>
-              <Text style={styles.count}>{stops.length.toLocaleString('en-SG')}</Text>
-              <Text style={styles.captionText}>stops to light up</Text>
-            </>
-          )}
-          {trains.length > 0 ? (
-            <Text style={styles.captionText}>{trains.length} train station{trains.length === 1 ? '' : 's'}</Text>
-          ) : null}
-        </View>
+        <Text pointerEvents="none" style={styles.caption}>
+          {lit.size.toLocaleString('en-SG')} of {stops.length.toLocaleString('en-SG')} stops lit
+          {trains.length > 0 ? ` · ${trains.length} station${trains.length === 1 ? '' : 's'}` : ''}
+        </Text>
       </View>
 
       <View style={styles.sheet}>
@@ -105,6 +93,10 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
   );
 }
 
+/** Each step of the level bar is worth one first ride. */
+const STEP_XP = POINTS.firstRide;
+const STEPS = LEVEL_SIZE / STEP_XP;
+
 /** The level, and how far it is to the next one. */
 function LevelBar({ points }: { points: number }) {
   const { level, into, toNext } = levelOf(points);
@@ -113,20 +105,18 @@ function LevelBar({ points }: { points: number }) {
       accessible
       accessibilityRole="header"
       accessibilityLabel={`Level ${level}, ${points} XP. ${toNext} XP to level ${level + 1}`}
-      style={styles.levelRow}
+      style={styles.levelBox}
     >
-      <View style={styles.badge}>
-        <Text style={styles.badgeLabel}>LEVEL</Text>
-        <Text style={styles.badgeNumber} numberOfLines={1} adjustsFontSizeToFit>{level}</Text>
+      <View style={styles.levelText}>
+        <Text style={styles.level}>Level {level}</Text>
+        <Text style={styles.soft}><Text style={styles.xp}>{into}</Text> / {LEVEL_SIZE} XP</Text>
       </View>
-      <View style={styles.progress}>
-        <View style={styles.progressText}>
-          <Text style={styles.xp}>{points > 0 ? `${points.toLocaleString('en-SG')} XP` : 'Earn your first XP'}</Text>
-          <Text style={styles.toNext}>{toNext} to level {level + 1}</Text>
-        </View>
-        <View style={styles.levelBar}>
-          <View style={[styles.levelFill, { width: `${(into / LEVEL_SIZE) * 100}%` }]} />
-        </View>
+      <View style={styles.steps}>
+        {Array.from({ length: STEPS }, (_, i) => (
+          <View key={i} style={styles.step}>
+            <View style={[styles.stepFill, { width: `${Math.min(Math.max(into / STEP_XP - i, 0), 1) * 100}%` }]} />
+          </View>
+        ))}
       </View>
     </View>
   );
@@ -187,30 +177,22 @@ const styles = StyleSheet.create({
     position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 16, paddingBottom: 36,
     backgroundImage: `linear-gradient(to bottom, ${theme.light.top} 65%, ${theme.light.top}00)`,
   },
-  levelRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  badge: {
-    width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: theme.accent,
-  },
-  badgeLabel: { color: theme.onAccent, fontSize: 9, lineHeight: 11, fontWeight: '800', letterSpacing: 0.5 },
-  badgeNumber: { color: theme.onAccent, fontSize: 26, lineHeight: 28, fontWeight: '800', paddingHorizontal: 6 },
-  progress: { flex: 1, gap: 8 },
-  progressText: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 8 },
-  xp: { color: '#fff', fontSize: 20, fontWeight: '800' },
-  toNext: { color: d.mute, fontSize: 14, fontWeight: '600' },
-  levelBar: { height: 12, borderRadius: 6, overflow: 'hidden', backgroundColor: d.line },
-  levelFill: { height: '100%', borderRadius: 6, backgroundColor: theme.accent },
+  levelBox: { gap: 8 },
+  levelText: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  level: { color: '#fff', fontSize: 26, fontWeight: '800' },
+  xp: { color: '#fff', fontWeight: '800' },
+  steps: { flexDirection: 'row', gap: 3 },
+  step: { flex: 1, height: 6, borderRadius: 2, overflow: 'hidden', backgroundColor: d.line },
+  stepFill: { height: '100%', backgroundColor: theme.accent },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: d.line },
   barFill: { height: '100%', borderRadius: 4, backgroundColor: theme.accent },
   soft: { color: d.mute, fontSize: 14 },
   map: { flex: 1, minHeight: 180 },
-  // Level with the map's buttons, and backed like them: zoomed in, there are place names behind it.
+  // Small, and backed: zoomed in, there are place names behind it.
   caption: {
-    position: 'absolute', left: 12, bottom: 28, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12,
-    backgroundColor: `${theme.light.top}d9`,
+    position: 'absolute', left: 12, bottom: 28, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6,
+    overflow: 'hidden', color: d.mute, backgroundColor: `${theme.light.top}b3`, fontSize: 12, fontWeight: '600',
   },
-  captionText: { color: '#fff', fontSize: 14, fontWeight: '600' },
-  count: { color: theme.accent, fontSize: 34, lineHeight: 38, fontWeight: '800' },
   sheet: { paddingVertical: 14, gap: 14 },
   goal: { marginHorizontal: 16, gap: 6 },
   goalTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },

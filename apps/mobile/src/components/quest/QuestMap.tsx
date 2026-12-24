@@ -1,9 +1,10 @@
 import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { stops, theme, type Point, type Station } from '@transport/shared';
 import { ISLAND, ONEMAP_ATTRIBUTION, QUEST_COLORS, islandPadding, oneMapStyle, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
+import { FitIcon, LocateIcon } from './MapIcons';
 
 export type QuestMapProps = {
   /** Codes of the stops collected. */
@@ -108,19 +109,19 @@ export default function QuestMap({ lit, stations, me, top }: QuestMapProps) {
       ) : null}
       <View style={styles.controls}>
         {me ? (
-          <Control label="Near me" onPress={() => nearMe(me)} />
+          <Control label="Near me" onPress={() => nearMe(me)}><LocateIcon /></Control>
         ) : null}
-        <Control label="Whole island" onPress={wholeIsland} />
+        <Control label="Whole island" onPress={wholeIsland}><FitIcon /></Control>
       </View>
       <Text style={styles.credit} accessibilityLabel="Map data © OneMap, © Singapore Land Authority">{ONEMAP_ATTRIBUTION}</Text>
     </View>
   );
 }
 
-function Control({ label, onPress }: { label: string; onPress(): void }) {
+function Control({ label, onPress, children }: { label: string; onPress(): void; children: ReactNode }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={styles.control}>
-      <Text style={styles.controlText}>{label}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.control}>
+      {children}
     </Pressable>
   );
 }
@@ -128,7 +129,9 @@ function Control({ label, onPress }: { label: string; onPress(): void }) {
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: QUEST_COLORS.sea },
   controls: { position: 'absolute', right: 12, bottom: 28, gap: 8, alignItems: 'flex-end' },
-  control: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: theme.dark.panel },
-  controlText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  control: {
+    width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22,
+    backgroundColor: theme.dark.panel,
+  },
   credit: { position: 'absolute', left: 8, bottom: 6, color: theme.dark.mute, fontSize: 11 },
 });
