@@ -39,8 +39,8 @@ export function HomeScreen() {
 
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      <View style={[styles.header, { paddingTop: insets.top }]}>
-        <Text accessibilityRole="header" style={styles.title}>Home</Text>
+      <View style={[styles.header, { paddingTop: insets.top, backgroundColor: p.top }]}>
+        <Text accessibilityRole="header" style={[styles.title, { color: p.onTop }]}>Home</Text>
         {/* The ride fills the screen, so bus times need a way in. */}
         {trip ? <HeaderButton label="Bus times" onPress={() => router.push('/bus-times')} /> : null}
         <HeaderButton label="Stats" icon={<BarsIcon />} onPress={() => router.push('/stats')} />
@@ -52,19 +52,21 @@ export function HomeScreen() {
 }
 
 function HeaderButton({ label, icon, onPress }: { label: string; icon?: ReactNode; onPress(): void }) {
+  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={styles.headerButton}>
       {icon}
-      <Text style={styles.headerButtonText}>{label}</Text>
+      <Text style={[styles.headerButtonText, { color: p.onTop }]}>{label}</Text>
     </Pressable>
   );
 }
 
 function BarsIcon() {
+  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   return (
     <View style={styles.bars}>
       {[6, 14, 10].map((height) => (
-        <View key={height} style={[styles.bar, { height }]} />
+        <View key={height} style={[styles.bar, { height, backgroundColor: p.topIcon }]} />
       ))}
     </View>
   );
@@ -73,10 +75,10 @@ function BarsIcon() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, backgroundColor: theme.accent },
-  title: { flex: 1, paddingVertical: 8, color: theme.onAccent, fontSize: 30, fontWeight: '800' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
+  title: { flex: 1, paddingVertical: 8, fontSize: 30, fontWeight: '800' },
   headerButton: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingLeft: 16 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3 },
-  bar: { width: 3, borderRadius: 1.5, backgroundColor: theme.onAccent },
-  headerButtonText: { color: theme.onAccent, fontSize: 17, fontWeight: '600' },
+  bar: { width: 3, borderRadius: 1.5 },
+  headerButtonText: { fontSize: 17, fontWeight: '600' },
 });

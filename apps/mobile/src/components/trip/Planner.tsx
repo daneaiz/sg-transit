@@ -167,7 +167,7 @@ export function Planner({ collection, onStart, onSample }: Props) {
 
   return (
     <View style={styles.fill}>
-      <View style={styles.top}>
+      <View style={[styles.top, { backgroundColor: p.top }]}>
         <View style={[styles.card, { backgroundColor: p.bg }]}>
           <View style={[styles.line, styles.firstLine, { borderColor: p.line }]}>
             <View style={[styles.dot, styles.startDot, { borderColor: p.ink }]} />
@@ -334,7 +334,7 @@ function DestinationResults({ query, onPick }: { query: string; onPick(pl: Place
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  top: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16, backgroundColor: theme.accent },
+  top: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
   card: { borderRadius: theme.radius },
   line: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingLeft: 14, gap: 14 },
   firstLine: { borderBottomWidth: StyleSheet.hairlineWidth },

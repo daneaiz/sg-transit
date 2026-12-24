@@ -19,4 +19,12 @@ describe('nextPerService', () => {
     expect(r).toHaveLength(1);
     expect(r[0].label).toBe('5 min');
   });
+  it('puts the soonest first and says which row each came from', () => {
+    const rows = [row('7', true, [bus(480_000)]), row('8', false, []), row('63', true, [bus(30_000)]), row('155', true, [bus(120_000)])];
+    expect(nextPerService(rows, NOW)).toEqual([
+      { index: 2, service: '63', label: 'Arr' },
+      { index: 3, service: '155', label: '2 min' },
+      { index: 0, service: '7', label: '8 min' },
+    ]);
+  });
 });

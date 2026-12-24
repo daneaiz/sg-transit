@@ -4,12 +4,13 @@ import { useColorScheme } from 'react-native';
 import { theme } from '@transport/shared';
 
 export default function RootLayout() {
-  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const dark = useColorScheme() === 'dark';
+  const p = dark ? theme.dark : theme.light;
   const path = usePathname();
   return (
     <>
-      {/* Dark clock and battery over the yellow tops of Home and Stats. */}
-      <StatusBar style={path === '/' || path === '/stats' ? 'dark' : 'auto'} />
+      {/* The clock and battery must read on the top of each screen: Home's is dark in light mode, yellow in dark mode. */}
+      <StatusBar style={path === '/' ? (dark ? 'dark' : 'light') : path === '/stats' ? 'dark' : 'auto'} />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: p.bg },
