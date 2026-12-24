@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { BADGES, theme, type Badge, type Collection } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import { badgeProgress } from '../../lib/questHome';
 import { Drawer } from '../ui/Drawer';
 import { BusIcon, Icon, RoadIcon, TrainIcon } from '../ui/Icons';
+import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 
 /** Every badge, three to a row: yellow once earned. A tap says how to earn it. */
@@ -17,7 +18,8 @@ export function BadgeGrid({ collection: c, first }: { collection: Collection; /*
       {BADGES.map((b) => {
         const has = c.badges.includes(b.id);
         return (
-          <Pressable
+          <Press
+            sinks
             key={b.id}
             onPress={() => setOpen(b)}
             accessibilityRole="button"
@@ -26,7 +28,7 @@ export function BadgeGrid({ collection: c, first }: { collection: Collection; /*
           >
             <BadgeIcon id={b.id} earned={has} size={62} />
             <Text style={[styles.name, { color: has ? p.ink : p.mute }]}>{b.name}</Text>
-          </Pressable>
+          </Press>
         );
       })}
       {open ? <BadgeDrawer badge={open} collection={c} onClose={close} /> : null}

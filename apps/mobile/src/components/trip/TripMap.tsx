@@ -3,12 +3,14 @@ import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { theme, type Point, type TripPlan } from '@transport/shared';
+import { useGlide } from '../../hooks/useGlide';
 import { linesGeoJSON, oneMapStyle } from '../../lib/mapData';
 import { LINE_LOOK } from '../../lib/mapLayers';
 import { legBounds, tripLinesGeoJSON, tripStopsGeoJSON } from '../../lib/rideView';
 import { Icon } from '../ui/Icons';
 import { MapButton, MapButtons } from '../ui/MapButton';
 import { MapCredit } from '../ui/MapCredit';
+import { MapVeil } from '../ui/MapVeil';
 import { Text } from '../ui/Text';
 
 export type TripMapLabel = { key: string; name: string; at: Point };
@@ -27,6 +29,7 @@ export type TripMapProps = {
 const mapStyle = oneMapStyle();
 const FOLLOW = { zoom: 15.5, pitch: 0 };
 const EDGE = 40;
+const FOLLOW_MS = 800;
 
 /**
  * The whole trip drawn on the OneMap tiles, yellow where it has been ridden. Follow (default) tracks the marker, rotated to the direction of
@@ -52,7 +55,7 @@ export default function TripMap({ plan, legIndex, marker, bearing, passed, label
       bearing,
       // Half the height as top padding puts the marker three quarters of the way down: the stops ahead show above.
       padding: { top: height / 2, right: 0, bottom: 0, left: 0 },
-      duration: 800,
+      duration: FOLLOW_MS,
     });
   }, [marker.lat, marker.lng, bearing, height]);
 
@@ -119,11 +122,10 @@ export default function TripMap({ plan, legIndex, marker, bearing, passed, label
             </View>
           </Marker>
         ))}
-        <Marker id="rider" lngLat={[marker.lng, marker.lat]} anchor="center">
-          <View style={styles.halo} accessibilityLabel="You are here"><View style={styles.rider} /></View>
-        </Marker>
+        <Rider at={marker} />
       </Map>
 
+      <MapVeil loaded={loaded} />
       <View style={styles.controls}>
         <MapButtons>
           <MapButton label={mode === 'follow' ? 'Show the whole leg' : 'Follow me'} onPress={toggle}>
@@ -138,6 +140,16 @@ export default function TripMap({ plan, legIndex, marker, bearing, passed, label
       </View>
       <MapCredit />
     </View>
+  );
+}
+
+/** Drawn by itself, so that only the dot is drawn again as it glides. */
+function Rider({ at }: { at: Point }) {
+  const { lat, lng } = useGlide(at, FOLLOW_MS);
+  return (
+    <Marker id="rider" lngLat={[lng, lat]} anchor="center">
+      <View style={styles.halo} accessibilityLabel="You are here"><View style={styles.rider} /></View>
+    </Marker>
   );
 }
 

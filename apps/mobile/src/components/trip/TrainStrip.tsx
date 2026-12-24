@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { theme, type TripLeg } from '@transport/shared';
 import { lineColor } from '../../lib/tripPlanner';
 import { stripWindow } from '../../lib/rideView';
@@ -26,15 +26,24 @@ export function TrainStrip({ leg, km, reached }: { leg: TripLeg; km: number; rea
           </View>
         ))}
         {width > 0 ? (
-          <View style={[styles.halo, { left: gap * (at + 0.5) - HALO / 2 }]}>
-            <View style={styles.train} />
-          </View>
+          <Train key={from} x={gap * (at + 0.5) - HALO / 2} />
         ) : null}
       </View>
     </View>
   );
 }
 
+/** The train, gliding on to each new place. Mounted afresh when the stations shown move along. */
+function Train({ x }: { x: number }) {
+  const [at] = useState(() => new Animated.Value(x));
+  useEffect(() => {
+    Animated.timing(at, { toValue: x, duration: GLIDE_MS, easing: Easing.linear, useNativeDriver: true }).start();
+  }, [at, x]);
+  return <Animated.View style={[styles.halo, { transform: [{ translateX: at }] }]}><View style={styles.train} /></Animated.View>;
+}
+
+/** About as long as until the next place is known, so that it hardly stops. */
+const GLIDE_MS = 950;
 const HALO = 44;
 const DOT = 26;
 
@@ -47,7 +56,7 @@ const styles = StyleSheet.create({
   name: { paddingHorizontal: 2, color: theme.map.ink, fontSize: 14, lineHeight: 17, fontWeight: '500', textAlign: 'center' },
   current: { fontWeight: '700' },
   halo: {
-    position: 'absolute', top: (DOT - HALO) / 2, width: HALO, height: HALO, borderRadius: HALO / 2,
+    position: 'absolute', left: 0, top: (DOT - HALO) / 2, width: HALO, height: HALO, borderRadius: HALO / 2,
     alignItems: 'center', justifyContent: 'center', backgroundColor: '#e1453540',
   },
   train: { width: 20, height: 20, borderRadius: 10, borderWidth: 3, borderColor: '#ffffff', backgroundColor: theme.alert },

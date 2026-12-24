@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Animated, BackHandler, Modal, PanResponder, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePalette } from '../../hooks/usePalette';
+import { SCREEN_MS, SETTLE } from '../../lib/motion';
 
 /** Dragged down this far, or flicked, the drawer closes. */
 const CLOSE_PX = 80;
@@ -34,7 +35,7 @@ export function Drawer({ name, top, children, below, closing: asked, onClose }: 
   const closing = useRef(false);
 
   useEffect(() => {
-    Animated.timing(y, { toValue: 0, duration: 240, useNativeDriver: true }).start();
+    Animated.timing(y, { toValue: 0, duration: SCREEN_MS, easing: SETTLE, useNativeDriver: true }).start();
   }, [y]);
 
   const { close, pan } = useMemo(() => {
@@ -76,8 +77,7 @@ export function Drawer({ name, top, children, below, closing: asked, onClose }: 
 
   const layers = (
     <>
-      {/* A Modal fades in as a whole. */}
-      <Animated.View style={[styles.scrim, inPlace && { opacity: y.interpolate({ inputRange: [0, height], outputRange: [1, 0] }) }]}>
+      <Animated.View style={[styles.scrim, { opacity: y.interpolate({ inputRange: [0, height], outputRange: [1, 0], extrapolate: 'clamp' }) }]}>
         <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={`Close ${name}`} style={styles.fill} />
       </Animated.View>
       <Animated.View
@@ -98,7 +98,7 @@ export function Drawer({ name, top, children, below, closing: asked, onClose }: 
   );
   if (inPlace) return <View style={[styles.inPlace, { top: below }]}>{layers}</View>;
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={close} statusBarTranslucent>
+    <Modal transparent visible animationType="none" onRequestClose={close} statusBarTranslucent>
       <View style={styles.fill}>{layers}</View>
     </Modal>
   );

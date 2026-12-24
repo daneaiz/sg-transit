@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { distanceKm, inSingapore, stops, theme, type Point, type Station } from '@transport/shared';
 import { ISLAND, islandPadding, lineMapStyle, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
 import { LINE_LOOK, LIT_STATION } from '../../lib/mapLayers';
+import { MapVeil } from '../ui/MapVeil';
 import type { LocationState } from '../../lib/tripLocation';
 import { MapControls } from './MapControls';
 import { Stations, Streets } from './Network';
@@ -115,6 +116,7 @@ export default function QuestMap({ lit, stations, me, lastPlace, top, location, 
           </GeoJSONSource>
         </Map>
       ) : null}
+      <MapVeil loaded={loaded} />
       <MapControls me={me} location={location} onLocate={onLocate} onNear={nearMe} onIsland={wholeIsland} />
     </View>
   );

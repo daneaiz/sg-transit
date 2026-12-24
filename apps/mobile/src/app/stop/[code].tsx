@@ -1,12 +1,14 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { findStop, findRoute, mergeServices, stopServices, stops, theme, type ServiceRow as ServiceRowData } from '@transport/shared';
 import { AlertBanner } from '../../components/AlertBanner';
 import { ServiceRow } from '../../components/ServiceRow';
+import { Appear, Pop } from '../../components/ui/Appear';
 import { BackLink } from '../../components/ui/Button';
 import { BookmarkIcon } from '../../components/ui/Icons';
 import { Note } from '../../components/ui/Note';
+import { Press } from '../../components/ui/Press';
 import { Text } from '../../components/ui/Text';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useFavourites } from '../../hooks/useFavourites';
@@ -64,23 +66,23 @@ function StopScreen({ code }: { code: string }) {
         <BackLink label="Back" onPress={goBack} />
         <View style={styles.titleRow}>
           <Text accessibilityRole="header" style={[styles.name, { color: p.ink }]}>{stopTitle(stop, code)}</Text>
-          <Pressable
+          <Press
             onPress={() => toggle(code)}
             accessibilityRole="button"
             accessibilityLabel={saved ? 'Remove from My Stops' : 'Save to My Stops'}
             hitSlop={6}
             style={styles.bookmark}
           >
-            <BookmarkIcon size={26} color={p.ink} filled={saved} />
-          </Pressable>
+            <Pop on={saved}><BookmarkIcon size={26} color={p.ink} filled={saved} /></Pop>
+          </Press>
         </View>
         {stop ? <Text style={[styles.where, { color: p.mute }]}>{stop.road}, stop {code}</Text> : null}
         {failed ? (
           <View style={[styles.failed, { backgroundColor: p.panel }]}>
             <Text style={[styles.failedText, { color: p.ink }]}>{staleTimesLabel(now, lastSuccess)}</Text>
-            <Pressable onPress={() => void onRefresh()} accessibilityRole="button" style={styles.again}>
+            <Press onPress={() => void onRefresh()} accessibilityRole="button" style={styles.again}>
               <Text style={[styles.againText, { color: p.ink }]}>Try again</Text>
-            </Pressable>
+            </Press>
           </View>
         ) : <View style={[styles.rule, { backgroundColor: p.line }]} />}
       </View>
@@ -88,7 +90,7 @@ function StopScreen({ code }: { code: string }) {
         data={listed}
         keyExtractor={(x) => x.key}
         renderItem={({ item }) => (
-          <ServiceRow
+          <Appear><ServiceRow
             row={item.row}
             now={now}
             stale={stale}
@@ -100,7 +102,7 @@ function StopScreen({ code }: { code: string }) {
                 : undefined
             }
             pin={{ on: item.pinned, onToggle: () => onPin(item.row, item.pinned) }}
-          />
+          /></Appear>
         )}
         ListHeaderComponent={<AlertBanner style={styles.alert} />}
         ListEmptyComponent={

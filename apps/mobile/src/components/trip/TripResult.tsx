@@ -8,6 +8,7 @@ import { useCountUp } from '../../hooks/useCountUp';
 import { usePalette } from '../../hooks/usePalette';
 import { inExpoGo } from '../../lib/expoGo';
 import { noXpNote, resultHeadline, rideLabels } from '../../lib/rideView';
+import { Appear } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { LineTag, Plate } from '../ui/Plate';
 import { Text } from '../ui/Text';
@@ -35,7 +36,7 @@ export function TripResult({ result, onDone, onPlan }: Props) {
       {map ? <StatusBar style="dark" /> : null}
       {map ? <View style={styles.map}><ResultMap ridden={ridden} top={insets.top} /></View> : null}
       <ScrollView style={styles.fill} contentContainerStyle={[styles.content, !map && { paddingTop: insets.top + 24 }]}>
-        <Text accessibilityRole="header" style={[styles.headline, { color: p.ink }]}>{resultHeadline(entry)}</Text>
+        <Appear><Text accessibilityRole="header" style={[styles.headline, { color: p.ink }]}>{resultHeadline(entry)}</Text></Appear>
         {entry.points > 0 ? (
           <Text
             condensed
@@ -47,7 +48,7 @@ export function TripResult({ result, onDone, onPlan }: Props) {
         ) : null}
         {note ? <Text style={[styles.note, { color: p.mute }]}>{note}</Text> : null}
 
-        <View style={[styles.facts, { borderTopColor: p.line }]}>
+        <Appear delay={350} from={14} style={[styles.facts, { borderTopColor: p.line }]}>
           {facts.newStops > 0 ? <Fact label="New stops lit"><Value>{facts.newStops}</Value></Fact> : null}
           {facts.firstRides.length > 0 ? (
             <Fact label={facts.firstRides.length === 1 ? 'First ride' : 'First rides'}>
@@ -64,7 +65,7 @@ export function TripResult({ result, onDone, onPlan }: Props) {
           ) : null}
           {level ? <Fact label="Level"><Value>{level.from} to {level.to}</Value></Fact> : null}
           {facts.km > 0 ? <Fact label="Distance"><Value>{facts.km.toFixed(1)} km</Value></Fact> : null}
-        </View>
+        </Appear>
       </ScrollView>
       <View style={[styles.actions, { paddingBottom: insets.bottom + 12 }]}>
         {early ? <Button label="Plan another trip" onPress={onPlan} /> : null}

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { usePalette } from '../../hooks/usePalette';
 import { twoPulses } from '../../lib/haptics';
+import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 
 const MOVE_MS = 320;
@@ -23,7 +24,7 @@ type Props = {
 export function BoardButton({ label, ready, hint, onPress }: Props) {
   const p = usePalette();
   const [hintHeight, setHintHeight] = useState(0);
-  const duration = useReducedMotion() ? 0 : MOVE_MS;
+  const still = useReducedMotion();
   const [lit] = useState(() => new Animated.Value(ready ? 1 : 0));
   const [open] = useState(() => new Animated.Value(hint ? 1 : 0));
   const wasReady = useRef(ready);
@@ -32,15 +33,15 @@ export function BoardButton({ label, ready, hint, onPress }: Props) {
   if (hint && hint !== words) setWords(hint);
 
   useEffect(() => {
-    Animated.timing(lit, { toValue: ready ? 1 : 0, duration, easing: EASE, useNativeDriver: false }).start();
+    Animated.timing(lit, { toValue: ready ? 1 : 0, duration: MOVE_MS, easing: EASE, useNativeDriver: false }).start();
     if (ready && !wasReady.current) twoPulses();
     wasReady.current = ready;
-  }, [ready, lit, duration]);
+  }, [ready, lit]);
   const shown = hint !== null;
   useEffect(() => {
     // Its height moves what is around it, which the native driver cannot do.
-    Animated.timing(open, { toValue: shown ? 1 : 0, duration, easing: EASE, useNativeDriver: false }).start();
-  }, [shown, open, duration]);
+    Animated.timing(open, { toValue: shown ? 1 : 0, duration: still ? 0 : MOVE_MS, easing: EASE, useNativeDriver: false }).start();
+  }, [shown, open, still]);
 
   const fill = lit.interpolate({ inputRange: [0, 1], outputRange: [p.line, p.button] });
   const grey = lit.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
@@ -48,7 +49,8 @@ export function BoardButton({ label, ready, hint, onPress }: Props) {
 
   return (
     <View>
-      <Pressable
+      <Press
+        sinks
         onPress={onPress}
         disabled={!ready}
         accessibilityRole="button"
@@ -59,7 +61,7 @@ export function BoardButton({ label, ready, hint, onPress }: Props) {
           <Animated.View style={{ opacity: grey }}><Text style={[styles.label, { color: p.mute }]}>{label}</Text></Animated.View>
           <Animated.View style={[styles.over, { opacity: lit }]}><Text style={[styles.label, { color: p.onButton }]}>{label}</Text></Animated.View>
         </Animated.View>
-      </Pressable>
+      </Press>
       <Animated.View style={[styles.fold, { height, opacity: open }]} accessibilityElementsHidden={!shown} importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
         <View onLayout={(e) => setHintHeight(e.nativeEvent.layout.height)} style={styles.hint}>
           <Text style={[styles.hintText, { color: p.mute }]}>{words}</Text>

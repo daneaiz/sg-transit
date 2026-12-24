@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { theme } from '@transport/shared';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
 import { usePalette } from '../hooks/usePalette';
@@ -9,6 +9,7 @@ import { AlertBanner } from './AlertBanner';
 import { StopSections } from './StopSections';
 import { Field, StopResults } from './trip/Planner';
 import { Icon } from './ui/Icons';
+import { Press } from './ui/Press';
 import { Text } from './ui/Text';
 
 /** Find a stop, or see the ones nearby, and on the map. */
@@ -43,10 +44,10 @@ export function BusesPanel({ onSample }: { /** Starts the sample trip. */ onSamp
         ) : (
           <>
             <StopSections from={device} location={state} onAllow={() => void request()} refreshToken={token} />
-            <Pressable onPress={onSample} accessibilityRole="button" style={styles.sample}>
+            <Press onPress={onSample} accessibilityRole="button" style={styles.sample}>
               <Text style={[styles.sampleText, { color: p.ink }]}>Try a sample trip</Text>
               <Text style={{ color: p.mute, fontSize: 15 }}>A pretend 2-minute ride. Saves no XP.</Text>
-            </Pressable>
+            </Press>
           </>
         )}
       </ScrollView>

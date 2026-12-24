@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { theme } from '@transport/shared';
+import { MOVE_MS } from '../../lib/motion';
 import { Text } from '../ui/Text';
 
 /** A new object for every message, so the same words twice in a row are two messages. */
@@ -16,7 +17,7 @@ const AGAIN = 0.6;
 
 /**
  * A short message over the top of the map, such as "New stop! 🎉 +3 XP". It drops in from the edge above with a
- * small bounce, stays to be read, then slides back up. It just appears and goes when motion is reduced.
+ * small bounce, stays to be read, then slides back up. With Reduce Motion on it fades in and out in place.
  */
 export function Toast({ toast, onGone }: { toast: ToastMessage | null; /** Must not change between renders. */ onGone(): void }) {
   const still = useReducedMotion();
@@ -25,11 +26,12 @@ export function Toast({ toast, onGone }: { toast: ToastMessage | null; /** Must 
 
   useEffect(() => {
     if (!toast) return;
-    down.setValue(still ? 1 : showing.current ? AGAIN : 0);
+    down.setValue(showing.current ? AGAIN : 0);
     showing.current = true;
-    if (!still) Animated.spring(down, { toValue: 1, speed: 18, bounciness: 9, useNativeDriver: true }).start();
+    if (still) Animated.timing(down, { toValue: 1, duration: MOVE_MS, useNativeDriver: true }).start();
+    else Animated.spring(down, { toValue: 1, speed: 18, bounciness: 9, useNativeDriver: true }).start();
     const leave = setTimeout(() => {
-      Animated.timing(down, { toValue: 0, duration: still ? 0 : LEAVE_MS, easing: Easing.in(Easing.quad), useNativeDriver: true })
+      Animated.timing(down, { toValue: 0, duration: LEAVE_MS, easing: Easing.in(Easing.quad), useNativeDriver: true })
         .start(({ finished }) => {
           // Cut short by the next message, which is showing by now.
           if (!finished) return;
@@ -45,7 +47,7 @@ export function Toast({ toast, onGone }: { toast: ToastMessage | null; /** Must 
 
   if (!toast) return null;
   const opacity = down.interpolate({ inputRange: [0, AGAIN], outputRange: [0, 1], extrapolate: 'clamp' });
-  const translateY = down.interpolate({ inputRange: [0, 1], outputRange: [-DROP, 0] });
+  const translateY = down.interpolate({ inputRange: [0, 1], outputRange: [still ? 0 : -DROP, 0] });
   return (
     <View pointerEvents="none" style={styles.wrap} accessibilityLiveRegion="polite">
       <Animated.View style={[styles.toast, { opacity, transform: [{ translateY }] }]}>

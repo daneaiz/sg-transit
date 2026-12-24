@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { useReducedMotion } from 'react-native-reanimated';
 import { COUNT_MS, countAt } from '../lib/countUp';
 import { thump, tick, twoPulses } from '../lib/haptics';
 
@@ -8,11 +7,10 @@ const BONUS_MS = 350;
 
 /**
  * A total that counts up from 0 once, ticking in the hand and landing with a thump. `bonus` adds two pulses
- * after it, for a badge or a new level. With Reduce Motion on, the total shows at once.
+ * after it, for a badge or a new level.
  */
 export function useCountUp(total: number, bonus: boolean): number {
-  const still = useReducedMotion();
-  const [shown, setShown] = useState(still ? total : 0);
+  const [shown, setShown] = useState(0);
   const done = useRef(false);
 
   useEffect(() => {
@@ -25,7 +23,7 @@ export function useCountUp(total: number, bonus: boolean): number {
       if (total > 0) thump();
       if (bonus) later = setTimeout(twoPulses, BONUS_MS);
     };
-    if (still || total === 0) {
+    if (total === 0) {
       land();
       return () => clearTimeout(later);
     }
@@ -46,7 +44,7 @@ export function useCountUp(total: number, bonus: boolean): number {
       cancelAnimationFrame(frame);
       clearTimeout(later);
     };
-  }, [total, bonus, still]);
+  }, [total, bonus]);
 
   return shown;
 }

@@ -3,6 +3,7 @@ import { theme } from '@transport/shared';
 import { useAlerts } from '../hooks/useAlerts';
 import { usePalette } from '../hooks/usePalette';
 import { lineCodeFromDataMall } from '../lib/stopView';
+import { Fold } from './ui/Fold';
 import { LineTag } from './ui/Plate';
 import { Text } from './ui/Text';
 
@@ -10,15 +11,15 @@ import { Text } from './ui/Text';
 export function AlertBanner({ style }: { style?: StyleProp<ViewStyle> }) {
   const alerts = useAlerts();
   const p = usePalette();
-  if (!alerts || alerts.status === 'normal') return null;
+  if (!alerts || alerts.status === 'normal') return <Fold>{null}</Fold>;
   return (
-    <View style={[styles.box, { backgroundColor: p.card }, style]}>
+    <Fold><View style={[styles.box, { backgroundColor: p.card }, style]}>
       <View style={styles.top}>
         {alerts.lines.map((l) => <LineTag key={l} line={lineCodeFromDataMall(l)} />)}
         <Text style={[styles.title, { color: p.ink }]}>Train disruption</Text>
       </View>
       <Text style={[styles.message, { color: p.ink }]}>{alerts.message}</Text>
-    </View>
+    </View></Fold>
   );
 }
 

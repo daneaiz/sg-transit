@@ -1,9 +1,11 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { POINTS, etaLabel, type ServiceRow as Row } from '@transport/shared';
 import { usePalette } from '../hooks/usePalette';
 import { BusTimes } from './BusTimes';
+import { Pop } from './ui/Appear';
 import { PinIcon } from './ui/Icons';
 import { Plate } from './ui/Plate';
+import { Press } from './ui/Press';
 import { Text } from './ui/Text';
 
 type Props = {
@@ -28,18 +30,18 @@ export function ServiceRow({ row, now, stale, to, pin, ride }: Props) {
           <Plate label={row.service} faint={!due} />
           {to ? <Text style={[styles.to, { color: p.mute }]} numberOfLines={2}>to {to}</Text> : null}
         </View>
-        <Pressable
+        <Press
           onPress={pin.onToggle}
           accessibilityRole="button"
           accessibilityLabel={`Bus ${spoken}. ${pin.on ? 'Unpin' : 'Pin to top'}`}
           style={styles.pin}
         >
-          <PinIcon color={pin.on ? p.ink : p.mute} filled={pin.on} />
-        </Pressable>
+          <Pop on={pin.on}><PinIcon color={pin.on ? p.ink : p.mute} filled={pin.on} /></Pop>
+        </Press>
         <BusTimes row={row} now={now} stale={stale} />
       </View>
       {ride ? (
-        <Pressable
+        <Press
           onPress={ride.onPress}
           accessibilityRole="button"
           accessibilityLabel={`Ride bus ${spoken}`}
@@ -48,7 +50,7 @@ export function ServiceRow({ row, now, stale, to, pin, ride }: Props) {
         >
           <Text style={[styles.rideText, { color: p.ink }]}>Ride this bus</Text>
           {ride.isNew ? <Text style={[styles.first, { color: p.mute }]}>+{POINTS.firstRide} XP first ride</Text> : null}
-        </Pressable>
+        </Press>
       ) : null}
     </View>
   );

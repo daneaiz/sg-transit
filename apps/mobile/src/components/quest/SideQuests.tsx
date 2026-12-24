@@ -1,10 +1,12 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { POINTS } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import { openRide } from '../../lib/openRide';
 import type { SideQuest } from '../../lib/questHome';
 import { Drawer } from '../ui/Drawer';
 import { Plate } from '../ui/Plate';
+import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 import { Time } from '../ui/Time';
 
@@ -13,10 +15,16 @@ type Props = { quests: SideQuest[]; onClose(): void; /** Why the list is empty. 
 /** The drawer of buses nearby never ridden before. Mounted only while open. */
 export function SideQuests({ quests, onClose, emptyNote }: Props) {
   const p = usePalette();
+  // The drawer slides away before the bus picked opens.
+  const [picked, setPicked] = useState<SideQuest | null>(null);
   return (
     <Drawer
       name="side quests"
-      onClose={onClose}
+      closing={picked !== null}
+      onClose={() => {
+        onClose();
+        if (picked) openRide(picked.stop, picked);
+      }}
       top={
         <>
           <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Side quests</Text>
@@ -34,10 +42,7 @@ export function SideQuests({ quests, onClose, emptyNote }: Props) {
           <Quest
             key={q.key}
             quest={q}
-            onPress={() => {
-              onClose();
-              openRide(q.stop, q);
-            }}
+            onPress={() => setPicked(q)}
           />
         ))}
       </ScrollView>
@@ -49,7 +54,7 @@ function Quest({ quest: q, onPress }: { quest: SideQuest; onPress(): void }) {
   const p = usePalette();
   const arriving = q.minutes <= 1;
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={
@@ -64,7 +69,7 @@ function Quest({ quest: q, onPress }: { quest: SideQuest; onPress(): void }) {
         <Text style={[styles.reward, { color: p.mute }]}>+{POINTS.firstRide} XP first ride</Text>
       </View>
       <Time label={arriving ? 'Arr' : `${q.minutes} min`} />
-    </Pressable>
+    </Press>
   );
 }
 

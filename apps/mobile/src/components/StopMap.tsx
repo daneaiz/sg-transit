@@ -10,6 +10,7 @@ import { LINE_LOOK } from '../lib/mapLayers';
 import { Icon } from './ui/Icons';
 import { MapButton, MapButtons } from './ui/MapButton';
 import { MapCredit } from './ui/MapCredit';
+import { MapVeil } from './ui/MapVeil';
 
 const mapStyle = oneMapStyle();
 const SG = locateTarget(null);
@@ -19,6 +20,7 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
   const camera = useRef<CameraRef>(null);
   const data = useMemo(() => stopsGeoJSON(stops), []);
   const stopRefining = useRef<() => void>(() => {});
+  const [loaded, setLoaded] = useState(false);
   const [locating, setLocating] = useState(false);
   const [me, setMe] = useState<Point | null>(null);
   const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
@@ -68,6 +70,7 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
         mapStyle={mapStyle}
         attribution
         logo={false}
+        onDidFinishLoadingMap={() => setLoaded(true)}
         onPress={() => {
           // A stop tap can also reach the map; don't let it clear the stop just picked.
           if (Date.now() - lastStopPress.current > 300) onSelect(null);
@@ -103,6 +106,7 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
         </GeoJSONSource>
       </Map>
 
+      <MapVeil loaded={loaded} />
       <View style={styles.controls}>
         <MapButtons>
           <MapButton label="Near me" onPress={() => void locate()}>

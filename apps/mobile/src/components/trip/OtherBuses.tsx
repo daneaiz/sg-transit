@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@transport/shared';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
@@ -10,6 +10,7 @@ import { AlertBanner } from '../AlertBanner';
 import { NearbyStops } from '../StopSections';
 import { Drawer } from '../ui/Drawer';
 import { Icon } from '../ui/Icons';
+import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 import { Field, StopResults } from './Planner';
 
@@ -42,9 +43,9 @@ export function OtherBuses({ below, closing, onClose, onClosed }: {
       top={
         <View style={styles.head}>
           <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Other buses</Text>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
+          <Press onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
             <Icon name="x" size={24} color={p.ink} />
-          </Pressable>
+          </Press>
         </View>
       }
     >

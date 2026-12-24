@@ -9,8 +9,10 @@ import { TabBar, type Tab } from './TabBar';
 import { Planner } from './trip/Planner';
 import { RideView } from './trip/RideView';
 import { TripResult } from './trip/TripResult';
+import { Stage } from './ui/Stage';
 import { usePalette } from '../hooks/usePalette';
 import { useQuest } from '../hooks/useQuest';
+import { homeMove, type HomeStage } from '../lib/motion';
 import type { Earned } from '../lib/questHome';
 
 /** How long to wait for the saved trip before showing the quest anyway. */
@@ -35,6 +37,10 @@ export function HomeScreen() {
   }, [ready]);
 
   // Once a trip starts the planner is done with, so its end leads back to the map.
+  // The result stays drawn while it leaves.
+  const [result, setResult] = useState(lastResult);
+  if (lastResult && lastResult !== result) setResult(lastResult);
+
   const riding = trip !== null;
   useEffect(() => {
     if (riding) setPlanning(false);
@@ -56,70 +62,73 @@ export function HomeScreen() {
     setBadge(undefined);
   };
 
-  if (!ready && !waited) {
-    return (
-      <View style={[styles.center, { backgroundColor: p.bg }]}>
-        <ActivityIndicator color={p.ink} />
-      </View>
-    );
-  }
-
   // A trip, from planning to its result, has the screen to itself.
-  if (lastResult) {
-    return (
-      <TripResult
-        result={lastResult}
-        onDone={() => {
-          setEarned({ badges: lastResult.newBadges, level: lastResult.level?.to });
-          setTab('quest');
-          dismissResult();
-        }}
-        onPlan={() => {
-          setPlanning(true);
-          dismissResult();
-        }}
-      />
-    );
-  }
-  if (trip) return <RideView />;
-  if (planning) return <Planner collection={collection} onStart={start} onClose={() => setPlanning(false)} />;
+  const stage: HomeStage = !ready && !waited ? 'loading' : lastResult ? 'result' : trip ? 'ride' : planning ? 'planner' : 'home';
 
-  return (
-    <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      <View style={styles.fill}>
-        {tab === 'quest' ? (
-          <QuestHome
-            collection={collection}
-            onPlan={() => setPlanning(true)}
-            onProfile={() => choose('me')}
-            earned={earned}
-            onEarned={() => {
-              choose('me');
-              // A new level is at the top of Me, so no badge is opened over it.
-              if (earned?.level === undefined) setBadge(earned?.badges[0]);
-            }}
-            onEarnedGone={() => setEarned(null)}
-          />
-        ) : null}
-        {tab === 'buses' ? (
-          <View style={[styles.fill, { paddingTop: insets.top + 12 }]}>
-            <BusesPanel onSample={() => void startSample(Date.now())} />
-          </View>
-        ) : null}
-        {tab === 'saved' ? (
-          <View style={[styles.fill, { paddingTop: insets.top + 12 }]}>
-            <MyStopsPanel />
-          </View>
-        ) : null}
-        {tab === 'me' ? (
-          <View style={[styles.fill, { paddingTop: insets.top + 12 }]}>
-            <StatsPanel badge={badge} />
-          </View>
-        ) : null}
+  const panel = (shown: Tab) => {
+    if (shown === 'quest') {
+      return (
+        <QuestHome
+          collection={collection}
+          onPlan={() => setPlanning(true)}
+          onProfile={() => choose('me')}
+          earned={earned}
+          onEarned={() => {
+            choose('me');
+            // A new level is at the top of Me, so no badge is opened over it.
+            if (earned?.level === undefined) setBadge(earned?.badges[0]);
+          }}
+          onEarnedGone={() => setEarned(null)}
+        />
+      );
+    }
+    return (
+      <View style={[styles.fill, { paddingTop: insets.top + 12, backgroundColor: p.bg }]}>
+        {shown === 'buses' ? <BusesPanel onSample={() => void startSample(Date.now())} /> : null}
+        {shown === 'saved' ? <MyStopsPanel /> : null}
+        {shown === 'me' ? <StatsPanel badge={badge} /> : null}
       </View>
-      <TabBar tab={tab} onChange={choose} />
-    </View>
-  );
+    );
+  };
+
+  const screen = (shown: HomeStage) => {
+    switch (shown) {
+      case 'loading':
+        return (
+          <View style={[styles.center, { backgroundColor: p.bg }]}>
+            <ActivityIndicator color={p.ink} />
+          </View>
+        );
+      case 'result':
+        return result ? (
+          <TripResult
+            result={result}
+            onDone={() => {
+              setEarned({ badges: result.newBadges, level: result.level?.to });
+              setTab('quest');
+              dismissResult();
+            }}
+            onPlan={() => {
+              setPlanning(true);
+              dismissResult();
+            }}
+          />
+        ) : null;
+      case 'ride':
+        return <RideView />;
+      case 'planner':
+        return <Planner collection={collection} onStart={start} onClose={() => setPlanning(false)} />;
+      case 'home':
+        return (
+          <View style={[styles.fill, { backgroundColor: p.bg }]}>
+            <Stage id={tab} move={() => 'fade'} render={panel} />
+            <TabBar tab={tab} onChange={choose} />
+          </View>
+        );
+    }
+  };
+
+  return <Stage id={stage} move={homeMove} render={screen} />;
 }
 
 const styles = StyleSheet.create({

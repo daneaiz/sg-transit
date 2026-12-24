@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { planReward, theme } from '@transport/shared';
 import type { BusStop, Collection, PlaceResult, Point, TripPlan } from '@transport/shared';
 import { api } from '../../api';
@@ -11,9 +11,12 @@ import { questStore } from '../../hooks/useQuest';
 import { calmCase, createRequestGate, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
 import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
 import { AlertBanner } from '../AlertBanner';
+import { Appear, Reveal } from '../ui/Appear';
 import { BackLink, Button } from '../ui/Button';
 import { BusIcon, Icon } from '../ui/Icons';
 import { Note } from '../ui/Note';
+import { Press } from '../ui/Press';
+import { Stage } from '../ui/Stage';
 import { Text, TextInput } from '../ui/Text';
 import { PlanCard } from './PlanCard';
 import { PlanDetail } from './PlanDetail';
@@ -91,22 +94,23 @@ export function Planner({ collection, onStart, onClose }: Props) {
     if (!questStore.getTrip()) setStartFailed(true);
   };
 
-  if (chosen && place) {
-    return (
-      <PlanDetail
-        plan={chosen}
-        reward={planReward(chosen, collection)}
-        from={start ? placeName(start) : 'Your location'}
-        address={start ? null : address}
-        to={placeName(place)}
-        location={device && state === 'ask' ? 'granted' : state}
-        failed={startFailed}
-        onAllowLocation={() => void request()}
-        onBack={() => setChosen(null)}
-        onStart={() => void startTrip(chosen, placeName(place))}
-      />
-    );
-  }
+  // The trip opened stays drawn while its page leaves.
+  const [opened, setOpened] = useState<{ plan: TripPlan; to: PlaceResult } | null>(null);
+  if (chosen && place && opened?.plan !== chosen) setOpened({ plan: chosen, to: place });
+  const detail = () => (opened ? (
+    <PlanDetail
+      plan={opened.plan}
+      reward={planReward(opened.plan, collection)}
+      from={start ? placeName(start) : 'Your location'}
+      address={start ? null : address}
+      to={placeName(opened.to)}
+      location={device && state === 'ask' ? 'granted' : state}
+      failed={startFailed}
+      onAllowLocation={() => void request()}
+      onBack={() => setChosen(null)}
+      onStart={() => void startTrip(opened.plan, placeName(opened.to))}
+    />
+  ) : null);
 
   /** null: from where the phone is. */
   const pickStart = (pl: PlaceResult | null) => {
@@ -149,15 +153,16 @@ export function Planner({ collection, onStart, onClose }: Props) {
     return (
       <View style={styles.cards}>
         {search.plans.map((plan, i) => (
-          <PlanCard
-            key={i}
-            plan={plan}
-            collection={collection}
-            onPress={() => {
-              setStartFailed(false);
-              setChosen(plan);
-            }}
-          />
+          <Appear key={i} from={16} delay={Math.min(i, 5) * 50}>
+            <PlanCard
+              plan={plan}
+              collection={collection}
+              onPress={() => {
+                setStartFailed(false);
+                setChosen(plan);
+              }}
+            />
+          </Appear>
         ))}
       </View>
     );
@@ -167,8 +172,11 @@ export function Planner({ collection, onStart, onClose }: Props) {
   const cards = !choosingStart && place !== null && search.status === 'done' && search.plans.length > 0;
   const edge = cards ? 16 : 20;
 
-  return (
-    <View style={[styles.fill, { backgroundColor: cards ? p.page : p.bg }]}>
+  const list = () => (
+    <View style={[styles.fill, { backgroundColor: p.bg }]}>
+      <Reveal from={0} pointerEvents="none" style={StyleSheet.absoluteFill}>
+        {cards ? <View style={[styles.fill, { backgroundColor: p.page }]} /> : null}
+      </Reveal>
       <View style={{ paddingHorizontal: edge }}>
         <BackLink label="Quest" onPress={onClose} />
         <View style={[styles.box, cards ? { backgroundColor: p.card, boxShadow: `0 1px 0 ${p.edge}` } : { backgroundColor: p.panel }]}>
@@ -217,13 +225,21 @@ export function Planner({ collection, onStart, onClose }: Props) {
       </ScrollView>
     </View>
   );
+
+  return (
+    <Stage
+      id={chosen && place ? 'detail' : 'list'}
+      move={(_, to) => (to === 'detail' ? 'push' : 'pop')}
+      render={(shown) => (shown === 'detail' ? detail() : list())}
+    />
+  );
 }
 
 /** Where the trip starts. A tap changes it. */
 function Start({ name, detail, onChange }: { name: string; detail: string | null; onChange(): void }) {
   const p = usePalette();
   return (
-    <Pressable
+    <Press
       onPress={onChange}
       accessibilityRole="button"
       accessibilityLabel={`From: ${name}${detail ? `, ${detail}` : ''}. Change`}
@@ -234,14 +250,14 @@ function Start({ name, detail, onChange }: { name: string; detail: string | null
         {detail ? <Text style={{ color: p.mute, fontSize: 15 }} numberOfLines={1}>{detail}</Text> : null}
       </View>
       <Text style={[styles.change, { color: p.mute }]}>Change</Text>
-    </Pressable>
+    </Press>
   );
 }
 
 function Picked({ label, name, onClear }: { label: string; name: string; onClear(): void }) {
   const p = usePalette();
   return (
-    <Pressable
+    <Press
       onPress={onClear}
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${name}. Change`}
@@ -249,7 +265,7 @@ function Picked({ label, name, onClear }: { label: string; name: string; onClear
     >
       <Text style={[styles.lineText, styles.pickedName, { color: p.ink }]} numberOfLines={1}>{name}</Text>
       <Icon name="x" size={20} color={p.mute} />
-    </Pressable>
+    </Press>
   );
 }
 
@@ -282,12 +298,12 @@ function Result({ title, detail, onPress, onBuses }: {
   const p = usePalette();
   return (
     <View style={[styles.row, { borderBottomColor: p.line }]}>
-      <Pressable onPress={onPress} accessibilityRole="button" style={styles.rowMain}>
+      <Press onPress={onPress} accessibilityRole="button" style={styles.rowMain}>
         <Text style={[styles.rowTitle, { color: p.ink }]}>{title}</Text>
         <Text style={{ color: p.mute, fontSize: 15 }}>{detail}</Text>
-      </Pressable>
+      </Press>
       {onBuses ? (
-        <Pressable
+        <Press
           onPress={onBuses}
           accessibilityRole="button"
           accessibilityLabel={`Buses at ${title}`}
@@ -295,7 +311,7 @@ function Result({ title, detail, onPress, onBuses }: {
         >
           <BusIcon size={20} color={p.ink} />
           <Text style={[styles.busesText, { color: p.ink }]}>Buses</Text>
-        </Pressable>
+        </Press>
       ) : null}
     </View>
   );

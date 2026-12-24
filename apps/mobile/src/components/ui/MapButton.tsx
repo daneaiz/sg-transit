@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { theme } from '@transport/shared';
+import { Press } from './Press';
 
 const l = theme.light;
 
@@ -14,9 +15,9 @@ export function MapButton({ label, faint, under, onPress, children }: {
   label: string; faint?: boolean; under?: boolean; onPress(): void; children: ReactNode;
 }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[styles.button, under && styles.under]}>
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[styles.button, under && styles.under]}>
       <View style={faint && styles.faint}>{children}</View>
-    </Pressable>
+    </Press>
   );
 }
 

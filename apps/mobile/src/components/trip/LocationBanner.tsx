@@ -1,10 +1,11 @@
 import { openSettings } from '../../lib/openSettings';
 import type { LocationState } from '../../lib/tripLocation';
+import { Fold } from '../ui/Fold';
 import { TripNotice } from './TripNotice';
 
 /** Asks for the location a trip needs. Nothing once it is allowed. */
 export function LocationBanner({ state, onAllow }: { state: LocationState; onAllow(): void }) {
-  if (state === 'granted' || state === 'unknown') return null;
+  if (state === 'granted' || state === 'unknown') return <Fold>{null}</Fold>;
   const { message, action, onPress } = {
     ask: {
       message:
@@ -19,5 +20,5 @@ export function LocationBanner({ state, onAllow }: { state: LocationState; onAll
       onPress: openSettings,
     },
   }[state];
-  return <TripNotice message={message} action={action} onPress={onPress} />;
+  return <Fold><TripNotice message={message} action={action} onPress={onPress} /></Fold>;
 }

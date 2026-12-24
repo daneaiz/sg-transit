@@ -1,17 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ComponentProps, ComponentType } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 import { findStop, inSingapore, nearestStops, stops, type Point } from '@transport/shared';
 import { usePalette } from '../hooks/usePalette';
 import { inExpoGo } from '../lib/expoGo';
+import { MOVE_MS, SETTLE } from '../lib/motion';
 import { openSettings } from '../lib/openSettings';
 import { getStopsView, setStopsView, type StopsView } from '../lib/stopsView';
 import type { LocationState } from '../lib/tripLocation';
 import { StopCard } from './StopCard';
 import type StopMapType from './StopMap';
+import { Appear } from './ui/Appear';
 import { Button } from './ui/Button';
 import { Note } from './ui/Note';
 import { PulseDot } from './ui/PulseDot';
+import { Press } from './ui/Press';
 import { Text } from './ui/Text';
 
 const StopMap: ComponentType<ComponentProps<typeof StopMapType>> | null = inExpoGo
@@ -41,6 +44,13 @@ type Props = {
 export function StopSections({ from, location, onAllow, refreshToken }: Props) {
   const p = usePalette();
   const [view, setShown] = useState(getStopsView);
+  const [width, setWidth] = useState(0);
+  const at = VIEWS.findIndex((v) => v.key === view);
+  const [slide] = useState(() => new Animated.Value(at));
+  useEffect(() => {
+    Animated.timing(slide, { toValue: at, duration: MOVE_MS, easing: SETTLE, useNativeDriver: true }).start();
+  }, [slide, at]);
+  const translateX = slide.interpolate({ inputRange: [0, 1], outputRange: [0, width / VIEWS.length] });
 
   const choose = (next: StopsView) => {
     setStopsView(next);
@@ -49,22 +59,25 @@ export function StopSections({ from, location, onAllow, refreshToken }: Props) {
 
   return (
     <View>
-      <View accessibilityRole="tablist" style={styles.tabs}>
+      <View accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={styles.tabs}>
         {VIEWS.map(({ key, label }) => (
-          <Pressable
+          <Press
             key={key}
             onPress={() => choose(key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: key === view }}
-            style={[styles.tab, key === view && { borderBottomColor: p.ink }]}
+            style={styles.tab}
           >
             <Text style={[styles.tabText, { color: key === view ? p.ink : p.mute, fontWeight: key === view ? '700' : '500' }]}>{label}</Text>
-          </Pressable>
+          </Press>
         ))}
+        <Animated.View style={[styles.line, { backgroundColor: p.ink, transform: [{ translateX }] }]} />
       </View>
       {/* Only the chosen view is mounted, so the others stop polling. */}
-      {view === 'nearby' ? <NearbyStops from={from} location={location} onAllow={onAllow} refreshToken={refreshToken} /> : null}
-      {view === 'map' ? <MapView refreshToken={refreshToken} /> : null}
+      <Appear key={view} from={0}>
+        {view === 'nearby' ? <NearbyStops from={from} location={location} onAllow={onAllow} refreshToken={refreshToken} />
+          : <MapView refreshToken={refreshToken} />}
+      </Appear>
     </View>
   );
 }
@@ -92,7 +105,7 @@ export function NearbyStops({ from, location, onAllow, refreshToken, titled }: P
     );
   }
   return (
-    <View>
+    <Appear>
       {titled ? (
         <View style={styles.heading}>
           <PulseDot />
@@ -102,10 +115,10 @@ export function NearbyStops({ from, location, onAllow, refreshToken, titled }: P
       {(all ? near : near.slice(0, NEAR_FEW)).map((s) => (
         <StopCard key={s.code} stop={s} km={s.km} refreshToken={refreshToken} />
       ))}
-      <Pressable onPress={() => setAll(!all)} accessibilityRole="button" style={styles.more}>
+      <Press onPress={() => setAll(!all)} accessibilityRole="button" style={styles.more}>
         <Text style={[styles.moreText, { color: p.ink }]}>{all ? 'Show fewer stops' : 'Show more stops'}</Text>
-      </Pressable>
-    </View>
+      </Press>
+    </Appear>
   );
 }
 
@@ -118,7 +131,7 @@ function MapView({ refreshToken }: { refreshToken: number }) {
         <StopMap selected={code} onSelect={setCode} />
       </View>
       {code ? (
-        <StopCard key={code} code={code} stop={findStop(stops, code)} refreshToken={refreshToken} />
+        <Appear key={code}><StopCard code={code} stop={findStop(stops, code)} refreshToken={refreshToken} /></Appear>
       ) : (
         <Note text="Zoom in and tap a stop to see its buses." />
       )}
@@ -128,7 +141,8 @@ function MapView({ refreshToken }: { refreshToken: number }) {
 
 const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', marginHorizontal: 20 },
-  tab: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  tab: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingBottom: 3 },
+  line: { position: 'absolute', left: 0, bottom: 0, width: `${100 / VIEWS.length}%`, height: 3 },
   tabText: { fontSize: 16 },
   off: { marginTop: 20, marginBottom: 24 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingHorizontal: 24 },

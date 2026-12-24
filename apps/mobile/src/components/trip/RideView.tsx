@@ -1,7 +1,7 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   boardingStep, directionStep, etaLabel, isRide, lineColor, mergeServices, otherWay, pointAtKm, stopServices, theme,
@@ -21,9 +21,12 @@ import {
 } from '../../lib/rideView';
 import { timesGrey } from '../../lib/stopView';
 import { legLabel } from '../../lib/tripPlanner';
+import { Appear, Reveal } from '../ui/Appear';
 import { Button } from '../ui/Button';
+import { Fold } from '../ui/Fold';
 import { Icon } from '../ui/Icons';
 import { LegPlate } from '../ui/Plate';
+import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 import { Time } from '../ui/Time';
 import { BoardButton } from './BoardButton';
@@ -55,7 +58,10 @@ const waitingVehicle = (t: ActiveTrip) => t.plan.legs[t.leg].mode !== 'walk' && 
 export function RideView() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { trip, collection, dispatch, lastToast, clearToast } = useQuest();
+  const { trip: live, collection, dispatch, lastToast, clearToast } = useQuest();
+  // Once it ends, the trip stays drawn while this screen leaves.
+  const [trip, setTrip] = useState(live);
+  if (live && live !== trip) setTrip(live);
   // Every time on this screen comes from the trip's clock: virtual time throughout a sample trip.
   const sample = trip?.sample === true;
   const { now: clockNow } = useTripClock(trip);
@@ -208,7 +214,7 @@ export function RideView() {
           {leg.mode === 'walk' ? null : (
             <Text style={[styles.towards, { color: p.mute }]} numberOfLines={1}>to {leg.towards}</Text>
           )}
-          <Pressable
+          <Press
             onPress={() => { setMenu(false); setBuses(buses === 'open' ? 'closing' : 'open'); }}
             accessibilityRole="button"
             accessibilityLabel="Other buses"
@@ -216,30 +222,32 @@ export function RideView() {
             style={[styles.search, { backgroundColor: p.panel }]}
           >
             <Icon name="search" size={21} color={p.ink} />
-          </Pressable>
-          <Pressable
+          </Press>
+          <Press
             onPress={() => setMenu(!menu)}
             accessibilityRole="button"
             accessibilityLabel="Trip menu"
             style={styles.menuButton}
           >
             <Icon name="more-horizontal" size={24} color={p.ink} />
-          </Pressable>
+          </Press>
         </View>
-        <Text accessibilityRole="header" style={[styles.next, { color: p.ink }]} numberOfLines={1}>{summary.nextName}</Text>
+        <Appear key={summary.nextName} from={10}>
+          <Text accessibilityRole="header" style={[styles.next, { color: p.ink }]} numberOfLines={1}>{summary.nextName}</Text>
+        </Appear>
         <View style={styles.headerRow}>
           <Text style={[styles.nextLabel, { color: p.mute }]}>{summary.nextLabel}{sample ? ', sample trip' : ''}</Text>
           {waitingFor
             ? <BoardTime service={leg.service} code={waitingFor} />
             : <Text style={[styles.soFar, { color: p.ink }]}>{summary.pointsSoFar} XP so far</Text>}
         </View>
-        {menu ? (
+        <Reveal from={-6} style={styles.menuPlace}>{menu ? (
           <View style={[styles.menu, { backgroundColor: p.card, borderColor: p.line }]}>
             <MenuItem label="Stats" onPress={() => { setMenu(false); router.push('/stats'); }} />
             {/* A ride with no destination has its own buttons to end it. */}
             {ride ? null : <MenuItem label="End trip here" onPress={() => { setMenu(false); endHere(); }} />}
           </View>
-        ) : null}
+        ) : null}</Reveal>
       </View>
 
       {/* Below the header, over the top of the map: the header sits above everything else (zIndex 2). */}
@@ -270,7 +278,7 @@ export function RideView() {
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + 10 }]}>
         {sample ? null : <LocationBanner state={boardGate.noFixes ? 'denied' : state} onAllow={location.request} />}
-        {notice ? <TripNotice {...notice} onPress={() => void goOtherWay()} /> : null}
+        <Fold>{notice ? <TripNotice {...notice} onPress={() => void goOtherWay()} /> : null}</Fold>
         {/* The banner says so too, unless the trip started without location and has it now. */}
         {trip.noPoints && state === 'granted' && !boardGate.noFixes
           ? <Text style={[styles.hint, styles.noPoints, { color: p.mute }]}>Location was off, so this trip earns no XP.</Text>
@@ -288,7 +296,7 @@ export function RideView() {
           </>
         ) : null}
         {buttons.riding ? (
-          <>
+          <Appear from={12}>
             {ride ? (
               <>
                 <Button label={finding ? 'Finding your stop…' : 'I got off'} disabled={finding} onPress={endHere} />
@@ -308,7 +316,7 @@ export function RideView() {
               />
             ) : null}
             {__DEV__ ? <Button plain label="Fast-forward" onPress={() => void dispatch({ type: 'devAdvance' })} /> : null}
-          </>
+          </Appear>
         ) : null}
       </View>
 
@@ -336,9 +344,9 @@ function BoardTime({ service, code }: { service: string; code: string }) {
 function MenuItem({ label, onPress }: { label: string; onPress(): void }) {
   const p = usePalette();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={styles.menuItem}>
+    <Press onPress={onPress} accessibilityRole="button" style={styles.menuItem}>
       <Text style={[styles.menuText, { color: p.ink }]}>{label}</Text>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -354,8 +362,9 @@ const styles = StyleSheet.create({
   soFar: { fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
   search: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   menuButton: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
+  menuPlace: { position: 'absolute', top: 50, right: 16 },
   menu: {
-    position: 'absolute', top: 50, right: 16, minWidth: 170, paddingVertical: 4, borderWidth: 1, borderRadius: theme.radius,
+    minWidth: 170, paddingVertical: 4, borderWidth: 1, borderRadius: theme.radius,
     elevation: 4, boxShadow: '0 4px 14px #15223826',
   },
   menuItem: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 16 },

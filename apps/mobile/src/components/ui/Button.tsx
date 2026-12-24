@@ -1,9 +1,10 @@
 import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import { Icon } from './Icons';
+import { Press } from './Press';
 import { Text } from './Text';
 
 type Props = {
@@ -22,7 +23,8 @@ export function Button({ label, onPress, disabled, plain, small, icon }: Props) 
   const p = usePalette();
   const ink = disabled ? p.mute : plain ? p.ink : p.onButton;
   return (
-    <Pressable
+    <Press
+      sinks={!plain}
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
@@ -36,7 +38,7 @@ export function Button({ label, onPress, disabled, plain, small, icon }: Props) 
     >
       {icon ? <Icon name={icon} color={ink} /> : null}
       <Text style={[styles.label, (plain || small) && styles.smallLabel, { color: ink }]}>{label}</Text>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -46,10 +48,10 @@ export function BackLink({ label, onPress }: { label: string; onPress(): void })
   const insets = useSafeAreaInsets();
   return (
     <View style={{ paddingTop: insets.top + 4 }}>
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Back to ${label}`} hitSlop={8} style={styles.back}>
+      <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={`Back to ${label}`} hitSlop={8} style={styles.back}>
         <Icon name="chevron-left" size={24} color={p.ink} />
         <Text style={[styles.backText, { color: p.ink }]}>{label}</Text>
-      </Pressable>
+      </Press>
     </View>
   );
 }

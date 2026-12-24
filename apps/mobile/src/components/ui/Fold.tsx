@@ -1,0 +1,40 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { MOVE_MS, SETTLE } from '../../lib/motion';
+
+/** Makes room for its content when it is given some, and closes up when that becomes null, so what is around it glides. */
+export function Fold({ children }: { children: ReactNode | null }) {
+  const still = useReducedMotion();
+  const shown = children !== null;
+  const [open] = useState(() => new Animated.Value(0));
+  const [height, setHeight] = useState(0);
+  const measured = height > 0;
+  // What was there stays while it folds away.
+  const [kept, setKept] = useState(children);
+  if (shown && kept !== children) setKept(children);
+  useEffect(() => {
+    if (!measured) return;
+    // Its height moves what is around it, which the native driver cannot do.
+    const run = Animated.timing(open, { toValue: shown ? 1 : 0, duration: still ? 0 : MOVE_MS, easing: SETTLE, useNativeDriver: false });
+    run.start(({ finished }) => {
+      if (finished && !shown) setKept(null);
+    });
+    return () => run.stop();
+  }, [open, shown, measured, still]);
+  if (kept === null) return null;
+  return (
+    <Animated.View
+      pointerEvents={shown ? 'auto' : 'none'}
+      style={[styles.fold, { opacity: open, height: open.interpolate({ inputRange: [0, 1], outputRange: [0, height] }) }]}
+    >
+      <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={styles.content}>{kept}</View>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fold: { overflow: 'hidden' },
+  // Keeps its own height however far it is folded.
+  content: { flexShrink: 0 },
+});

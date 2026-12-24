@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { formatKm, mergeServices, stopServices, stops } from '@transport/shared';
 import type { BusStop } from '@transport/shared';
 import { useArrivals } from '../hooks/useArrivals';
@@ -10,8 +10,10 @@ import { usePins } from '../hooks/usePins';
 import { nextPerService } from '../lib/nextPerService';
 import { pinnedFirst } from '../lib/pins';
 import { couldntUpdateLabel, rowLabels, stopTitle, timesGrey } from '../lib/stopView';
+import { Appear } from './ui/Appear';
 import { PinIcon } from './ui/Icons';
 import { Plate } from './ui/Plate';
+import { Press } from './ui/Press';
 import { Text } from './ui/Text';
 import { Time } from './ui/Time';
 
@@ -49,7 +51,7 @@ export function StopCard({
   const message = data ? 'No buses due right now' : error ? "Couldn't load arrivals." : 'Loading…';
 
   return (
-    <Pressable
+    <Press
       onPress={() => router.push(`/stop/${code}`)}
       accessibilityRole="button"
       accessibilityLabel={`${title}, stop ${code}${km !== undefined ? `, ${formatKm(km)} away` : ''}. ${spoken || message}`}
@@ -63,7 +65,7 @@ export function StopCard({
       </View>
       {next.length > 0 ? (
         // Runs to the screen edges, so a cut-off number shows there is more to swipe to.
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.times}>
+        <Appear from={4} style={styles.strip}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.times}>
           {next.map((n) => (
             <BusTime
               key={labels[n.index].key}
@@ -74,7 +76,7 @@ export function StopCard({
               grey={grey}
             />
           ))}
-        </ScrollView>
+        </ScrollView></Appear>
       ) : (
         <Text style={[styles.message, { color: p.mute }]}>{message}</Text>
       )}
@@ -82,7 +84,7 @@ export function StopCard({
         <Text style={{ color: p.mute, fontSize: 14 }}>{couldntUpdateLabel(now, lastSuccess)}</Text>
       ) : null}
       <View style={[styles.rule, { backgroundColor: p.line }]} />
-    </Pressable>
+    </Press>
   );
 }
 

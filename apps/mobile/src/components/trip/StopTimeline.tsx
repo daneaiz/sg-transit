@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-nat
 import { theme } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import type { TimelineStop } from '../../lib/rideView';
+import { Appear, Pop } from '../ui/Appear';
 import { Icon } from '../ui/Icons';
 import { Text } from '../ui/Text';
 
@@ -45,12 +46,14 @@ export function StopTimeline({ stops, color, riding = false, earning = true }: P
             <View style={styles.rail}>
               {i > 0 ? <View style={[styles.above, { backgroundColor: reached ? color : p.line }]} /> : null}
               {i < stops.length - 1 ? <View style={[styles.below, { backgroundColor: riding && s.passed ? color : p.line }]} /> : null}
-              <View
-                style={[
-                  styles.dot,
-                  { borderColor: reached || s.current ? p.ink : p.mute, backgroundColor: lit ? theme.accent : p.bg },
-                ]}
-              />
+              <Pop on={lit} by={1.7}>
+                <View
+                  style={[
+                    styles.dot,
+                    { borderColor: reached || s.current ? p.ink : p.mute, backgroundColor: lit ? theme.accent : p.bg },
+                  ]}
+                />
+              </Pop>
             </View>
             <Text
               style={[styles.name, { color: s.passed ? p.mute : p.ink, fontWeight: s.current ? '700' : '500' }]}
@@ -59,10 +62,10 @@ export function StopTimeline({ stops, color, riding = false, earning = true }: P
               {s.name}
             </Text>
             {lit ? (
-              <View accessible accessibilityLabel={`Lit, ${s.code}`} style={styles.lit}>
+              <Appear from={0}><View accessible accessibilityLabel={`Lit, ${s.code}`} style={styles.lit}>
                 <Icon name="check" size={18} color={theme.done} />
                 <Text style={[styles.label, { color: p.mute }]}>{s.code}</Text>
-              </View>
+              </View></Appear>
             ) : s.isNew ? <Text style={[styles.label, { color: p.mute }]}>New</Text> : null}
           </View>
         );

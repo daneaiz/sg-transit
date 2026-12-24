@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { chooseEmoji, useEmoji } from '../hooks/useEmoji';
 import { usePalette } from '../hooks/usePalette';
 import { EMOJIS } from '../lib/emoji';
 import { tick } from '../lib/haptics';
 import { Drawer } from './ui/Drawer';
 import { Emoji } from './ui/Emoji';
+import { Press } from './ui/Press';
 import { Text } from './ui/Text';
 
 const SIZE = 54;
@@ -25,7 +26,8 @@ export function EmojiPicker({ onClose }: { onClose(): void }) {
       <ScrollView style={styles.scroll} contentContainerStyle={styles.grid}>
         {EMOJIS.map(({ emoji, name }) => (
           <View key={emoji} style={styles.cell}>
-            <Pressable
+            <Press
+              sinks
               onPress={() => {
                 chooseEmoji(emoji);
                 tick();
@@ -37,7 +39,7 @@ export function EmojiPicker({ onClose }: { onClose(): void }) {
               style={[styles.choice, emoji === mine && { borderColor: p.ink, backgroundColor: p.panel }]}
             >
               <Emoji emoji={emoji} size={SIZE - 6} />
-            </Pressable>
+            </Press>
           </View>
         ))}
       </ScrollView>

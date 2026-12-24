@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { usePalette } from '../../hooks/usePalette';
+import { Appear } from './Appear';
 import { Text } from './Text';
 
 /** What an empty or failed list says instead, and what to do about it. */
@@ -12,11 +13,11 @@ export function Note({ title, text, boxed, children }: {
 }) {
   const p = usePalette();
   return (
-    <View style={[styles.note, boxed && [styles.boxed, { borderColor: p.line }]]}>
+    <Appear style={[styles.note, boxed && [styles.boxed, { borderColor: p.line }]]}>
       {title ? <Text accessibilityRole="header" style={[styles.title, boxed && styles.centred, { color: p.ink }]}>{title}</Text> : null}
       {text ? <Text style={[styles.text, boxed && styles.centred, { color: p.mute }]}>{text}</Text> : null}
       {children ? <View style={styles.action}>{children}</View> : null}
-    </View>
+    </Appear>
   );
 }
 

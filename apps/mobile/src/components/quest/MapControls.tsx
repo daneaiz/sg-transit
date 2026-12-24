@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, StyleSheet, View } from 'react-native';
 import { theme, type Point } from '@transport/shared';
 import { openSettings } from '../../lib/openSettings';
 import type { LocationState } from '../../lib/tripLocation';
+import { MOVE_MS, SETTLE } from '../../lib/motion';
+import { Reveal } from '../ui/Appear';
 import { Icon } from '../ui/Icons';
 import { MapButton, MapButtons } from '../ui/MapButton';
 import { MapCredit } from '../ui/MapCredit';
+import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 
 const NOTE_MS = 5000;
@@ -52,11 +55,18 @@ export function MapControls({ me, location, onLocate, onNear, onIsland }: Props)
   };
 
   const note = off ? 'See nearby stops and side quests' : lost && !me ? "Can't find you right now. Try again." : null;
-  const lift = note ? BAR : 0;
+  const barred = note !== null;
+  const [up] = useState(() => new Animated.Value(barred ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(up, { toValue: barred ? 1 : 0, duration: MOVE_MS, easing: SETTLE, useNativeDriver: true }).start();
+  }, [up, barred]);
+  const translateY = up.interpolate({ inputRange: [0, 1], outputRange: [0, -BAR - 4] });
   return (
     <>
-      <MapCredit bottom={SHEET + 6 + lift} />
-      <View pointerEvents="box-none" style={[styles.controls, { bottom: (note ? SHEET + 16 : SHEET + 12) + lift }]}>
+      {/* Moves up to make way for the bar. */}
+      <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { transform: [{ translateY }] }]}>
+      <MapCredit bottom={SHEET + 6} />
+      <View pointerEvents="box-none" style={styles.controls}>
         <MapButtons>
           <MapButton label={off ? 'Near me. Location is off' : 'Near me'} faint={off} onPress={() => void near()}>
             {finding ? <ActivityIndicator color={theme.map.ink} /> : <Icon name="crosshair" color={theme.map.ink} />}
@@ -66,20 +76,21 @@ export function MapControls({ me, location, onLocate, onNear, onIsland }: Props)
           </MapButton>
         </MapButtons>
       </View>
-      {note ? (
+      </Animated.View>
+      <Reveal from={BAR} style={styles.barPlace}>{note ? (
         <View accessibilityLiveRegion="polite" style={styles.bar}>
           <Text style={styles.note} numberOfLines={1} adjustsFontSizeToFit>{note}</Text>
           {off ? (
-            <Pressable
+            <Press
               onPress={() => void near()}
               accessibilityRole="button"
               style={styles.action}
             >
               <Text style={styles.actionText}>Turn on location</Text>
-            </Pressable>
+            </Press>
           ) : null}
         </View>
-      ) : null}
+      ) : null}</Reveal>
     </>
   );
 }
@@ -91,10 +102,11 @@ const BAR = 48;
 
 const l = theme.light;
 const styles = StyleSheet.create({
-  controls: { position: 'absolute', right: 16 },
+  controls: { position: 'absolute', right: 16, bottom: SHEET + 12 },
+  barPlace: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   // Edge to edge, and on behind the sheet's rounded top.
   bar: {
-    position: 'absolute', left: 0, right: 0, bottom: 0, height: BAR + SHEET, paddingHorizontal: 16, paddingBottom: SHEET,
+    height: BAR + SHEET, paddingHorizontal: 16, paddingBottom: SHEET,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
     borderTopLeftRadius: 16, borderTopRightRadius: 16, backgroundColor: l.mute,
   },

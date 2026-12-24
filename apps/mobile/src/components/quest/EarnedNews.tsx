@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { theme } from '@transport/shared';
+import { MOVE_MS, SETTLE } from '../../lib/motion';
 import { earnedNews, type Earned } from '../../lib/questHome';
 import { BadgeIcon } from '../trip/BadgeGrid';
+import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 
 /** Long enough to read, then it leaves by itself. */
@@ -14,27 +16,27 @@ type Props = { earned: Earned; /** The XP held now. */ points: number; onPress()
 /** Says what level and badges the last trip earned, over the map. */
 export function EarnedNews({ earned, points, onPress, onGone }: Props) {
   const still = useReducedMotion();
-  const [shown] = useState(() => new Animated.Value(still ? 1 : 0));
+  const [shown] = useState(() => new Animated.Value(0));
   const gone = useRef(onGone);
   useEffect(() => {
     gone.current = onGone;
   });
   useEffect(() => {
     const move = (toValue: number, delay = 0) =>
-      Animated.timing(shown, { toValue, delay, duration: still ? 0 : 260, useNativeDriver: true });
+      Animated.timing(shown, { toValue, delay, duration: MOVE_MS, easing: SETTLE, useNativeDriver: true });
     const run = Animated.sequence([move(1), move(0, STAY_MS)]);
     run.start(({ finished }) => {
       if (finished) gone.current();
     });
     return () => run.stop();
-  }, [shown, still]);
+  }, [shown]);
 
   const news = earnedNews(earned, points);
   if (!news) return null;
-  const drop = shown.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] });
+  const drop = shown.interpolate({ inputRange: [0, 1], outputRange: [still ? 0 : -24, 0] });
   return (
     <Animated.View style={{ opacity: shown, transform: [{ translateY: drop }] }}>
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLiveRegion="polite" style={styles.news}>
+      <Press sinks onPress={onPress} accessibilityRole="button" accessibilityLiveRegion="polite" style={styles.news}>
         {earned.level === undefined ? <BadgeIcon id={earned.badges[0]} size={46} plain /> : (
           <View style={styles.level}><Text style={styles.levelText}>{earned.level}</Text></View>
         )}
@@ -42,7 +44,7 @@ export function EarnedNews({ earned, points, onPress, onGone }: Props) {
           <Text style={styles.title}>{news.title}</Text>
           <Text style={styles.text}>{news.text}</Text>
         </View>
-      </Pressable>
+      </Press>
     </Animated.View>
   );
 }

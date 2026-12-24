@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   LEVEL_SIZE, inSingapore, levelOf, mergeServices, nearestStops, stations, stopServices, stops, theme, type Collection, type Point,
@@ -16,9 +16,12 @@ import { inExpoGo } from '../../lib/expoGo';
 import { litStations, litStops, nextGoal, shortCount, sideQuests, type Earned, type SideQuest } from '../../lib/questHome';
 import { timesGrey } from '../../lib/stopView';
 import { AlertBanner } from '../AlertBanner';
+import { Reveal } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { Emoji } from '../ui/Emoji';
 import { BusIcon, Icon, TrainIcon } from '../ui/Icons';
+import { Press } from '../ui/Press';
+import { LevelBar } from '../ui/Progress';
 import { Text } from '../ui/Text';
 import { EarnedNews } from './EarnedNews';
 import { SideQuests } from './SideQuests';
@@ -103,12 +106,12 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
               icon={<TrainIcon size={20} color={l.ink} />}
             />
           </View>
-          {tip.open ? (
-            <View pointerEvents="none" style={[styles.tip, { top: insets.top + 8 + BAR_HEIGHT + 9 }]}>
+          <Reveal pointerEvents="none" from={-6} style={[styles.tipPlace, { top: insets.top + 8 + BAR_HEIGHT + 9 }]}>{tip.open ? (
+            <View style={styles.tip}>
               <View style={[styles.tipArrow, { right: barWidth - tip.open.middle - 5 }]} />
               <Text accessibilityLiveRegion="polite" style={styles.tipText}>{tip.open.text}</Text>
             </View>
-          ) : null}
+          ) : null}</Reveal>
         </View>
         {earned ? (
           <View style={[styles.news, { top: insets.top + 8 + BAR_HEIGHT + 10 }]}>
@@ -120,7 +123,7 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
       <View style={[styles.sheet, { backgroundColor: p.bg }]}>
         <AlertBanner />
         <Button label="Where to?" icon="search" onPress={onPlan} />
-        <Pressable
+        <Press
           onPress={() => setDrawer(true)}
           accessibilityRole="button"
           accessibilityLabel={`Side quests, ${sideNote}`}
@@ -131,7 +134,7 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
             <Text style={[styles.sideCount, { color: p.mute }]}>{sideNote}</Text>
             <View style={styles.sideArrow}><Icon name="chevron-right" size={16} color={p.mute} /></View>
           </View>
-        </Pressable>
+        </Press>
         <View accessible style={[styles.goal, { borderTopColor: p.line }]}>
           <Icon name="award" color={p.ink} />
           <Text style={[styles.goalText, { color: p.mute }]}>
@@ -162,7 +165,7 @@ function LevelStat({ points, narrow, onPress }: { points: number; narrow: boolea
   const { level, into, toNext } = levelOf(points);
   const emoji = useEmoji();
   return (
-    <Pressable
+    <Press
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`Level ${level}, ${points} XP. ${toNext} XP to level ${level + 1}`}
@@ -177,11 +180,9 @@ function LevelStat({ points, narrow, onPress }: { points: number; narrow: boolea
       </View>
       <View style={styles.progress}>
         <Text style={styles.xp} numberOfLines={1}>{narrow ? into : `${into}/${LEVEL_SIZE}`} XP</Text>
-        <View style={styles.bar}>
-          <View style={[styles.barFill, { width: `${(into / LEVEL_SIZE) * 100}%` }]} />
-        </View>
+        <LevelBar share={into / LEVEL_SIZE} color={l.ink} track={l.line} />
       </View>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -221,7 +222,7 @@ function CountStat({ count, total, noun, tip, narrow, icon }: {
   const [middle, setMiddle] = useState(0);
   const text = `${count.toLocaleString('en-SG')}/${total.toLocaleString('en-SG')} ${noun}`;
   return (
-    <Pressable
+    <Press
       onLayout={(e) => setMiddle(e.nativeEvent.layout.x + e.nativeEvent.layout.width / 2)}
       onPress={() => tip.toggle({ noun, text, middle })}
       accessibilityRole="button"
@@ -230,7 +231,7 @@ function CountStat({ count, total, noun, tip, narrow, icon }: {
     >
       {icon}
       <Text style={styles.statText}>{narrow ? shortCount(count) : count.toLocaleString('en-SG')}</Text>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -276,11 +277,10 @@ const styles = StyleSheet.create({
   levelText: { color: l.bg, fontSize: 12, lineHeight: 15, fontWeight: '700' },
   progress: { flex: 1, gap: 6 },
   xp: { color: l.mute, fontSize: 14, fontWeight: '500', fontVariant: ['tabular-nums'] },
-  bar: { height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: l.line },
-  barFill: { height: '100%', borderRadius: 3, backgroundColor: l.ink },
   count: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 12, borderLeftWidth: 1, borderLeftColor: l.line },
   countNarrow: { paddingHorizontal: 8 },
-  tip: { position: 'absolute', right: EDGE, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 6, backgroundColor: l.ink },
+  tipPlace: { position: 'absolute', right: EDGE },
+  tip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 6, backgroundColor: l.ink },
   tipArrow: { position: 'absolute', top: -4, width: 10, height: 10, backgroundColor: l.ink, transform: [{ rotate: '45deg' }] },
   tipText: { color: '#fff', fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
   // Its rounded top overlaps the map.

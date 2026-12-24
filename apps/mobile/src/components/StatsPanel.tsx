@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LEVEL_SIZE, levelOf, type TripLogEntry } from '@transport/shared';
 import { useEmoji } from '../hooks/useEmoji';
@@ -11,6 +11,8 @@ import { BadgeGrid } from './trip/BadgeGrid';
 import { Emoji } from './ui/Emoji';
 import { Icon } from './ui/Icons';
 import { Note } from './ui/Note';
+import { Press } from './ui/Press';
+import { LevelBar } from './ui/Progress';
 import { Text } from './ui/Text';
 
 /** The rider's emoji, level, badges and trip log. */
@@ -40,12 +42,12 @@ export function StatsPanel({ badge }: { /** The id of a badge to open at once. *
       ListHeaderComponent={
         <View>
           <View style={styles.profile}>
-            <Pressable onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel="Change your emoji">
+            <Press sinks onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel="Change your emoji">
               <Emoji emoji={emoji} size={76} ground={p.panel} />
               <View style={[styles.edit, { borderColor: p.bg, backgroundColor: p.button }]}>
                 <Icon name="edit-2" size={12} color={p.onButton} />
               </View>
-            </Pressable>
+            </Press>
             <View style={styles.levelSide}>
               <View style={styles.levelRow}>
                 <Text accessibilityRole="header" style={[styles.level, { color: p.ink }]}>Level {level}</Text>
@@ -54,9 +56,9 @@ export function StatsPanel({ badge }: { /** The id of a badge to open at once. *
               <View
                 accessibilityRole="progressbar"
                 accessibilityValue={{ min: 0, max: LEVEL_SIZE, now: into }}
-                style={[styles.bar, { backgroundColor: p.line }]}
+                style={styles.bar}
               >
-                <View style={[styles.fill, { width: `${(into / LEVEL_SIZE) * 100}%`, backgroundColor: p.ink }]} />
+                <LevelBar share={into / LEVEL_SIZE} color={p.ink} track={p.line} />
               </View>
               <Text style={[styles.soft, { color: p.mute }]}>{toNext} XP to Level {level + 1}</Text>
             </View>
@@ -113,8 +115,7 @@ const styles = StyleSheet.create({
   levelRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, alignItems: 'baseline', justifyContent: 'space-between' },
   level: { fontSize: 30, lineHeight: 35, fontWeight: '700' },
   xp: { fontSize: 18, fontWeight: '700' },
-  bar: { height: 6, marginTop: 7, marginBottom: 6, borderRadius: 3, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: 3 },
+  bar: { marginTop: 7, marginBottom: 6 },
   soft: { fontSize: 15 },
   stats: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 20 },
   statValue: { fontSize: 22, lineHeight: 28, fontWeight: '700' },

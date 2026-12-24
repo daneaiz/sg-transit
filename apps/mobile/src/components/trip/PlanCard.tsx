@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { planReward, type Collection, type TripPlan } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import { legLabel, newOnTheWay } from '../../lib/tripPlanner';
 import { LegPlate } from '../ui/Plate';
+import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 
 type Props = { plan: TripPlan; collection: Collection; onPress(): void };
@@ -14,7 +15,8 @@ export function PlanCard({ plan, collection, onPress }: Props) {
   const fresh = newOnTheWay(reward);
   const spoken = [`${reward.points} XP`, fresh, `${plan.minutes} minutes`].filter(Boolean).join(', ');
   return (
-    <Pressable
+    <Press
+      sinks
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`Earn ${spoken}: ${plan.legs.map(legLabel).join(', ')}`}
@@ -31,7 +33,7 @@ export function PlanCard({ plan, collection, onPress }: Props) {
           : <LegPlate key={i} leg={leg} size="small" />
         ))}
       </View>
-    </Pressable>
+    </Press>
   );
 }
 
