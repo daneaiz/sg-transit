@@ -15,6 +15,6 @@ export function Toast({ text }: { text: string | null }) {
 
 const styles = StyleSheet.create({
   wrap: { position: 'absolute', top: 12, left: 0, right: 0, alignItems: 'center' },
-  toast: { backgroundColor: theme.gold, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
-  text: { color: '#101614', fontWeight: '800', fontSize: 16 },
+  toast: { backgroundColor: theme.highlight, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
+  text: { color: theme.onAccent, fontWeight: '800', fontSize: 16 },
 });

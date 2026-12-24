@@ -10,7 +10,7 @@ import { locateTarget, oneMapStyle, stopsGeoJSON } from '../lib/mapData';
 const mapStyle = oneMapStyle();
 const SG = locateTarget(null);
 
-/** `selected` is the code of the stop shown in gold; `onSelect` gets the tapped stop, or null for the bare map. */
+/** `selected` is the code of the stop shown in red; `onSelect` gets the tapped stop, or null for the bare map. */
 export default function StopMap({ selected, onSelect }: { selected: string | null; onSelect(code: string | null): void }) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const camera = useRef<CameraRef>(null);
@@ -76,7 +76,7 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
             minzoom={16}
             style={{
               circleRadius: 6,
-              circleColor: ['case', ['==', ['get', 'code'], selected ?? ''], theme.gold, theme.accent],
+              circleColor: ['case', ['==', ['get', 'code'], selected ?? ''], theme.alert, theme.route],
               circleStrokeColor: '#ffffff',
               circleStrokeWidth: 1.5,
             }}

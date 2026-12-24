@@ -17,16 +17,16 @@ describe('legLabel', () => {
 describe('lineColor', () => {
   it('gives the line colour, or the fallback for an unknown code', () => {
     expect(lineColor('EW')).toBe('#009645');
-    expect(lineColor('ZZ')).toBe('#5b6661');
+    expect(lineColor('ZZ')).toBe('#6b6c72');
   });
 });
 
 describe('chipText', () => {
   it('puts dark text on light line colours and white on dark ones', () => {
-    expect(chipText('#fa9e0d')).toBe('#101614'); // Circle Line orange
+    expect(chipText('#fa9e0d')).toBe('#000'); // Circle Line orange
     expect(chipText('#d42e12')).toBe('#fff'); // North-South red
     expect(chipText('#005ec4')).toBe('#fff');
-    expect(chipText('#00463c')).toBe('#fff');
+    expect(chipText('#fed415')).toBe('#000'); // bus yellow
   });
 });
 

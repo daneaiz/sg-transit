@@ -22,7 +22,7 @@ export function LocationBanner({ state, onAllow }: { state: LocationState; onAll
     },
   }[state];
   return (
-    <View style={[styles.box, { backgroundColor: p.panel, borderColor: theme.gold }]}>
+    <View style={[styles.box, { backgroundColor: p.panel, borderColor: theme.highlight }]}>
       <Text style={{ color: p.ink }}>{message}</Text>
       <Pressable onPress={onPress} accessibilityRole="button" style={styles.button}>
         <Text style={styles.buttonText}>{action}</Text>
@@ -40,5 +40,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
-  buttonText: { color: '#fff', fontWeight: '700' },
+  buttonText: { color: theme.onAccent, fontWeight: '700' },
 });

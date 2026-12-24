@@ -18,7 +18,7 @@ one level in. This replaces the layout in `2026-12-24-trips-home-design.md`.
 2. Home as a menu linking to the old bus screens. Less work, but it is not what the mock shows.
 
 ## Design
-- The green top area (title, Stats, search fields) stays put; the sections scroll under it.
+- The yellow top area (title, Stats, search fields) stays put; the sections scroll under it.
 - Typing in a field, or picking a destination, replaces the sections with results. Clearing brings
   them back.
 - In "Where to?" results, tapping a row makes it the destination. Stop rows also have a **Buses**
@@ -30,6 +30,10 @@ one level in. This replaces the layout in `2026-12-24-trips-home-design.md`.
 - Pull down to refresh times and location.
 - A ride fills the screen as before. During a ride only, a **Bus times** button opens the same
   Nearby / Map / My Stops sections, so bus times stay reachable mid-trip.
+
+## Colours (owner, later the same day)
+Palette: yellow `#FED415` (primary), `#FDA014`, `#E14535`, `#272831`, `#929397`, `#B8B9C1`, `#EFEFF0`,
+`#F5F5F6`, white. It lives in `packages/shared/src/theme.ts`. MRT lines keep LTA's official colours.
 
 ## Dropped
 - Browsing stops around a searched place. The map covers this.

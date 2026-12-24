@@ -74,9 +74,9 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, backgroundColor: theme.accent },
-  title: { flex: 1, paddingVertical: 8, color: '#fff', fontSize: 30, fontWeight: '800' },
+  title: { flex: 1, paddingVertical: 8, color: theme.onAccent, fontSize: 30, fontWeight: '800' },
   headerButton: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingLeft: 16 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3 },
-  bar: { width: 3, borderRadius: 1.5, backgroundColor: theme.gold },
-  headerButtonText: { color: '#fff', fontSize: 17, fontWeight: '600' },
+  bar: { width: 3, borderRadius: 1.5, backgroundColor: theme.onAccent },
+  headerButtonText: { color: theme.onAccent, fontSize: 17, fontWeight: '600' },
 });

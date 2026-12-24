@@ -1,10 +1,17 @@
-export type Palette = { bg: string; ink: string; mute: string; line: string; panel: string; sea: string };
+export type Palette = { bg: string; ink: string; mute: string; line: string; panel: string };
 
 export const theme = {
-  light: { bg: "#ffffff", ink: "#101614", mute: "#5b6661", line: "#e2e7e4", panel: "#f5f7f6", sea: "#0d3b36" } satisfies Palette,
-  dark: { bg: "#0f1513", ink: "#e9efe9", mute: "#9aa6a0", line: "#25302c", panel: "#151d1a", sea: "#08201d" } satisfies Palette,
-  accent: "#00463c",
-  gold: "#f5b301",
-  focus: "#5b12f5",
+  // mute is a darker shade of the palette's #929397, which is too faint for small text on white.
+  light: { bg: "#ffffff", ink: "#272831", mute: "#6b6c72", line: "#dedee2", panel: "#f5f5f6" } satisfies Palette,
+  dark: { bg: "#272831", ink: "#f5f5f6", mute: "#b8b9c1", line: "#43444f", panel: "#32333d" } satisfies Palette,
+  /** Primary yellow. Text and icons on it use onAccent; on white or a map it is too faint for lines and dots. */
+  accent: "#fed415",
+  onAccent: "#272831",
+  /** Rewards and notices; also takes onAccent text. */
+  highlight: "#fda014",
+  /** What must stand out on the map, and service disruptions. */
+  alert: "#e14535",
+  /** Bus routes and stops on the map, which is light in both modes. */
+  route: "#272831",
   radius: 6,
 } as const;

@@ -96,7 +96,7 @@ export default function TripMap({ plan, legIndex, marker, bearing, labels }: Tri
           <Layer
             id="trip-stop-dots"
             type="circle"
-            style={{ circleRadius: 4, circleColor: '#ffffff', circleStrokeColor: theme.accent, circleStrokeWidth: 2 }}
+            style={{ circleRadius: 4, circleColor: '#ffffff', circleStrokeColor: theme.route, circleStrokeWidth: 2 }}
           />
         </GeoJSONSource>
         {labels.map((l) => (
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
   control: { paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, borderRadius: 999 },
   label: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: theme.radius, borderWidth: 1, maxWidth: 160 },
   rider: {
-    width: 18, height: 18, borderRadius: 9, backgroundColor: theme.focus, borderWidth: 3, borderColor: '#ffffff',
+    width: 18, height: 18, borderRadius: 9, backgroundColor: theme.alert, borderWidth: 3, borderColor: '#ffffff',
   },
   credit: {
     position: 'absolute', left: 8, bottom: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4,

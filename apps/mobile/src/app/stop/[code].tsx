@@ -52,7 +52,7 @@ function StopScreen({ code }: { code: string }) {
           accessibilityLabel={saved ? 'Remove from My Stops' : 'Save to My Stops'}
           hitSlop={12}
         >
-          <Text style={{ fontSize: 28, color: saved ? theme.gold : p.mute }}>{saved ? '★' : '☆'}</Text>
+          <Text style={{ fontSize: 28, color: saved ? theme.highlight : p.mute }}>{saved ? '★' : '☆'}</Text>
         </Pressable>
       </View>
       <FlatList

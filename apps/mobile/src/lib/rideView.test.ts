@@ -161,9 +161,9 @@ describe('map data', () => {
   it('draws every leg: bus in the accent, MRT in its line colour, walks dotted', () => {
     const lines = tripLinesGeoJSON(plan(bus, mrt, walk));
     expect(lines.features.map((f) => f.properties)).toEqual([
-      { kind: 'bus', color: '#00463c' },
+      { kind: 'bus', color: '#272831' },
       { kind: 'mrt', color: '#009645' },
-      { kind: 'walk', color: '#5b6661' },
+      { kind: 'walk', color: '#6b6c72' },
     ]);
     expect(lines.features[0].geometry.coordinates[0]).toEqual([103.8, 1.3]);
   });

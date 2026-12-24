@@ -182,7 +182,7 @@ export function tripLinesGeoJSON(
       geometry: { type: 'LineString', coordinates: leg.line.map(([lat, lng]) => [lng, lat]) },
       properties: {
         kind: leg.mode,
-        color: leg.mode === 'bus' ? theme.accent : leg.mode === 'mrt' ? lineColor(leg.service) : WALK_COLOR,
+        color: leg.mode === 'bus' ? theme.route : leg.mode === 'mrt' ? lineColor(leg.service) : WALK_COLOR,
       },
     })),
   };

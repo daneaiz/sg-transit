@@ -8,8 +8,8 @@ export default function RootLayout() {
   const path = usePathname();
   return (
     <>
-      {/* White clock and battery over the green tops of Home and Stats. */}
-      <StatusBar style={path === '/' || path === '/stats' ? 'light' : 'auto'} />
+      {/* Dark clock and battery over the yellow tops of Home and Stats. */}
+      <StatusBar style={path === '/' || path === '/stats' ? 'dark' : 'auto'} />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: p.bg },
@@ -26,8 +26,8 @@ export default function RootLayout() {
           options={{
             title: 'Stats',
             headerStyle: { backgroundColor: theme.accent },
-            headerTintColor: '#fff',
-            headerTitleStyle: { color: '#fff' },
+            headerTintColor: theme.onAccent,
+            headerTitleStyle: { color: theme.onAccent },
             headerShadowVisible: false,
           }}
         />

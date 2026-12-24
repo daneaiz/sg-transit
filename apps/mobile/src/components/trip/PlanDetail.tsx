@@ -96,5 +96,5 @@ const styles = StyleSheet.create({
   towards: { fontSize: 16, fontWeight: '600' },
   note: { marginHorizontal: 12, textAlign: 'center' },
   start: { margin: 12, padding: 14, alignItems: 'center', borderRadius: theme.radius, backgroundColor: theme.accent },
-  startText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  startText: { color: theme.onAccent, fontSize: 16, fontWeight: '700' },
 });

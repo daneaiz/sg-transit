@@ -19,10 +19,10 @@ function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Text colour for a chip filled with `fill`: white or dark ink, whichever contrasts more. */
+/** Text colour for a chip filled with `fill`: white or black, whichever contrasts more. */
 export function chipText(fill: string): string {
   const l = luminance(fill);
-  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#fff' : theme.light.ink;
+  return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? '#fff' : '#000';
 }
 
 /** The plans worth offering as trips: a walk-only plan has nothing to ride. */

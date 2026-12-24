@@ -117,7 +117,7 @@ export function RideView() {
   const buttons = rideButtons(trip, now);
   const km = currentKm(trip, now);
   const marker = pointAtKm(leg, km);
-  const color = leg.mode === 'mrt' ? lineColor(leg.service) : leg.mode === 'bus' ? theme.accent : p.mute;
+  const color = leg.mode === 'mrt' ? lineColor(leg.service) : leg.mode === 'bus' ? p.ink : p.mute;
 
   const board = () =>
     void dispatch({ type: 'board', at: boardGate.at ?? clockNow(), evidence: boardGate.evidence });
@@ -256,7 +256,7 @@ function ActionButton({ label, enabled, secondary, onPress }: {
       accessibilityState={{ disabled: !enabled }}
       style={[styles.button, { backgroundColor: fill, borderColor: secondary ? p.line : fill, opacity: enabled ? 1 : 0.6 }]}
     >
-      <Text style={[styles.buttonText, { color: secondary ? p.ink : enabled ? '#fff' : p.mute }]}>{label}</Text>
+      <Text style={[styles.buttonText, { color: secondary ? p.ink : enabled ? theme.onAccent : p.mute }]}>{label}</Text>
     </Pressable>
   );
 }

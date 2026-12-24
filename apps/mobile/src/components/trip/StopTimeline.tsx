@@ -47,6 +47,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
   dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
   name: { flex: 1, fontSize: 15 },
-  tag: { backgroundColor: theme.gold, borderRadius: theme.radius, paddingHorizontal: 6, paddingVertical: 1 },
-  tagText: { color: '#101614', fontSize: 12, fontWeight: '700' },
+  tag: { backgroundColor: theme.highlight, borderRadius: theme.radius, paddingHorizontal: 6, paddingVertical: 1 },
+  tagText: { color: theme.onAccent, fontSize: 12, fontWeight: '700' },
 });

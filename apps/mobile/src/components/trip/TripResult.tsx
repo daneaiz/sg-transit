@@ -47,5 +47,5 @@ const styles = StyleSheet.create({
   badges: { gap: 8 },
   heading: { fontSize: 18, fontWeight: '700' },
   button: { backgroundColor: theme.accent, borderRadius: 10, paddingVertical: 14, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  buttonText: { color: theme.onAccent, fontWeight: '700', fontSize: 16 },
 });

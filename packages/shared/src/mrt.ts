@@ -30,7 +30,7 @@ export function linesOf(mrt: string): LineCode[] {
 export function lineColor(code: string) {
   const prefix = code.replace(/\d+$/, "");
   const line = ALIAS[prefix] ?? prefix;
-  return LINES.find((l) => l.code === line)?.color ?? "#5b6661";
+  return LINES.find((l) => l.code === line)?.color ?? "#6b6c72";
 }
 
 /** Station name without its codes: "Paya Lebar (EW8/CC9)" → "Paya Lebar". */

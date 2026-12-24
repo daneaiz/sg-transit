@@ -8,7 +8,7 @@ export function AlertBanner() {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   if (!alerts || alerts.status === 'normal') return null;
   return (
-    <View style={[styles.box, { backgroundColor: p.panel, borderColor: theme.gold }]}>
+    <View style={[styles.box, { backgroundColor: p.panel, borderColor: theme.alert }]}>
       <View style={styles.badges}>
         {alerts.lines.map((l) => {
           const code = lineCodeFromDataMall(l);

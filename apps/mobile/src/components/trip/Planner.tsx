@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
   firstLine: { borderBottomWidth: StyleSheet.hairlineWidth },
   dot: { width: 14, height: 14, borderRadius: 7 },
   startDot: { borderWidth: 3 },
-  endDot: { backgroundColor: theme.gold },
+  endDot: { backgroundColor: theme.highlight },
   lineText: { flex: 1, fontSize: 17 },
   input: { flex: 1, alignSelf: 'stretch', minHeight: 56, paddingRight: 12, fontSize: 17 },
   strong: { fontSize: 19, fontWeight: '700' },
@@ -363,7 +363,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
-  retryText: { color: '#fff', fontWeight: '700' },
+  retryText: { color: theme.onAccent, fontWeight: '700' },
   sample: { alignSelf: 'flex-start', marginHorizontal: 16, marginVertical: 12, minHeight: 44, justifyContent: 'center' },
   sampleText: { fontSize: 16, fontWeight: '600', textDecorationLine: 'underline' },
 });
