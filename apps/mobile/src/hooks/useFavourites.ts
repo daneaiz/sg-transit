@@ -19,6 +19,7 @@ export function useCodes(from: ReturnType<typeof createFavouritesStore>): string
 export function useFavourites() {
   const codes = useCodes(store);
   const toggle = useCallback((code: string) => void store.toggle(code), []);
+  const add = useCallback((code: string) => void store.add(code), []);
   const isSaved = useCallback((code: string) => codes.includes(code), [codes]);
-  return { codes, isSaved, toggle };
+  return { codes, isSaved, toggle, add };
 }

@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View, useColorScheme } from 'react-native';
-import { findStop, mergeServices, stopServices, stops, theme } from '@transport/shared';
+import { findStop, mergeServices, stopServices, stops, theme, type ServiceRow as ServiceRowData } from '@transport/shared';
 import { AlertBanner } from '../../components/AlertBanner';
 import { ServiceRow } from '../../components/ServiceRow';
 import { useArrivals } from '../../hooks/useArrivals';
@@ -20,7 +20,7 @@ export default function StopRoute() {
 function StopScreen({ code }: { code: string }) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const { data, error, lastSuccess, refresh } = useArrivals(code);
-  const { isSaved, toggle } = useFavourites();
+  const { isSaved, toggle, add } = useFavourites();
   const now = useNow();
   const [refreshing, setRefreshing] = useState(false);
   const stop = findStop(stops, code);
@@ -30,6 +30,12 @@ function StopScreen({ code }: { code: string }) {
   const labels = rowLabels(rows, stops);
   const { pinned, togglePin } = usePins(code, rows);
   const listed = pinnedFirst(rows.map((row, i) => ({ row, ...labels[i], pinned: pinned(row) })), (x) => x.pinned);
+
+  // A pinned bus is one to keep an eye on, so its stop goes to My Stops. Unpinning leaves the stop there.
+  const onPin = (row: ServiceRowData, on: boolean) => {
+    if (!on) add(code);
+    void togglePin(row);
+  };
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -68,7 +74,7 @@ function StopScreen({ code }: { code: string }) {
             now={now}
             stale={stale}
             to={item.to}
-            pin={{ on: item.pinned, onToggle: () => void togglePin(item.row) }}
+            pin={{ on: item.pinned, onToggle: () => onPin(item.row, item.pinned) }}
           />
         )}
         ListHeaderComponent={<AlertBanner />}

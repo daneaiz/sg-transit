@@ -23,6 +23,15 @@ describe('favouritesStore', () => {
     expect(s.data.get('favourites')).toBe('["01012","83139"]');
   });
 
+  it('add saves a new code and leaves a saved one alone, even before loading', async () => {
+    const s = fakeStorage('["01012"]');
+    const store = createFavouritesStore(s);
+    await store.add('01012');
+    expect(store.getCodes()).toEqual(['01012']);
+    await store.add('83139');
+    expect(s.data.get('favourites')).toBe('["01012","83139"]');
+  });
+
   it('does not overwrite saved favourites when the read fails, and retries later', async () => {
     const s = fakeStorage('["01012"]', 1);
     const store = createFavouritesStore(s);

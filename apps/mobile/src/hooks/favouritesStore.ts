@@ -47,7 +47,13 @@ export function createFavouritesStore(storage: KeyValueStorage, key = 'favourite
     }
   }
 
+  /** Saves a code; one already saved stays. Checked after loading, so it can never remove one. */
+  async function add(code: string): Promise<void> {
+    if ((await load()) && !codes.includes(code)) await toggle(code);
+  }
+
   return {
+    add,
     getCodes: () => codes,
     load,
     toggle,
