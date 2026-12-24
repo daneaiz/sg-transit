@@ -116,7 +116,7 @@ export function QuestHome({ collection: c, onPlan, earned, onEarned, onEarnedGon
           <Text style={[styles.sideText, { color: p.ink }]}>Side quests</Text>
           <View style={styles.sideEnd}>
             <Text style={[styles.sideCount, { color: p.mute }]}>{sideNote}</Text>
-            <Icon name="chevron-right" size={20} color={p.mute} />
+            <View style={styles.sideArrow}><Icon name="chevron-right" size={16} color={p.mute} /></View>
           </View>
         </Pressable>
         <View accessible style={[styles.goal, { borderTopColor: p.line }]}>
@@ -259,8 +259,9 @@ const styles = StyleSheet.create({
   side: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 50, marginVertical: 8 },
   sideText: { fontSize: 17, fontWeight: '600' },
   sideCount: { fontSize: 17, fontWeight: '500', fontVariant: ['tabular-nums'] },
-  sideEnd: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: -5 },
-  goal: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14, paddingBottom: 16, borderTopWidth: 1 },
+  sideEnd: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: -4 },
+  sideArrow: { opacity: 0.55 },
+  goal: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 14, paddingBottom: 16, borderTopWidth: 1 },
   goalText: { flex: 1, fontSize: 16, lineHeight: 21 },
   news: { position: 'absolute', left: EDGE, right: EDGE },
   goalName: { fontWeight: '600' },

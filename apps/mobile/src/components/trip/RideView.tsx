@@ -28,6 +28,7 @@ import { Text } from '../ui/Text';
 import { Time } from '../ui/Time';
 import { BoardButton } from './BoardButton';
 import { LocationBanner } from './LocationBanner';
+import { OtherBuses } from './OtherBuses';
 import { StopTimeline } from './StopTimeline';
 import { Toast } from './Toast';
 import { TrainStrip } from './TrainStrip';
@@ -60,6 +61,10 @@ export function RideView() {
   const { now: clockNow } = useTripClock(trip);
   const [now, setNow] = useState(clockNow);
   const [menu, setMenu] = useState(false);
+  // The drawer of other stops and buses, which starts where the header ends.
+  const [buses, setBuses] = useState<'closed' | 'open' | 'closing'>('closed');
+  const [headerEnd, setHeaderEnd] = useState(0);
+  const [wasUrgent, setWasUrgent] = useState(false);
   // The boarding gate for the leg it was started on (the waiting vehicle leg, or the one after the walk under way);
   // a new leg starts it afresh.
   const [boarding, setBoarding] = useState<{ leg: number; s: BoardingState }>({ leg: -1, s: {} });
@@ -84,6 +89,8 @@ export function RideView() {
   const sampleLocation = useSampleLocation(sample, trip, clockNow, since.at);
   const location = sample ? sampleLocation : realLocation;
   const { fix, state } = location;
+
+  const onBusesClosed = useCallback(() => setBuses('closed'), []);
 
   const stepBoarding = useCallback((f: Fix | null, at: number) => {
     const t = questStore.getTrip();
@@ -156,6 +163,13 @@ export function RideView() {
   const other = way.leg === leg && (way.s.wrongSide || way.s.wrongWay) ? otherWay(leg) : null;
   const notice = other && wayNotice(leg, other.legs[0], way.s);
 
+  // The bus moving off, or being the wrong one, needs the buttons the drawer covers.
+  const urgent = (waitingVehicle(trip) && gate.evidence !== undefined) || !!notice;
+  if (urgent !== wasUrgent) {
+    setWasUrgent(urgent);
+    if (urgent && buses === 'open') setBuses('closing');
+  }
+
   const goOtherWay = async () => {
     if (!other) return;
     await dispatch({ type: 'changeRide', plan: other });
@@ -183,7 +197,10 @@ export function RideView() {
 
   return (
     <View style={[styles.fill, { backgroundColor: p.bg, paddingTop: insets.top }]}>
-      <View style={styles.header}>
+      <View
+        style={styles.header}
+        onLayout={(e) => setHeaderEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
+      >
         <View style={styles.headerTop}>
           {leg.mode === 'walk'
             ? <Text style={[styles.towards, { color: p.mute }]}>{legLabel(leg)}</Text>
@@ -191,6 +208,15 @@ export function RideView() {
           {leg.mode === 'walk' ? null : (
             <Text style={[styles.towards, { color: p.mute }]} numberOfLines={1}>to {leg.towards}</Text>
           )}
+          <Pressable
+            onPress={() => { setMenu(false); setBuses(buses === 'open' ? 'closing' : 'open'); }}
+            accessibilityRole="button"
+            accessibilityLabel="Other buses"
+            accessibilityState={{ expanded: buses === 'open' }}
+            style={[styles.search, { backgroundColor: p.panel }]}
+          >
+            <Icon name="search" size={21} color={p.ink} />
+          </Pressable>
           <Pressable
             onPress={() => setMenu(!menu)}
             accessibilityRole="button"
@@ -209,8 +235,6 @@ export function RideView() {
         </View>
         {menu ? (
           <View style={[styles.menu, { backgroundColor: p.card, borderColor: p.line }]}>
-            <MenuItem label="Bus times" onPress={() => { setMenu(false); router.push('/bus-times'); }} />
-            <MenuItem label="My Stops" onPress={() => { setMenu(false); router.push('/my-stops'); }} />
             <MenuItem label="Stats" onPress={() => { setMenu(false); router.push('/stats'); }} />
             {/* A ride with no destination has its own buttons to end it. */}
             {ride ? null : <MenuItem label="End trip here" onPress={() => { setMenu(false); endHere(); }} />}
@@ -287,6 +311,15 @@ export function RideView() {
           </>
         ) : null}
       </View>
+
+      {buses === 'closed' ? null : (
+        <OtherBuses
+          below={headerEnd}
+          closing={buses === 'closing'}
+          onClose={() => setBuses('closing')}
+          onClosed={onBusesClosed}
+        />
+      )}
     </View>
   );
 }
@@ -319,6 +352,7 @@ const styles = StyleSheet.create({
   next: { marginTop: 2, fontSize: 32, lineHeight: 38, fontWeight: '700' },
   nextLabel: { fontSize: 18 },
   soFar: { fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  search: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   menuButton: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   menu: {
     position: 'absolute', top: 50, right: 16, minWidth: 170, paddingVertical: 4, borderWidth: 1, borderRadius: theme.radius,

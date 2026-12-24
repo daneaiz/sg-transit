@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Modal, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Animated, BackHandler, Modal, PanResponder, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePalette } from '../../hooks/usePalette';
 
@@ -7,12 +8,23 @@ import { usePalette } from '../../hooks/usePalette';
 const CLOSE_PX = 80;
 const FLICK = 0.8;
 
+/** How much of what is behind shows above a drawer that starts `below` something. */
+const PEEK = 24;
+
 /** Slides up over the screen. Mounted only while open. Dragging on `top`, or tapping outside, closes it. */
-export function Drawer({ name, top, children, onClose }: {
+export function Drawer({ name, top, children, below, closing: asked, onClose }: {
   /** What it holds, for "Close side quests". */
   name: string;
   top: ReactNode;
   children?: ReactNode;
+  /**
+   * Covers its parent from this far down, leaving what is above in sight and in use. It is then part of the screen,
+   * so a screen opened from it lies over it and comes back to it.
+   */
+  below?: number;
+  /** Set to have it slide away. */
+  closing?: boolean;
+  /** It has slid away. */
   onClose(): void;
 }) {
   const p = usePalette();
@@ -45,30 +57,56 @@ export function Drawer({ name, top, children, onClose }: {
     };
   }, [y, height, onClose]);
 
+  useEffect(() => {
+    if (asked) close();
+  }, [asked, close]);
+
+  // A Modal hears Android's back button by itself. Left alone while another screen lies on top.
+  const inPlace = below !== undefined;
+  useFocusEffect(
+    useCallback(() => {
+      if (!inPlace || Platform.OS !== 'android') return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        close();
+        return true;
+      });
+      return () => sub.remove();
+    }, [inPlace, close]),
+  );
+
+  const layers = (
+    <>
+      {/* A Modal fades in as a whole. */}
+      <Animated.View style={[styles.scrim, inPlace && { opacity: y.interpolate({ inputRange: [0, height], outputRange: [1, 0] }) }]}>
+        <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={`Close ${name}`} style={styles.fill} />
+      </Animated.View>
+      <Animated.View
+        accessibilityViewIsModal
+        style={[
+          styles.drawer,
+          inPlace ? { top: PEEK } : { maxHeight: height * 0.75 },
+          { paddingBottom: inPlace ? 0 : insets.bottom + 12, backgroundColor: p.bg, transform: [{ translateY: y }] },
+        ]}
+      >
+        <View {...pan.panHandlers} style={styles.top}>
+          <View style={[styles.handle, { backgroundColor: p.mute }]} />
+          {top}
+        </View>
+        {children}
+      </Animated.View>
+    </>
+  );
+  if (inPlace) return <View style={[styles.inPlace, { top: below }]}>{layers}</View>;
   return (
     <Modal transparent visible animationType="fade" onRequestClose={close} statusBarTranslucent>
-      <View style={styles.fill}>
-        <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={`Close ${name}`} style={styles.scrim} />
-        <Animated.View
-          accessibilityViewIsModal
-          style={[
-            styles.drawer,
-            { maxHeight: height * 0.75, paddingBottom: insets.bottom + 12, backgroundColor: p.bg, transform: [{ translateY: y }] },
-          ]}
-        >
-          <View {...pan.panHandlers} style={styles.top}>
-            <View style={[styles.handle, { backgroundColor: p.mute }]} />
-            {top}
-          </View>
-          {children}
-        </Animated.View>
-      </View>
+      <View style={styles.fill}>{layers}</View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  inPlace: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 1, overflow: 'hidden' },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: '#152238a6' },
   drawer: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
   // Not selectable, so that dragging on the words moves the drawer.

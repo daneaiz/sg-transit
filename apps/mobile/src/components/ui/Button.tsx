@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { theme } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import { Icon } from './Icons';
 import { Text } from './Text';
@@ -13,7 +14,7 @@ type Props = {
   plain?: boolean;
   /** Only as wide as its words. */
   small?: boolean;
-  /** Puts the label on the left, after this icon. */
+  /** Puts the label on the left, after this icon, in a squarer button that looks like a search field. */
   icon?: ComponentProps<typeof Icon>['name'];
 };
 
@@ -57,7 +58,7 @@ const styles = StyleSheet.create({
   button: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 18, borderRadius: 999 },
   plain: { minHeight: 48 },
   small: { minHeight: 44, alignSelf: 'flex-start' },
-  withIcon: { justifyContent: 'flex-start', paddingHorizontal: 24 },
+  withIcon: { justifyContent: 'flex-start', borderRadius: theme.radius },
   label: { fontSize: 19, fontWeight: '600' },
   smallLabel: { fontSize: 17 },
   // The arrow's own margin lines it up with the text below.

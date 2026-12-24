@@ -12,7 +12,7 @@ import { Icon } from './ui/Icons';
 import { Text } from './ui/Text';
 
 /** Find a stop, or see the ones nearby, and on the map. */
-export function BusesPanel({ onSample }: { /** Offers the sample trip. Left out during a trip. */ onSample?(): void }) {
+export function BusesPanel({ onSample }: { /** Starts the sample trip. */ onSample(): void }) {
   const p = usePalette();
   const { device, locate, state, request } = useDeviceLocation();
   const [query, setQuery] = useState('');
@@ -43,12 +43,10 @@ export function BusesPanel({ onSample }: { /** Offers the sample trip. Left out 
         ) : (
           <>
             <StopSections from={device} location={state} onAllow={() => void request()} refreshToken={token} />
-            {onSample ? (
-              <Pressable onPress={onSample} accessibilityRole="button" style={styles.sample}>
-                <Text style={[styles.sampleText, { color: p.ink }]}>Try a sample trip</Text>
-                <Text style={{ color: p.mute, fontSize: 15 }}>A pretend 2-minute ride. Saves no XP.</Text>
-              </Pressable>
-            ) : null}
+            <Pressable onPress={onSample} accessibilityRole="button" style={styles.sample}>
+              <Text style={[styles.sampleText, { color: p.ink }]}>Try a sample trip</Text>
+              <Text style={{ color: p.mute, fontSize: 15 }}>A pretend 2-minute ride. Saves no XP.</Text>
+            </Pressable>
           </>
         )}
       </ScrollView>
