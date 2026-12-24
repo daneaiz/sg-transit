@@ -23,6 +23,20 @@ export async function getDeviceLocation(opts: { ask?: boolean } = {}): Promise<P
   }
 }
 
+/**
+ * Where the phone last was, at once and perhaps out of date: somewhere to open a map, never somewhere to plan from.
+ * Never prompts. null when unknown.
+ */
+export async function lastDevicePlace(): Promise<Point | null> {
+  try {
+    if ((await Location.getForegroundPermissionsAsync()).status !== 'granted') return null;
+    const pos = await Location.getLastKnownPositionAsync();
+    return pos ? { lat: pos.coords.latitude, lng: pos.coords.longitude } : null;
+  } catch {
+    return null;
+  }
+}
+
 const REFINE_MS = 20_000;
 /** As close as a phone gets among buildings: no need to look on. */
 const ENOUGH_M = 12;

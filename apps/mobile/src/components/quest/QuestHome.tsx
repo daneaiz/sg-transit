@@ -4,12 +4,13 @@ import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  LEVEL_SIZE, inSingapore, levelOf, mergeServices, nearestStops, stations, stopServices, stops, theme, type Collection,
+  LEVEL_SIZE, inSingapore, levelOf, mergeServices, nearestStops, stations, stopServices, stops, theme, type Collection, type Point,
 } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
 import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
+import { lastDevicePlace } from '../../lib/deviceLocation';
 import { inExpoGo } from '../../lib/expoGo';
 import { litStations, litStops, nextGoal, sideQuests, type SideQuest } from '../../lib/questHome';
 import { timesGrey } from '../../lib/stopView';
@@ -41,6 +42,7 @@ export function QuestHome({ collection: c, onPlan }: Props) {
   const goal = nextGoal(c);
   const here = device && inSingapore(device) ? device : null;
   const quests = useSideQuests(here, c.rode);
+  const lastPlace = useLastPlace();
   const [drawer, setDrawer] = useState(false);
   const closeDrawer = useCallback(() => setDrawer(false), []);
 
@@ -49,11 +51,12 @@ export function QuestHome({ collection: c, onPlan }: Props) {
       {/* The map under the clock is light in both modes. */}
       <StatusBar style="dark" />
       <View style={styles.map}>
-        {QuestMap && statsHeight > 0 ? (
+        {QuestMap && statsHeight > 0 && (device || lastPlace !== undefined) ? (
           <QuestMap
             lit={lit}
             stations={trains}
             me={device ?? null}
+            lastPlace={lastPlace ?? null}
             top={statsHeight}
             location={state}
             onLocate={() => request().then(() => locate())}
@@ -136,6 +139,20 @@ function LevelStat({ points }: { points: number }) {
   );
 }
 
+const LAST_PLACE_MS = 500;
+
+/** Where the phone last was, for the map to open on. undefined until known, for half a second at most. */
+function useLastPlace(): Point | null | undefined {
+  const [place, setPlace] = useState<Point | null>();
+  useEffect(() => {
+    const settle = (at: Point | null) => setPlace((was) => (was === undefined ? at : was));
+    const id = setTimeout(() => settle(null), LAST_PLACE_MS);
+    void lastDevicePlace().then(settle);
+    return () => clearTimeout(id);
+  }, []);
+  return place;
+}
+
 const TIP_MS = 3000;
 
 type Tip = { noun: string; text: string; /** The middle of its stat, from the left of the bar. */ middle: number };
@@ -196,7 +213,7 @@ const EDGE = 16;
 const l = theme.light;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  map: { flex: 1, minHeight: 180 },
+  map: { flex: 1, minHeight: 180, backgroundColor: theme.map.ground },
   // Floating on the map, below the clock. Light in both modes, like the map.
   stats: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: EDGE, paddingBottom: 4 },
   statBar: {
