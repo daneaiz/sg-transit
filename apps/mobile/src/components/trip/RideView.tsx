@@ -4,8 +4,8 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  boardingStep, etaLabel, isRide, lineColor, mergeServices, pointAtKm, stopServices, theme,
-  type ActiveTrip, type BoardingState, type Fix,
+  boardingStep, directionStep, etaLabel, isRide, lineColor, mergeServices, otherWay, pointAtKm, stopServices, theme,
+  type ActiveTrip, type BoardingState, type DirectionState, type Fix, type TripLeg,
 } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useAppActive } from '../../hooks/useAppActive';
@@ -17,7 +17,7 @@ import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
   advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, findingStop, followBearing, passedLines, rideButtons, rideSummary,
-  timelineStops, UNDERGROUND_NOTE, walkOver,
+  timelineStops, UNDERGROUND_NOTE, walkOver, wayNotice,
 } from '../../lib/rideView';
 import { timesGrey } from '../../lib/stopView';
 import { legLabel } from '../../lib/tripPlanner';
@@ -30,6 +30,7 @@ import { LocationBanner } from './LocationBanner';
 import { StopTimeline } from './StopTimeline';
 import { Toast } from './Toast';
 import { TrainStrip } from './TrainStrip';
+import { TripNotice } from './TripNotice';
 import type { TripMapLabel, TripMapProps } from './TripMap';
 
 // Expo Go has no MapLibre native code, and importing MapLibre there crashes at load: list only there.
@@ -61,6 +62,8 @@ export function RideView() {
   // The boarding gate for the leg it was started on (the waiting vehicle leg, or the one after the walk under way);
   // a new leg starts it afresh.
   const [boarding, setBoarding] = useState<{ leg: number; s: BoardingState }>({ leg: -1, s: {} });
+  // Whether the bus is being caught the wrong way, for the leg it was judged on.
+  const [way, setWay] = useState<{ leg: TripLeg | null; s: DirectionState }>({ leg: null, s: {} });
   // For the no-fix fallback: since when fixes have been expected (the leg became current, or the app came back to
   // the foreground, as watching stops in the background), and when the last fix of any kind arrived.
   // A sample's waiting vehicle leg pauses at its stop from then too.
@@ -115,6 +118,15 @@ export function RideView() {
     setLastFixAt(at);
     void dispatch({ type: 'fix', fix, now: at });
     stepBoarding(fix, at);
+    // A sample's pretend bus never goes the wrong way.
+    const t = questStore.getTrip();
+    if (!t || t.sample) return;
+    const current = t.plan.legs[t.leg];
+    const { status: legStatus, startedAt } = t.legs[t.leg];
+    setWay((w) => ({
+      leg: current,
+      s: directionStep(w.leg === current ? w.s : {}, current, fix, at, legStatus === 'waiting' ? undefined : startedAt),
+    }));
   }, [fix, dispatch, stepBoarding, clockNow]);
 
   if (!trip) return null;
@@ -139,6 +151,16 @@ export function RideView() {
   const riding = leg.mode !== 'walk' && status === 'riding';
   const waitingFor = leg.mode === 'bus' && status === 'waiting' && !sample ? leg.stops[0].code : undefined;
   const passed = passedLines(trip, km);
+
+  const other = way.leg === leg && (way.s.wrongSide || way.s.wrongWay) ? otherWay(leg) : null;
+  const notice = other && wayNotice(leg, other.legs[0], way.s);
+
+  const goOtherWay = async () => {
+    if (!other) return;
+    await dispatch({ type: 'changeRide', plan: other });
+    // Seen riding off along the other route: that is boarding it. Ignored when already boarded.
+    if (way.s.wrongWay && way.s.away) await dispatch({ type: 'board', at: way.s.away.at, evidence: 'moving' });
+  };
 
   const board = () =>
     void dispatch({ type: 'board', at: boardGate.at ?? clockNow(), evidence: boardGate.evidence });
@@ -222,6 +244,7 @@ export function RideView() {
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + 10 }]}>
         {sample ? null : <LocationBanner state={boardGate.noFixes ? 'denied' : state} onAllow={location.request} />}
+        {notice ? <TripNotice {...notice} onPress={() => void goOtherWay()} /> : null}
         {/* The banner says so too, unless the trip started without location and has it now. */}
         {trip.noPoints && state === 'granted' && !boardGate.noFixes
           ? <Text style={[styles.hint, styles.noPoints, { color: p.mute }]}>Location was off, so this trip earns no XP.</Text>

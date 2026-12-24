@@ -27,7 +27,9 @@ export type TripEvent =
   | { type: "nextStop"; now: number } | { type: "myStop"; now: number }
   | { type: "devAdvance" } | { type: "endHere"; now: number }
   /** The next vehicle leg's boarding gate found evidence during the walk to it: the walk is over. */
-  | { type: "endWalk"; now: number };
+  | { type: "endWalk"; now: number }
+  /** The rider is on the bus going the other way: a ride with no destination follows that one instead. */
+  | { type: "changeRide"; plan: TripPlan };
 export type TripEffect = { type: "leg"; award: LegAward } | { type: "close"; entry: TripLogEntry; finishBonus: boolean }
   | { type: "toast"; text: string };
 
@@ -97,6 +99,7 @@ class Step {
         return this.t;
       }
       case "endHere": return this.endEarly();
+      case "changeRide": return this.changeRide(e.plan);
       case "endWalk": {
         const next = this.t.plan.legs[this.t.leg + 1];
         return this.walking && next && next.mode !== "walk" ? this.endLeg(e.now) : this.t;
@@ -111,6 +114,17 @@ class Step {
     if (this.t.vehicleLegsBoarded > 0 && !this.t.noPoints) this.toast(`+${POINTS.change} smooth change`);
     Object.assign(s, { status: "riding", startedAt: at, evidence });
     this.t.vehicleLegsBoarded += 1;
+    return this.t;
+  }
+
+  /** Starts the ride over on another plan, keeping when it was boarded: the next fix finds the rider on its line. */
+  private changeRide(plan: TripPlan): ActiveTrip {
+    if (!isRide(this.t) || !isRide({ plan }) || this.state.status === "done") return this.t;
+    this.t.plan = plan;
+    this.t.to = plan.legs[0].towards;
+    Object.assign(this.state, { reached: 0, km: 0, confirmed: false });
+    // Look as far along the new line as the bus may have gone since boarding.
+    delete this.t.lastFixAt;
     return this.t;
   }
 

@@ -1,4 +1,4 @@
-import { distanceKm, type Point } from "./geo";
+import { bearing, distanceKm, type Point } from "./geo";
 import type { TripLeg } from "./types";
 
 // Where a rider is on a bus or MRT leg, and whether they have boarded it.
@@ -104,6 +104,18 @@ function onLineAhead(leg: TripLeg, p: Point): boolean {
   });
 }
 
+/** The point of the whole line nearest p. on: p is close enough to some part of the line to be riding it. */
+export function nearestOnLine(leg: TripLeg, p: Point): { km: number; distance: number; on: boolean } {
+  const squash = Math.cos(p.lat * Math.PI / 180);
+  const best = { km: 0, distance: Infinity, on: false };
+  for (const s of segments(leg)) {
+    const n = nearestOn(s, p, squash);
+    if (n.distance <= (leg.ride ? rideSlack(s.to - s.from) : PASS_KM)) best.on = true;
+    if (n.distance < best.distance) Object.assign(best, n);
+  }
+  return best;
+}
+
 /** The segment holding km; where two meet, the one leading onwards. */
 function segmentAt(leg: TripLeg, km: number): Segment | undefined {
   const all = segments(leg);
@@ -129,12 +141,7 @@ export function lineUntil(leg: TripLeg, km: number): Point[] {
 /** Compass direction of the line at km: 0 is north, 90 east. */
 export function bearingAt(leg: TripLeg, km: number): number {
   const s = segmentAt(leg, km);
-  if (!s) return 0;
-  const rad = Math.PI / 180;
-  const latA = s.a.lat * rad, latB = s.b.lat * rad, dLng = (s.b.lng - s.a.lng) * rad;
-  const y = Math.sin(dLng) * Math.cos(latB);
-  const x = Math.cos(latA) * Math.sin(latB) - Math.sin(latA) * Math.cos(latB) * Math.cos(dLng);
-  return (Math.atan2(y, x) / rad + 360) % 360;
+  return s ? bearing(s.a, s.b) : 0;
 }
 
 /** The last stop reached by km, allowing 30 m short of it. */

@@ -1,14 +1,9 @@
-import { StyleSheet, View } from 'react-native';
-import { theme } from '@transport/shared';
-import { usePalette } from '../../hooks/usePalette';
 import { openSettings } from '../../lib/openSettings';
 import type { LocationState } from '../../lib/tripLocation';
-import { Button } from '../ui/Button';
-import { Text } from '../ui/Text';
+import { TripNotice } from './TripNotice';
 
 /** Asks for the location a trip needs. Nothing once it is allowed. */
 export function LocationBanner({ state, onAllow }: { state: LocationState; onAllow(): void }) {
-  const p = usePalette();
   if (state === 'granted' || state === 'unknown') return null;
   const { message, action, onPress } = {
     ask: {
@@ -24,15 +19,5 @@ export function LocationBanner({ state, onAllow }: { state: LocationState; onAll
       onPress: openSettings,
     },
   }[state];
-  return (
-    <View style={[styles.box, { backgroundColor: p.panel }]}>
-      <Text style={[styles.message, { color: p.ink }]}>{message}</Text>
-      <Button small label={action} onPress={onPress} />
-    </View>
-  );
+  return <TripNotice message={message} action={action} onPress={onPress} />;
 }
-
-const styles = StyleSheet.create({
-  box: { marginBottom: 12, padding: 14, borderRadius: theme.radius, gap: 12 },
-  message: { fontSize: 15, lineHeight: 20 },
-});

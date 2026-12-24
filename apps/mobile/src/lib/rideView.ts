@@ -1,6 +1,6 @@
 import {
   bearingAt, canAdvance, isGoodFix, legAward, lineColor, lineUntil, seenKey, theme, timeIndex,
-  isRide, type ActiveTrip, type Collection, type Fix, type Point, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
+  isRide, type ActiveTrip, type Collection, type DirectionState, type Fix, type Point, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
 } from '@transport/shared';
 import { boundsOf } from './mapData';
 import type { LocationState } from './tripLocation';
@@ -110,6 +110,34 @@ export const walkOver = (t: ActiveTrip, gateLeg: number | null, evidence: unknow
 
 export const boardHint = (leg: TripLeg) =>
   `You can tap this once the ${leg.mode === 'bus' ? 'bus' : 'train'} starts moving.`;
+
+/**
+ * What to say when the rider is catching the bus the wrong way, or null. other: the bus going the other way.
+ * Only a ride with no destination can follow it instead.
+ */
+export function wayNotice(
+  leg: TripLeg, other: TripLeg, s: DirectionState,
+): { title: string; message: string; action?: string } | null {
+  // Both ways round a loop end at the same place, so its name says nothing.
+  const elsewhere = other.towards !== leg.towards;
+  const goes = elsewhere ? `goes to ${other.towards}` : 'goes the other way';
+  const right = leg.ride ? `to ${leg.towards}` : `for ${leg.towards}`;
+  if (s.wrongWay) {
+    const title = 'This bus is going the other way';
+    return leg.ride
+      ? { title, message: `It ${goes}. Follow it to collect its stops.`, action: 'Follow this bus' }
+      : { title, message: `It ${goes}. Get off at the next stop, cross the road and take bus ${leg.service} back.` };
+  }
+  if (s.wrongSide) {
+    return {
+      title: 'Check your side of the road',
+      message: `You seem to be at ${other.stops[0].name}. Bus ${leg.service} from there ${goes}. ${
+        elsewhere ? `The bus ${right}` : 'Your bus'} stops across the road, at ${leg.stops[0].name}.`,
+      ...(leg.ride && { action: 'Ride from this side' }),
+    };
+  }
+  return null;
+}
 
 export const advanceLabel = (leg: TripLeg) => `I'm at the next ${leg.mode === 'bus' ? 'stop' : 'station'}`;
 

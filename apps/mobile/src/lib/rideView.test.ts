@@ -4,7 +4,7 @@ import {
 } from '@transport/shared';
 import { findingStop, resultHeadline,
   advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, followBearing, legBounds, noFixFallback,
-  noXpNote, passedLines, resultFacts, riddenParts, rideSummary, stripWindow, timelineStops, rideLabels, tripLinesGeoJSON, walkOver,
+  noXpNote, passedLines, resultFacts, riddenParts, rideSummary, stripWindow, timelineStops, rideLabels, tripLinesGeoJSON, walkOver, wayNotice,
 } from './rideView';
 
 // Stops 1 km apart heading north from (1.30, 103.80).
@@ -366,4 +366,20 @@ describe('a ride with no destination', () => {
     expect(findingStop(true, null, 0, 10_000)).toBe(false);
     expect(findingStop(false, null, 0, 5000)).toBe(false);
   });
+});
+
+describe('wayNotice', () => {
+  const back = leg('bus', '155', ['Opp A', 'Z']);
+  it('says nothing while all is well', () => expect(wayNotice(bus, back, { near: true })).toBeNull());
+  it('names both stops when the rider is across the road', () => {
+    const n = wayNotice(bus, back, { wrongSide: true })!;
+    expect(n.message).toBe('You seem to be at Opp A. Bus 155 from there goes to Z. The bus for D stops across the road, at A.');
+    expect(n.action).toBeUndefined();
+  });
+  it('tells a planned trip to turn back, and lets a ride follow the bus', () => {
+    expect(wayNotice(bus, back, { wrongWay: true })).toMatchObject({ message: expect.stringContaining('take bus 155 back') });
+    expect(wayNotice({ ...bus, ride: true }, back, { wrongWay: true })!.action).toBe('Follow this bus');
+  });
+  it('does not name the end of a loop, the same both ways', () =>
+    expect(wayNotice(bus, { ...back, towards: 'D' }, { wrongSide: true })!.message).toContain('goes the other way. Your bus stops'));
 });

@@ -8,5 +8,6 @@ export * from "./data";
 export * from "./quest";
 export * from "./ride";
 export * from "./tripProgress";
+export * from "./direction";
 export * from "./tripMachine";
 export * from "./sampleRide";
