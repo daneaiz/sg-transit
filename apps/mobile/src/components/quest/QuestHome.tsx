@@ -237,11 +237,12 @@ const styles = StyleSheet.create({
   goal: { marginHorizontal: 16, gap: 8 },
   goalTitle: { color: '#fff', fontSize: 16, fontWeight: '800' },
   goalText: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12 },
-  buttons: { flexDirection: 'row', gap: 10, marginHorizontal: 16 },
-  button: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: theme.radius },
-  go: { flex: 1, backgroundColor: theme.accent },
+  // The second button is plain text, so the first one leads. Its own height is most of the space around it.
+  buttons: { gap: 4, marginHorizontal: 16, marginBottom: -8 },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: theme.radius },
+  go: { minHeight: 54, backgroundColor: theme.accent },
   goText: { color: theme.onAccent, fontSize: 18, fontWeight: '800' },
-  side: { flex: 1, backgroundColor: d.panel, borderWidth: 1, borderColor: d.line },
-  sideText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  sideCount: { color: theme.accent, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  side: { minHeight: 44 },
+  sideText: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  sideCount: { color: d.mute, fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
 });

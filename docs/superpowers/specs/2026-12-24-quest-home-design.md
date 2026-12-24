@@ -18,7 +18,7 @@ Replaces the layout in `2026-12-24-home-screen-design.md`.
 ## Rules (no new scoring)
 - Goal: first trip, then the unearned badge closest to done, then the next level.
 - Side quests: buses at the 3 closest stops, never ridden, and reachable on foot in time. They open in a drawer from
-  a button beside **Where to?**. The sample trip is offered on the Buses tab only.
+  a plain text button under **Where to?**. The sample trip is offered on the Buses tab only.
 
 ## Top of the screen
 The map fills the top, behind the clock. Three small stats float on it: level with XP towards the next one, bus
