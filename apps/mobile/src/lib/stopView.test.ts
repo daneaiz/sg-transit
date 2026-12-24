@@ -1,4 +1,4 @@
-import { couldntUpdateLabel, isStale, timesGrey, lineCodeFromDataMall, loadGlyph, stopTitle, updatedLabel, rowLabels } from './stopView';
+import { couldntUpdateLabel, isStale, timesGrey, busesNote, crowdLabel, deckLabel, lineCodeFromDataMall, stopTitle, updatedLabel, rowLabels } from './stopView';
 
 const stop = { code: '83139', name: 'Blk 1', road: 'Some Rd', lat: 1, lng: 1 };
 
@@ -26,12 +26,30 @@ describe('updatedLabel', () => {
   it('is empty while loading', () => expect(updatedLabel(1000, undefined, undefined)).toBe(''));
 });
 
-describe('loadGlyph', () => {
-  it('maps loads', () => {
-    expect(loadGlyph('SEA')).toBe('●');
-    expect(loadGlyph('SDA')).toBe('◐');
-    expect(loadGlyph('LSD')).toBe('○');
+describe('crowdLabel', () => {
+  it('names only buses without seats', () => {
+    expect(crowdLabel('SEA')).toBeNull();
+    expect(crowdLabel('SDA')).toBe('Standing');
+    expect(crowdLabel('LSD')).toBe('Packed');
   });
+});
+
+describe('deckLabel', () => {
+  it('names each kind of bus', () => {
+    expect([deckLabel('SD'), deckLabel('DD'), deckLabel('BD')]).toEqual(['Single', 'Double', 'Bendy']);
+  });
+});
+
+describe('busesNote', () => {
+  const row = (operating: boolean, ...wheelchair: boolean[]) => ({
+    service: '1', operator: '', operating,
+    next: wheelchair.map((w) => ({ eta: '', load: 'SEA' as const, wheelchair: w, type: 'SD' as const })),
+  });
+  it('mentions wheelchairs only when every bus takes them', () => {
+    expect(busesNote([row(true, true, true)])).toContain('All take wheelchairs');
+    expect(busesNote([row(true, true), row(true, false)])).not.toContain('wheelchairs');
+  });
+  it('says nothing when no bus is due', () => expect(busesNote([row(false)])).toBeNull());
 });
 
 describe('lineCodeFromDataMall', () => {

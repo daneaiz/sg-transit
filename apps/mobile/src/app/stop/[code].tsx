@@ -7,7 +7,7 @@ import { ServiceRow } from '../../components/ServiceRow';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useFavourites } from '../../hooks/useFavourites';
 import { useNow } from '../../hooks/useNow';
-import { isStale, rowLabels, stopTitle, updatedLabel } from '../../lib/stopView';
+import { busesNote, isStale, rowLabels, stopTitle, updatedLabel } from '../../lib/stopView';
 
 export default function StopRoute() {
   const { code } = useLocalSearchParams<{ code: string }>();
@@ -36,15 +36,15 @@ function StopScreen({ code }: { code: string }) {
     }
   };
 
-  const footer = updatedLabel(now, lastSuccess, error);
+  const footer = [updatedLabel(now, lastSuccess, error), busesNote(rows)].filter(Boolean).join('\n');
 
   return (
     <View style={[styles.flex, { backgroundColor: p.bg }]}>
-      <Stack.Screen options={{ title: stopTitle(stop, code) }} />
-      <View style={[styles.head, { borderBottomColor: p.line }]}>
+      <Stack.Screen options={{ title: 'Bus stop' }} />
+      <View style={[styles.head, { backgroundColor: p.top }]}>
         <View style={styles.flex}>
-          <Text style={[styles.name, { color: p.ink }]}>{stopTitle(stop, code)}</Text>
-          <Text style={{ color: p.mute }}>{stop ? `${code} · ${stop.road}` : code}</Text>
+          <Text accessibilityRole="header" style={[styles.name, { color: p.onTop }]}>{stopTitle(stop, code)}</Text>
+          <Text style={{ color: p.onTop }}>{stop ? `${code} · ${stop.road}` : code}</Text>
         </View>
         <Pressable
           onPress={() => toggle(code)}
@@ -52,7 +52,7 @@ function StopScreen({ code }: { code: string }) {
           accessibilityLabel={saved ? 'Remove from My Stops' : 'Save to My Stops'}
           hitSlop={12}
         >
-          <Text style={{ fontSize: 28, color: saved ? theme.highlight : p.mute }}>{saved ? '★' : '☆'}</Text>
+          <Text style={{ fontSize: 28, color: saved ? p.topIcon : p.onTop }}>{saved ? '★' : '☆'}</Text>
         </Pressable>
       </View>
       <FlatList
@@ -76,8 +76,8 @@ function StopScreen({ code }: { code: string }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  head: { flexDirection: 'row', alignItems: 'center', padding: 16, borderBottomWidth: StyleSheet.hairlineWidth },
-  name: { fontSize: 22, fontWeight: '700' },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16 },
+  name: { fontSize: 24, fontWeight: '800' },
   empty: { padding: 24, textAlign: 'center' },
-  foot: { padding: 16, textAlign: 'center' },
+  foot: { padding: 16, paddingBottom: 40, textAlign: 'center', fontSize: 13, lineHeight: 19 },
 });

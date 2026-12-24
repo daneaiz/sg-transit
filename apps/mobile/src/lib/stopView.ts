@@ -1,4 +1,4 @@
-import type { BusStop, Load, ServiceRow } from '@transport/shared';
+import type { BusStop, Load, NextBus, ServiceRow } from '@transport/shared';
 
 export const STALE_MS = 120_000;
 
@@ -31,8 +31,21 @@ export function updatedLabel(now: number, lastSuccess: number | undefined, error
   return ms === undefined ? '' : `Updated ${Math.floor(ms / 1000)} s ago`;
 }
 
-export function loadGlyph(load: Load): '●' | '◐' | '○' {
-  return load === 'SEA' ? '●' : load === 'SDA' ? '◐' : '○';
+/** How full a bus is, or null when it has seats, which nearly all do. */
+export function crowdLabel(load: Load): string | null {
+  return load === 'SDA' ? 'Standing' : load === 'LSD' ? 'Packed' : null;
+}
+
+export function deckLabel(type: NextBus['type']): string {
+  return type === 'DD' ? 'Double' : type === 'BD' ? 'Bendy' : 'Single';
+}
+
+/** What the missing notes on the buses mean; null when no bus is due. */
+export function busesNote(rows: ServiceRow[]): string | null {
+  const buses = rows.flatMap((r) => (r.operating ? r.next : []));
+  if (buses.length === 0) return null;
+  const seats = 'Buses have seats unless marked Standing or Packed.';
+  return buses.every((b) => b.wheelchair) ? `${seats} All take wheelchairs.` : seats;
 }
 
 /** DataMall line codes (NSL, NEL, ...) → 2-letter codes used in mrt.ts. */
