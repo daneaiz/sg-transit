@@ -1,23 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme, type Point } from '@transport/shared';
+import type { LocationState } from '../../lib/tripLocation';
 import { FitIcon, LocateIcon } from './MapIcons';
 
 const NOTE_MS = 5000;
 
 type Props = {
   me: Point | null;
+  location: LocationState;
   /** Looks for the phone, asking for permission if need be. */
   onLocate(): Promise<Point | null>;
   onNear(at: Point): void;
   onIsland(): void;
 };
 
-/** The map's buttons. "Near me" always shows, and says so when it cannot find the phone. */
-export function MapControls({ me, onLocate, onNear, onIsland }: Props) {
+/** The map's buttons. With location off, "Near me" is greyed, and a tap asks to turn it on. */
+export function MapControls({ me, location, onLocate, onNear, onIsland }: Props) {
   const [finding, setFinding] = useState(false);
   const [lost, setLost] = useState(false);
   const shown = useRef(true);
+  const off = location === 'ask' || location === 'denied';
 
   useEffect(() => {
     shown.current = true;
@@ -49,16 +52,19 @@ export function MapControls({ me, onLocate, onNear, onIsland }: Props) {
         {lost && !me ? (
           <Pressable
             onPress={() => {
-              if (Platform.OS !== 'web') void Linking.openSettings();
+              if (off && Platform.OS !== 'web') void Linking.openSettings();
             }}
             accessibilityRole="button"
             accessibilityLiveRegion="polite"
             style={styles.note}
           >
-            <Text style={styles.noteText}>Can&apos;t find you. Check that location is on in Settings.</Text>
+            <Text style={styles.noteText}>
+              {off ? 'Turn on location to see where you are.' : "Can't find you right now. Try again."}
+            </Text>
+            {off ? <Text style={styles.noteAction}>Open Settings</Text> : null}
           </Pressable>
         ) : null}
-        <Control label="Near me" onPress={() => void near()}>
+        <Control label={off ? 'Near me. Location is off' : 'Near me'} faint={off} onPress={() => void near()}>
           {finding ? <ActivityIndicator color="#fff" /> : <LocateIcon />}
         </Control>
       </View>
@@ -67,10 +73,12 @@ export function MapControls({ me, onLocate, onNear, onIsland }: Props) {
   );
 }
 
-function Control({ label, onPress, children }: { label: string; onPress(): void; children: ReactNode }) {
+function Control({ label, faint, onPress, children }: {
+  label: string; faint?: boolean; onPress(): void; children: ReactNode;
+}) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.control}>
-      {children}
+      <View style={faint && styles.faint}>{children}</View>
     </Pressable>
   );
 }
@@ -83,5 +91,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.dark.panel,
   },
   note: { maxWidth: 230, minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, backgroundColor: '#fff' },
+  faint: { opacity: 0.35 },
+  noteAction: { color: theme.light.ink, fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
   noteText: { color: theme.light.ink, fontSize: 13, fontWeight: '600' },
 });

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { stops, theme, type Point, type Station } from '@transport/shared';
 import { ISLAND, JOHOR_LAND, ONEMAP_ATTRIBUTION, QUEST_COLORS, islandPadding, oneMapStyle, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
+import type { LocationState } from '../../lib/tripLocation';
 import { MapControls } from './MapControls';
 
 export type QuestMapProps = {
@@ -13,6 +14,7 @@ export type QuestMapProps = {
   me: Point | null;
   /** How much of the map's top is covered, in points. */
   top: number;
+  location: LocationState;
   /** Looks for the phone, asking for permission if need be. */
   onLocate(): Promise<Point | null>;
 };
@@ -21,7 +23,7 @@ const mapStyle = oneMapStyle('Night');
 const NEAR_ME_ZOOM = 14.5;
 
 /** Every bus stop in Singapore as a faint dot, with collected ones lit. Starts on the whole island. */
-export default function QuestMap({ lit, stations, me, top, onLocate }: QuestMapProps) {
+export default function QuestMap({ lit, stations, me, top, location, onLocate }: QuestMapProps) {
   const camera = useRef<CameraRef>(null);
   const all = useMemo(() => stopsGeoJSON(stops), []);
   const collected = useMemo(() => stopsGeoJSON(stops.filter((s) => lit.has(s.code))), [lit]);
@@ -112,7 +114,7 @@ export default function QuestMap({ lit, stations, me, top, onLocate }: QuestMapP
           </GeoJSONSource>
         </Map>
       ) : null}
-      <MapControls me={me} onLocate={onLocate} onNear={nearMe} onIsland={wholeIsland} />
+      <MapControls me={me} location={location} onLocate={onLocate} onNear={nearMe} onIsland={wholeIsland} />
       <Text style={styles.credit} accessibilityLabel="Map data © OneMap, © Singapore Land Authority">{ONEMAP_ATTRIBUTION}</Text>
     </View>
   );

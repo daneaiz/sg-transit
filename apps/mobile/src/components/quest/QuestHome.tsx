@@ -31,7 +31,7 @@ type Props = { collection: Collection; onPlan(): void; onSample(): void };
 /** The game board: Singapore lit up by the stops collected, what to aim for, and where to start. Dark in both modes. */
 export function QuestHome({ collection: c, onPlan, onSample }: Props) {
   const insets = useSafeAreaInsets();
-  const { device, locate } = useDeviceLocation();
+  const { device, locate, state, request } = useDeviceLocation();
   // The map fills the screen's top behind the stats, so it must know how much of it they cover.
   const [statsHeight, setStatsHeight] = useState(0);
   const [statsWidth, setStatsWidth] = useState(0);
@@ -46,7 +46,14 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
     <View style={styles.screen}>
       <View style={styles.map}>
         {QuestMap && statsHeight > 0 ? (
-          <QuestMap lit={lit} stations={trains} me={device ?? null} top={statsHeight} onLocate={() => locate(true)} />
+          <QuestMap
+            lit={lit}
+            stations={trains}
+            me={device ?? null}
+            top={statsHeight}
+            location={state}
+            onLocate={() => request().then(() => locate())}
+          />
         ) : null}
         <View
           pointerEvents="box-none"
