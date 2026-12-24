@@ -51,7 +51,7 @@ export function MapControls({ me, location, onLocate, onNear, onIsland }: Props)
     else setLost(true);
   };
 
-  const note = off ? 'Turn on location to see where you are.' : lost && !me ? "Can't find you right now. Try again." : null;
+  const note = off ? 'See nearby stops and side quests' : lost && !me ? "Can't find you right now. Try again." : null;
   const lift = note ? BAR : 0;
   return (
     <>
@@ -75,7 +75,7 @@ export function MapControls({ me, location, onLocate, onNear, onIsland }: Props)
               accessibilityRole="button"
               style={styles.action}
             >
-              <Text style={styles.actionText}>{location === 'ask' ? 'Allow' : 'Open Settings'}</Text>
+              <Text style={styles.actionText}>Turn on location</Text>
             </Pressable>
           ) : null}
         </View>
