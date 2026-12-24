@@ -27,7 +27,9 @@ export function MyStopsPanel() {
       <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>My Stops</Text>
       <ScrollView style={styles.fill} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
         {saved.length === 0 ? (
-          <Note title="No stops saved yet" text="Open a stop and tap the bookmark, or pin a bus, to keep it here." />
+          <View style={styles.empty}>
+            <Note boxed title="No stops saved yet" text="Open a stop and tap the bookmark, or pin a bus, to keep it here." />
+          </View>
         ) : saved.map((e) => (
           <StopCard
             key={e.code}
@@ -44,5 +46,6 @@ export function MyStopsPanel() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  empty: { marginTop: 12 },
   title: { paddingHorizontal: 20, paddingBottom: 8, fontSize: 32, lineHeight: 38, fontWeight: '700' },
 });

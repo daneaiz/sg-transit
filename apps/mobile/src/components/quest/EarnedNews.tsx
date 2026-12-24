@@ -2,17 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { theme } from '@transport/shared';
-import { badgeNews } from '../../lib/questHome';
+import { earnedNews, type Earned } from '../../lib/questHome';
 import { BadgeIcon } from '../trip/BadgeGrid';
 import { Text } from '../ui/Text';
 
 /** Long enough to read, then it leaves by itself. */
 const STAY_MS = 7000;
 
-type Props = { /** Ids of the badges just earned. */ badges: string[]; onPress(): void; onGone(): void };
+type Props = { earned: Earned; /** The XP held now. */ points: number; onPress(): void; onGone(): void };
 
-/** Says which badges the last trip earned, over the map. */
-export function EarnedNews({ badges, onPress, onGone }: Props) {
+/** Says what level and badges the last trip earned, over the map. */
+export function EarnedNews({ earned, points, onPress, onGone }: Props) {
   const still = useReducedMotion();
   const [shown] = useState(() => new Animated.Value(still ? 1 : 0));
   const gone = useRef(onGone);
@@ -29,13 +29,15 @@ export function EarnedNews({ badges, onPress, onGone }: Props) {
     return () => run.stop();
   }, [shown, still]);
 
-  const news = badgeNews(badges);
+  const news = earnedNews(earned, points);
   if (!news) return null;
   const drop = shown.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] });
   return (
     <Animated.View style={{ opacity: shown, transform: [{ translateY: drop }] }}>
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLiveRegion="polite" style={styles.news}>
-        <BadgeIcon id={badges[0]} size={46} plain />
+        {earned.level === undefined ? <BadgeIcon id={earned.badges[0]} size={46} plain /> : (
+          <View style={styles.level}><Text style={styles.levelText}>{earned.level}</Text></View>
+        )}
         <View style={styles.words}>
           <Text style={styles.title}>{news.title}</Text>
           <Text style={styles.text}>{news.text}</Text>
@@ -50,6 +52,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingLeft: 12, paddingRight: 16,
     borderRadius: 10, backgroundColor: theme.accent, boxShadow: `0 1px 0 ${theme.light.edge}`,
   },
+  level: {
+    width: 46, height: 46, borderRadius: 23, borderWidth: 3, borderColor: theme.onAccent, backgroundColor: '#ffffff',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  levelText: { color: theme.onAccent, fontSize: 22, lineHeight: 26, fontWeight: '700' },
   words: { flex: 1, gap: 1 },
   title: { color: theme.onAccent, fontSize: 19, lineHeight: 23, fontWeight: '700' },
   text: { color: theme.onAccent, fontSize: 15, lineHeight: 20 },

@@ -11,6 +11,7 @@ import { RideView } from './trip/RideView';
 import { TripResult } from './trip/TripResult';
 import { usePalette } from '../hooks/usePalette';
 import { useQuest } from '../hooks/useQuest';
+import type { Earned } from '../lib/questHome';
 
 /** How long to wait for the saved trip before showing the quest anyway. */
 const LOAD_WAIT_MS = 2000;
@@ -21,8 +22,8 @@ export function HomeScreen() {
   const [waited, setWaited] = useState(false);
   const [tab, setTab] = useState<Tab>('quest');
   const [planning, setPlanning] = useState(false);
-  // Badges the last trip earned, shown over the map for a moment once back on it.
-  const [earned, setEarned] = useState<string[]>([]);
+  // What the last trip earned, shown over the map for a moment once back on it.
+  const [earned, setEarned] = useState<Earned | null>(null);
   const [badge, setBadge] = useState<string>();
   const insets = useSafeAreaInsets();
 
@@ -51,7 +52,7 @@ export function HomeScreen() {
 
   const choose = (next: Tab) => {
     setTab(next);
-    setEarned([]);
+    setEarned(null);
     setBadge(undefined);
   };
 
@@ -69,7 +70,7 @@ export function HomeScreen() {
       <TripResult
         result={lastResult}
         onDone={() => {
-          setEarned(lastResult.newBadges);
+          setEarned({ badges: lastResult.newBadges, level: lastResult.level?.to });
           setTab('quest');
           dismissResult();
         }}
@@ -94,9 +95,10 @@ export function HomeScreen() {
             earned={earned}
             onEarned={() => {
               choose('me');
-              setBadge(earned[0]);
+              // A new level is at the top of Me, so no badge is opened over it.
+              if (earned?.level === undefined) setBadge(earned?.badges[0]);
             }}
-            onEarnedGone={() => setEarned([])}
+            onEarnedGone={() => setEarned(null)}
           />
         ) : null}
         {tab === 'buses' ? (

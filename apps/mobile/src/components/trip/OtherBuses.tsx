@@ -64,7 +64,7 @@ export function OtherBuses({ below, closing, onClose, onClosed }: {
         {query.trim() ? (
           <StopResults query={query} onPick={(s) => router.push(`/stop/${s.code}`)} />
         ) : (
-          <NearbyStops from={device} location={state} onAllow={() => void request()} refreshToken={token} />
+          <NearbyStops titled from={device} location={state} onAllow={() => void request()} refreshToken={token} />
         )}
       </ScrollView>
     </Drawer>

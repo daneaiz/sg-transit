@@ -11,6 +11,7 @@ import { StopCard } from './StopCard';
 import type StopMapType from './StopMap';
 import { Button } from './ui/Button';
 import { Note } from './ui/Note';
+import { PulseDot } from './ui/PulseDot';
 import { Text } from './ui/Text';
 
 const StopMap: ComponentType<ComponentProps<typeof StopMapType>> | null = inExpoGo
@@ -69,7 +70,7 @@ export function StopSections({ from, location, onAllow, refreshToken }: Props) {
 }
 
 /** The closest stops, or why there are none. */
-export function NearbyStops({ from, location, onAllow, refreshToken }: Props) {
+export function NearbyStops({ from, location, onAllow, refreshToken, titled }: Props & { /** Says what the list is, where no tab does. */ titled?: boolean }) {
   const p = usePalette();
   const [all, setAll] = useState(false);
   const lat = from?.lat;
@@ -83,13 +84,21 @@ export function NearbyStops({ from, location, onAllow, refreshToken }: Props) {
     if (from) return <Note title="No stops here" text="This app covers Singapore only." />;
     const ask = location === 'ask';
     return (
-      <Note title="See stops near you" text="Turn on location, or find a stop by name above.">
-        <Button small label={ask ? 'Turn on location' : 'Open Settings'} onPress={ask ? onAllow : openSettings} />
-      </Note>
+      <View style={styles.off}>
+        <Note boxed title="See stops near you" text="Turn on location, or find a stop by name above.">
+          <Button small label={ask ? 'Turn on location' : 'Open Settings'} onPress={ask ? onAllow : openSettings} />
+        </Note>
+      </View>
     );
   }
   return (
     <View>
+      {titled ? (
+        <View style={styles.heading}>
+          <PulseDot />
+          <Text accessibilityRole="header" style={[styles.headingText, { color: p.mute }]}>Stops near you</Text>
+        </View>
+      ) : null}
       {(all ? near : near.slice(0, NEAR_FEW)).map((s) => (
         <StopCard key={s.code} stop={s} km={s.km} refreshToken={refreshToken} />
       ))}
@@ -121,6 +130,9 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', marginHorizontal: 20 },
   tab: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
   tabText: { fontSize: 16 },
+  off: { marginTop: 20, marginBottom: 24 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingHorizontal: 24 },
+  headingText: { fontSize: 16, lineHeight: 20, fontWeight: '500' },
   map: { height: 420 },
   more: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 20 },
   moreText: { fontSize: 17, fontWeight: '600' },

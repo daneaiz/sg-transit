@@ -13,7 +13,7 @@ import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
 import { lastDevicePlace } from '../../lib/deviceLocation';
 import { inExpoGo } from '../../lib/expoGo';
-import { litStations, litStops, nextGoal, shortCount, sideQuests, type SideQuest } from '../../lib/questHome';
+import { litStations, litStops, nextGoal, shortCount, sideQuests, type Earned, type SideQuest } from '../../lib/questHome';
 import { timesGrey } from '../../lib/stopView';
 import { AlertBanner } from '../AlertBanner';
 import { Button } from '../ui/Button';
@@ -34,8 +34,8 @@ type Props = {
   onPlan(): void;
   /** The level was tapped. */
   onProfile(): void;
-  /** Ids of the badges just earned, to say so. */
-  earned: string[];
+  /** What the last trip earned, to say so; null once said. */
+  earned: Earned | null;
   /** That message was tapped. */
   onEarned(): void;
   /** It has been read. */
@@ -110,9 +110,9 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
             </View>
           ) : null}
         </View>
-        {earned.length > 0 ? (
+        {earned ? (
           <View style={[styles.news, { top: insets.top + 8 + BAR_HEIGHT + 10 }]}>
-            <EarnedNews badges={earned} onPress={onEarned} onGone={onEarnedGone} />
+            <EarnedNews earned={earned} points={c.points} onPress={onEarned} onGone={onEarnedGone} />
           </View>
         ) : null}
       </View>

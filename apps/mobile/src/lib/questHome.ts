@@ -45,6 +45,19 @@ export function badgeNews(ids: string[]): { title: string; text: string } | null
   return { title: `${earned.length} badges earned`, text: earned.map((b) => b.name).join(', ') };
 }
 
+/** What the last trip earned that is worth a message: ids of its badges, and the level it reached, if a new one. */
+export type Earned = { badges: string[]; level?: number };
+
+/** What to say about it: a new level first, with any badges below. points: the XP held now. Null for nothing. */
+export function earnedNews({ badges, level }: Earned, points: number): { title: string; text: string } | null {
+  const badge = badgeNews(badges);
+  if (level === undefined) return badge;
+  return {
+    title: `Level ${level} reached`,
+    text: badge?.title ?? `${levelOf(points).toNext} XP to level ${level + 1}.`,
+  };
+}
+
 /** How far along a badge that takes counting is; null for one earned in a single step. */
 export function badgeProgress(id: string, c: Collection): { share: number; text: string } | null {
   const trips = finishedTrips(c);

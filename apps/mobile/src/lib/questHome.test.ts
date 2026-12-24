@@ -1,5 +1,5 @@
 import { BADGES, emptyCollection, type Collection, type ServiceRow, type TripLogEntry } from '@transport/shared';
-import { badgeNews, badgeProgress, litStations, litStops, nextGoal, shortCount, sideQuests, type NearStop } from './questHome';
+import { badgeNews, badgeProgress, earnedNews, litStations, litStops, nextGoal, shortCount, sideQuests, type NearStop } from './questHome';
 
 const trip = (finished = true): TripLogEntry => ({ at: 0, to: '', legs: [], km: 1, points: 1, finished, noPoints: false });
 const some = (over: Partial<Collection>): Collection => ({ ...emptyCollection(), badges: ['first'], ...over });
@@ -29,6 +29,18 @@ describe('badgeNews', () => {
     for (const b of BADGES) expect(badgeNews([b.id])!.text).toMatch(/^You /);
   });
   it('says nothing without one', () => expect(badgeNews([])).toBeNull());
+});
+
+describe('earnedNews', () => {
+  it('says how far the next level is', () =>
+    expect(earnedNews({ badges: [], level: 5 }, 1215)).toEqual({ title: 'Level 5 reached', text: '285 XP to level 6.' }));
+  it('puts badges below a new level', () => {
+    expect(earnedNews({ badges: ['regular'], level: 5 }, 1215)).toEqual({ title: 'Level 5 reached', text: 'Regular badge earned' });
+    expect(earnedNews({ badges: ['line', 'first'], level: 2 }, 310)?.text).toBe('2 badges earned');
+  });
+  it('is the badge message without a new level', () =>
+    expect(earnedNews({ badges: ['regular'] }, 90)).toEqual(badgeNews(['regular'])));
+  it('says nothing without either', () => expect(earnedNews({ badges: [] }, 90)).toBeNull());
 });
 
 describe('badgeProgress', () => {
