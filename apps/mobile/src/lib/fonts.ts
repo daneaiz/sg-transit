@@ -1,12 +1,10 @@
-import { Barlow_400Regular } from '@expo-google-fonts/barlow/400Regular';
-import { Barlow_500Medium } from '@expo-google-fonts/barlow/500Medium';
-import { Barlow_600SemiBold } from '@expo-google-fonts/barlow/600SemiBold';
-import { Barlow_700Bold } from '@expo-google-fonts/barlow/700Bold';
-import { BarlowSemiCondensed_700Bold } from '@expo-google-fonts/barlow-semi-condensed/700Bold';
-
-/** One at a time: the packages' own index would bundle all 36 cuts. */
+/** Barlow, with its letters in the middle of the line. Made by scripts/centre-fonts.mjs. */
 export const FONT_FILES = {
-  Barlow_400Regular, Barlow_500Medium, Barlow_600SemiBold, Barlow_700Bold, BarlowSemiCondensed_700Bold,
+  Barlow_400Regular: require('../../assets/fonts/Barlow_400Regular.ttf'),
+  Barlow_500Medium: require('../../assets/fonts/Barlow_500Medium.ttf'),
+  Barlow_600SemiBold: require('../../assets/fonts/Barlow_600SemiBold.ttf'),
+  Barlow_700Bold: require('../../assets/fonts/Barlow_700Bold.ttf'),
+  BarlowSemiCondensed_700Bold: require('../../assets/fonts/BarlowSemiCondensed_700Bold.ttf'),
 };
 
 export const FONTS = {
