@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +16,9 @@ import { litStations, litStops, nextGoal, questBuses, type QuestBus } from '../.
 import { openRide } from '../../lib/openRide';
 import { timesGrey } from '../../lib/stopView';
 import { AlertBanner } from '../AlertBanner';
+import { BusIcon } from '../BusIcon';
 import { PinIcon } from '../PinIcon';
+import { TrainIcon } from './MapIcons';
 import type { QuestMapProps } from './QuestMap';
 
 const QuestMap: ComponentType<QuestMapProps> | null = inExpoGo
@@ -30,8 +32,8 @@ type Props = { collection: Collection; onPlan(): void; onSample(): void };
 export function QuestHome({ collection: c, onPlan, onSample }: Props) {
   const insets = useSafeAreaInsets();
   const { device } = useDeviceLocation();
-  // The map runs up behind the level, so it must know how much of its top is covered.
-  const [headerHeight, setHeaderHeight] = useState(0);
+  // The map fills the screen's top behind the stats, so it must know how much of it they cover.
+  const [statsHeight, setStatsHeight] = useState(0);
   const lit = useMemo(() => litStops(c), [c]);
   const trains = useMemo(() => litStations(c), [c]);
   const goal = nextGoal(c);
@@ -41,20 +43,26 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
   return (
     <View style={styles.screen}>
       <View style={styles.map}>
-        {QuestMap && headerHeight > 0 ? (
-          <QuestMap lit={lit} stations={trains} me={device ?? null} top={headerHeight} />
+        {QuestMap && statsHeight > 0 ? (
+          <QuestMap lit={lit} stations={trains} me={device ?? null} top={statsHeight} />
         ) : null}
         <View
           pointerEvents="none"
-          onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
-          style={[styles.header, { paddingTop: insets.top + 10 }]}
+          onLayout={(e) => setStatsHeight(e.nativeEvent.layout.height)}
+          style={[styles.stats, { paddingTop: insets.top + 8 }]}
         >
-          <LevelBar points={c.points} />
+          <LevelStat points={c.points} />
+          <CountStat
+            count={lit.size}
+            label={`${lit.size} of ${stops.length} bus stops lit`}
+            icon={(color) => <View style={styles.busIcon}><BusIcon type="SD" color={color} windows={d.panel} /></View>}
+          />
+          <CountStat
+            count={trains.length}
+            label={`${trains.length} train station${trains.length === 1 ? '' : 's'} lit`}
+            icon={(color) => <TrainIcon color={color} windows={d.panel} />}
+          />
         </View>
-        <Text pointerEvents="none" style={styles.caption}>
-          {lit.size.toLocaleString('en-SG')} of {stops.length.toLocaleString('en-SG')} stops lit
-          {trains.length > 0 ? ` · ${trains.length} station${trains.length === 1 ? '' : 's'}` : ''}
-        </Text>
       </View>
 
       <View style={styles.sheet}>
@@ -93,31 +101,33 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
   );
 }
 
-/** Each step of the level bar is worth one first ride. */
-const STEP_XP = POINTS.firstRide;
-const STEPS = LEVEL_SIZE / STEP_XP;
-
-/** The level, and how far it is to the next one. */
-function LevelBar({ points }: { points: number }) {
+/** The level, and the XP earned towards the next one. */
+function LevelStat({ points }: { points: number }) {
   const { level, into, toNext } = levelOf(points);
   return (
     <View
       accessible
       accessibilityRole="header"
       accessibilityLabel={`Level ${level}, ${points} XP. ${toNext} XP to level ${level + 1}`}
-      style={styles.levelBox}
+      style={[styles.stat, styles.levelStat]}
     >
       <View style={styles.levelText}>
-        <Text style={styles.level}>Level {level}</Text>
-        <Text style={styles.soft}><Text style={styles.xp}>{into}</Text> / {LEVEL_SIZE} XP</Text>
+        <Text style={styles.statText}>Level {level}</Text>
+        <Text style={styles.xp}>{into}/{LEVEL_SIZE} XP</Text>
       </View>
-      <View style={styles.steps}>
-        {Array.from({ length: STEPS }, (_, i) => (
-          <View key={i} style={styles.step}>
-            <View style={[styles.stepFill, { width: `${Math.min(Math.max(into / STEP_XP - i, 0), 1) * 100}%` }]} />
-          </View>
-        ))}
+      <View style={styles.levelBar}>
+        <View style={[styles.levelFill, { width: `${(into / LEVEL_SIZE) * 100}%` }]} />
       </View>
+    </View>
+  );
+}
+
+/** How many of something are lit. Its icon lights up with the first. */
+function CountStat({ count, label, icon }: { count: number; label: string; icon(color: string): ReactNode }) {
+  return (
+    <View accessible accessibilityLabel={label} style={[styles.stat, styles.countStat]}>
+      {icon(count > 0 ? theme.accent : d.mute)}
+      <Text style={styles.statText}>{count.toLocaleString('en-SG')}</Text>
     </View>
   );
 }
@@ -172,27 +182,25 @@ function useQuestBuses(from: { lat: number; lng: number } | null, rode: string[]
 const d = theme.dark;
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.light.top },
-  // Solid behind the clock and the level, then fades into the map.
-  header: {
-    position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 16, paddingBottom: 36,
-    backgroundImage: `linear-gradient(to bottom, ${theme.light.top} 65%, ${theme.light.top}00)`,
+  // Floating on the map, below the clock.
+  stats: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingBottom: 4 },
+  stat: {
+    height: 44, borderRadius: 12, paddingHorizontal: 11, justifyContent: 'center',
+    backgroundColor: d.panel, borderWidth: 1, borderColor: d.line,
   },
-  levelBox: { gap: 8 },
+  statText: { color: '#fff', fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  // The icon leaves room above for a second deck.
+  busIcon: { marginTop: -7 },
+  levelStat: { flex: 1, gap: 5 },
   levelText: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  level: { color: '#fff', fontSize: 26, fontWeight: '800' },
-  xp: { color: '#fff', fontWeight: '800' },
-  steps: { flexDirection: 'row', gap: 3 },
-  step: { flex: 1, height: 6, borderRadius: 2, overflow: 'hidden', backgroundColor: d.line },
-  stepFill: { height: '100%', backgroundColor: theme.accent },
+  xp: { color: d.mute, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  levelBar: { height: 5, borderRadius: 2.5, overflow: 'hidden', backgroundColor: '#5a5b67' },
+  levelFill: { height: '100%', borderRadius: 2.5, backgroundColor: theme.accent },
+  countStat: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: d.line },
   barFill: { height: '100%', borderRadius: 4, backgroundColor: theme.accent },
   soft: { color: d.mute, fontSize: 14 },
   map: { flex: 1, minHeight: 180 },
-  // Small, and backed: zoomed in, there are place names behind it.
-  caption: {
-    position: 'absolute', left: 12, bottom: 28, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6,
-    overflow: 'hidden', color: d.mute, backgroundColor: `${theme.light.top}b3`, fontSize: 12, fontWeight: '600',
-  },
   sheet: { paddingVertical: 14, gap: 14 },
   goal: { marginHorizontal: 16, gap: 6 },
   goalTitle: { color: '#fff', fontSize: 18, fontWeight: '800' },

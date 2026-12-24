@@ -22,15 +22,33 @@ export const ISLAND: [number, number, number, number] = [103.6, 1.2, 104.04, 1.4
 const ISLAND_SHAPE = (ISLAND[3] - ISLAND[1]) / (ISLAND[2] - ISLAND[0]);
 
 /**
- * Padding that puts the island right below what covers the map's top, not midway down: the tiles end a little
- * north of it, and that edge then stays covered.
+ * Padding that shows the island below what covers the map's top, with a third of the spare height above it and the
+ * rest below, where the map's buttons are.
  */
 export function islandPadding(map: { width: number; height: number }, top: number) {
-  return { top, right: 0, bottom: Math.max(0, map.height - top - map.width * ISLAND_SHAPE), left: 0 };
+  const spare = Math.max(0, map.height - top - map.width * ISLAND_SHAPE);
+  return { top: top + spare / 3, right: 0, bottom: (spare * 2) / 3, left: 0 };
 }
 
-/** For the quest map. The sea colour is the Night tiles' own, for where there are none. */
-export const QUEST_COLORS = { sea: '#023754', unlit: '#b8b9c1' } as const;
+/** For the quest map. Sea and land are the Night tiles' own colours, for where there are none. */
+export const QUEST_COLORS = { sea: '#023754', land: '#19282f', unlit: '#b8b9c1' } as const;
+
+// The tiles stop in a straight line across Johor. This carries its land on north, so the map can fill the top of the
+// screen. Along that line it meets the tiles' own coast, and the river mouth in the east narrows to a point.
+const TILES_END = 1.494;
+
+export const JOHOR_LAND: GeoJSON.Feature<GeoJSON.Polygon> = {
+  type: 'Feature',
+  geometry: {
+    type: 'Polygon',
+    coordinates: [[
+      [103.5818, TILES_END], [104.0072, TILES_END], [104.012, 1.515], [104.026, 1.545], [104.041, 1.518],
+      [104.0598, TILES_END], [104.1655, TILES_END], [104.3, 1.6], [104.3, 2.5], [103.3, 2.5], [103.3, 1.62],
+      [103.5818, TILES_END],
+    ]],
+  },
+  properties: {},
+};
 
 export function pointsGeoJSON(at: Point[]): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {

@@ -3,7 +3,7 @@ import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { stops, theme, type Point, type Station } from '@transport/shared';
-import { ISLAND, ONEMAP_ATTRIBUTION, QUEST_COLORS, islandPadding, oneMapStyle, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
+import { ISLAND, JOHOR_LAND, ONEMAP_ATTRIBUTION, QUEST_COLORS, islandPadding, oneMapStyle, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
 import { FitIcon, LocateIcon } from './MapIcons';
 
 export type QuestMapProps = {
@@ -63,6 +63,9 @@ export default function QuestMap({ lit, stations, me, top }: QuestMapProps) {
           }}
         >
           <Camera ref={camera} initialViewState={{ bounds: ISLAND, padding: islandPadding(size, top) }} />
+          <GeoJSONSource id="johor" data={JOHOR_LAND}>
+            <Layer id="johor-land" type="fill" style={{ fillColor: QUEST_COLORS.land, fillAntialias: false }} />
+          </GeoJSONSource>
           <GeoJSONSource id="all-stops" data={all}>
             <Layer
               id="unlit"

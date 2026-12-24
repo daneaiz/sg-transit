@@ -20,9 +20,10 @@ Replaces the layout in `2026-12-24-home-screen-design.md`.
 - Buses to try: at the 3 closest stops, never ridden, and reachable on foot in time. Pinned ones come first.
 
 ## Top of the screen
-The level, XP within it and a bar of ten steps (one step is a first ride), on a dark top that fades into the map.
-The map runs up behind it, and the island sits right below, so the edge where OneMap's tiles end stays covered.
-How many stops are lit is one small line on the map. The owner turned down a round level badge and a large count.
+The map fills the top, behind the clock. Three small stats float on it: level with XP towards the next one, bus
+stops lit and stations lit. An icon turns yellow with the first one lit. OneMap's tiles stop in a straight line across
+Johor, so its land is carried on north in the same colour (`JOHOR_LAND`). The owner turned down a round level badge, a
+large count and a solid header.
 
 ## Stations
 Stations are collected by name. `packages/shared/data/stations.json` says where each one is

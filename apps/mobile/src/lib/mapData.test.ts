@@ -2,11 +2,12 @@ import { islandPadding, locateTarget, oneMapStyle, stopsGeoJSON } from './mapDat
 
 const stop = (code: string, lat: number, lng: number) => ({ code, name: `Stop ${code}`, road: 'Road', lat, lng });
 
-it('islandPadding leaves the spare height below the island', () => {
+it('islandPadding leaves twice as much spare height below the island as above', () => {
   const p = islandPadding({ width: 390, height: 500 }, 100);
-  expect(p.top).toBe(100);
-  expect(p.bottom).toBeCloseTo(500 - 100 - 390 * (0.28 / 0.44));
-  expect(islandPadding({ width: 390, height: 200 }, 100).bottom).toBe(0);
+  const spare = 500 - 100 - 390 * (0.28 / 0.44);
+  expect(p.top).toBeCloseTo(100 + spare / 3);
+  expect(p.bottom).toBeCloseTo((spare * 2) / 3);
+  expect(islandPadding({ width: 390, height: 200 }, 100)).toMatchObject({ top: 100, bottom: 0 });
 });
 
 describe('stopsGeoJSON', () => {
