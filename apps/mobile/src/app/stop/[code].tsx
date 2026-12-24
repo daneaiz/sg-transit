@@ -49,7 +49,7 @@ function StopScreen({ code }: { code: string }) {
         <Pressable
           onPress={() => toggle(code)}
           accessibilityRole="button"
-          accessibilityLabel={saved ? 'Remove from My stops' : 'Save to My stops'}
+          accessibilityLabel={saved ? 'Remove from My Stops' : 'Save to My Stops'}
           hitSlop={12}
         >
           <Text style={{ fontSize: 28, color: saved ? theme.gold : p.mute }}>{saved ? '★' : '☆'}</Text>

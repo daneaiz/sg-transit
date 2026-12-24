@@ -1,5 +1,5 @@
 import { stops } from '@transport/shared';
-import { createRequestGate, localStopResults, shouldSearchPlaces } from './search';
+import { createRequestGate, localStopResults, shouldSearchPlaces, stopAsPlace } from './search';
 
 describe('shouldSearchPlaces', () => {
   it('rejects empty and 1-char', () => {
@@ -23,6 +23,15 @@ describe('localStopResults', () => {
   });
   it('caps at 8', () => expect(localStopResults('road').length).toBeLessThanOrEqual(8));
   it('empty gives none', () => expect(localStopResults('   ')).toEqual([]));
+});
+
+describe('stopAsPlace', () => {
+  it('keeps the name and position, and shows the code and road', () => {
+    const stop = { code: '01012', name: 'Hotel Grand Pacific', road: 'Victoria St', lat: 1.2968, lng: 103.8525 };
+    expect(stopAsPlace(stop)).toEqual({
+      building: 'Hotel Grand Pacific', address: '01012 · Victoria St', postcode: '', lat: 1.2968, lng: 103.8525,
+    });
+  });
 });
 
 describe('createRequestGate', () => {

@@ -1,16 +1,16 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
+import { router } from 'expo-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
 import { theme } from '@transport/shared';
 import type { BusStop, Collection, PlaceResult, Point, TripPlan } from '@transport/shared';
 import { api } from '../../api';
-import { useAppActive } from '../../hooks/useAppActive';
+import { useDeviceLocation } from '../../hooks/useDeviceLocation';
+import { usePullRefresh } from '../../hooks/usePullRefresh';
 import { questStore } from '../../hooks/useQuest';
-import { useTripLocation } from '../../hooks/useTripLocation';
-import { getDeviceLocation } from '../../lib/deviceLocation';
-import { createRequestGate, localStopResults, shouldSearchPlaces } from '../../lib/search';
+import { createRequestGate, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
 import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
 import { AlertBanner } from '../AlertBanner';
+import { StopSections } from '../StopSections';
 import { PlanCard } from './PlanCard';
 import { PlanDetail } from './PlanDetail';
 
@@ -29,32 +29,17 @@ const placeName = (pl: PlaceResult) => pl.building || pl.address;
 
 export function Planner({ collection, onStart, onSample }: Props) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
-  // Permission only: no watch while planning, and nothing prompts until "Allow location".
-  const { state, request } = useTripLocation(false);
-  // undefined: not looked up yet; null: no position to use.
-  const [device, setDevice] = useState<Point | null>();
+  const { device, locate, state, request } = useDeviceLocation();
   const [stop, setStop] = useState<BusStop | null>(null);
   const [place, setPlace] = useState<PlaceResult | null>(null);
+  const [fromQuery, setFromQuery] = useState('');
+  const [toQuery, setToQuery] = useState('');
+  const [refreshToken, setRefreshToken] = useState(0);
   const [search, setSearch] = useState<Search>({ status: 'idle' });
   const [chosen, setChosen] = useState<TripPlan | null>(null);
   const [retry, setRetry] = useState(0);
   const [startFailed, setStartFailed] = useState(false);
-  const appActive = useAppActive();
   const gate = useRef(createRequestGate()).current;
-
-  useFocusEffect(
-    useCallback(() => {
-      if (!appActive) return;
-      let stale = false;
-      void getDeviceLocation({ ask: false }).then((loc) => {
-        // A timed-out refresh keeps the last position, unless permission has gone.
-        if (!stale) setDevice((prev) => loc ?? (state === 'denied' ? null : (prev ?? null)));
-      });
-      return () => {
-        stale = true;
-      };
-    }, [appActive, state]),
-  );
 
   // A picked stop wins over the device position.
   const from: Point | null = stop ?? device ?? null;
@@ -98,40 +83,46 @@ export function Planner({ collection, onStart, onSample }: Props) {
     if (!questStore.getTrip()) setStartFailed(true);
   };
 
-  return (
-    <ScrollView style={{ backgroundColor: p.bg }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-      <AlertBanner />
-      {chosen && place ? (
+  const { refreshing, onRefresh } = usePullRefresh(async () => {
+    setRefreshToken((t) => t + 1);
+    await locate(true);
+  });
+
+  if (chosen && place) {
+    return (
+      <ScrollView style={{ backgroundColor: p.bg }}>
+        <AlertBanner />
+        <PlanDetail
+          plan={chosen}
+          to={placeName(place)}
+          location={device && state === 'ask' ? 'granted' : state}
+          onAllowLocation={() => void request()}
+          onBack={() => setChosen(null)}
+          onStart={() => void startTrip(chosen, placeName(place))}
+        />
+        {startFailed && <Text style={[styles.message, { color: p.ink }]}>Couldn&apos;t start the trip. Try again.</Text>}
+      </ScrollView>
+    );
+  }
+
+  const pickStart = (s: BusStop) => {
+    setStop(s);
+    setFromQuery('');
+  };
+  const pickPlace = (pl: PlaceResult) => {
+    setPlace(pl);
+    setToQuery('');
+  };
+  const choosingStart = !stop && device === null;
+
+  // What the fields ask for takes the place of the stop sections.
+  const body = () => {
+    if (choosingStart && fromQuery.trim()) return <StartResults query={fromQuery} onPick={pickStart} />;
+    if (!place && toQuery.trim()) return <DestinationResults query={toQuery} onPick={pickPlace} />;
+    if (place) {
+      return (
         <>
-          <PlanDetail
-            plan={chosen}
-            to={placeName(place)}
-            location={device && state === 'ask' ? 'granted' : state}
-            onAllowLocation={() => void request()}
-            onBack={() => setChosen(null)}
-            onStart={() => void startTrip(chosen, placeName(place))}
-          />
-          {startFailed && (
-            <Text style={[styles.message, { color: p.ink }]}>Couldn&apos;t start the trip. Try again.</Text>
-          )}
-        </>
-      ) : (
-        <>
-          {stop ? (
-            <Picked label={`From: ${stop.name}`} onClear={() => setStop(null)} />
-          ) : device ? (
-            <Text style={[styles.message, { color: p.ink }]}>From: Your location</Text>
-          ) : device === undefined ? (
-            <Text style={[styles.message, { color: p.mute }]}>Finding your location…</Text>
-          ) : (
-            <StopField onPick={setStop} />
-          )}
-          {place ? (
-            <Picked label={`To: ${placeName(place)}`} onClear={() => setPlace(null)} />
-          ) : (
-            <PlaceField onPick={setPlace} />
-          )}
-          {place && !from && device === null && (
+          {choosingStart && (
             <Text style={[styles.message, { color: p.mute }]}>Choose a stop to start from.</Text>
           )}
           {search.status === 'searching' && (
@@ -160,31 +151,78 @@ export function Planner({ collection, onStart, onSample }: Props) {
                 }}
               />
             ))}
-          {/* No trip is under way while the planner shows. */}
-          <Pressable onPress={() => void onSample(Date.now())} accessibilityRole="button" hitSlop={8} style={styles.sample}>
-            <Text style={[styles.sampleText, { color: p.ink }]}>Try a sample trip</Text>
-          </Pressable>
         </>
-      )}
-    </ScrollView>
+      );
+    }
+    return (
+      <>
+        <StopSections from={stop ?? device} refreshToken={refreshToken} />
+        {/* No trip is under way while the planner shows. */}
+        <Pressable onPress={() => void onSample(Date.now())} accessibilityRole="button" style={styles.sample}>
+          <Text style={[styles.sampleText, { color: p.ink }]}>Try a sample trip</Text>
+        </Pressable>
+      </>
+    );
+  };
+
+  return (
+    <View style={styles.fill}>
+      <View style={styles.top}>
+        <View style={[styles.card, { backgroundColor: p.bg }]}>
+          <View style={[styles.line, styles.firstLine, { borderColor: p.line }]}>
+            <View style={[styles.dot, styles.startDot, { borderColor: p.ink }]} />
+            {stop ? (
+              <Picked label="From" name={stop.name} onClear={() => setStop(null)} />
+            ) : choosingStart ? (
+              <Field label="Choose a stop to start from" value={fromQuery} onChange={setFromQuery} />
+            ) : (
+              <Text style={[styles.lineText, { color: device ? p.ink : p.mute }]}>
+                {device ? 'Your location' : 'Finding your location…'}
+              </Text>
+            )}
+          </View>
+          <View style={styles.line}>
+            <View style={[styles.dot, styles.endDot]} />
+            {place ? (
+              <Picked label="To" name={placeName(place)} onClear={() => setPlace(null)} />
+            ) : (
+              <Field label="Where to?" value={toQuery} onChange={setToQuery} strong />
+            )}
+          </View>
+        </View>
+      </View>
+      <ScrollView
+        style={styles.fill}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        <AlertBanner />
+        {body()}
+      </ScrollView>
+    </View>
   );
 }
 
-function Picked({ label, onClear }: { label: string; onClear(): void }) {
+function Picked({ label, name, onClear }: { label: string; name: string; onClear(): void }) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   return (
     <Pressable
       onPress={onClear}
       accessibilityRole="button"
-      accessibilityLabel={`${label}. Change`}
-      style={[styles.picked, { backgroundColor: p.panel, borderColor: p.line }]}
+      accessibilityLabel={`${label}: ${name}. Change`}
+      style={styles.picked}
     >
-      <Text style={{ color: p.ink }}>{label}  ✕</Text>
+      <Text style={[styles.lineText, { color: p.ink }]} numberOfLines={1}>{name}</Text>
+      <Text style={{ color: p.mute, fontSize: 17 }}>✕</Text>
     </Pressable>
   );
 }
 
-function Field({ label, value, onChange }: { label: string; value: string; onChange(q: string): void }) {
+function Field({ label, value, strong, onChange }: {
+  label: string; value: string; strong?: boolean; onChange(q: string): void;
+}) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   return (
     <TextInput
@@ -197,44 +235,55 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
       clearButtonMode="while-editing"
       returnKeyType="search"
       accessibilityLabel={label}
-      style={[styles.input, { color: p.ink, backgroundColor: p.panel, borderColor: p.line }]}
+      style={[styles.input, strong && styles.strong, { color: p.ink }]}
     />
   );
 }
 
-function Result({ title, detail, onPress }: { title: string; detail: string; onPress(): void }) {
+/** `onBuses` adds a button that opens the stop instead of picking it. */
+function Result({ title, detail, onPress, onBuses }: {
+  title: string; detail: string; onPress(): void; onBuses?(): void;
+}) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.row, { borderColor: p.line }]}>
-      <Text style={[styles.rowTitle, { color: p.ink }]}>{title}</Text>
-      <Text style={{ color: p.mute }}>{detail}</Text>
-    </Pressable>
-  );
-}
-
-function StopField({ onPick }: { onPick(s: BusStop): void }) {
-  const [query, setQuery] = useState('');
-  const results = useMemo(() => localStopResults(query), [query]);
-  return (
-    <View>
-      <Field label="Choose a stop" value={query} onChange={setQuery} />
-      {results.map((s) => (
-        <Result key={s.code} title={s.name} detail={`${s.code} · ${s.road}`} onPress={() => onPick(s)} />
-      ))}
+    <View style={[styles.row, { borderColor: p.line }]}>
+      <Pressable onPress={onPress} accessibilityRole="button" style={styles.rowMain}>
+        <Text style={[styles.rowTitle, { color: p.ink }]}>{title}</Text>
+        <Text style={{ color: p.mute }}>{detail}</Text>
+      </Pressable>
+      {onBuses ? (
+        <Pressable
+          onPress={onBuses}
+          accessibilityRole="button"
+          accessibilityLabel={`Buses at ${title}`}
+          style={[styles.buses, { borderColor: p.mute }]}
+        >
+          <Text style={[styles.busesText, { color: p.ink }]}>Buses</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
-function PlaceField({ onPick }: { onPick(pl: PlaceResult): void }) {
+function StartResults({ query, onPick }: { query: string; onPick(s: BusStop): void }) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<PlaceResult[]>([]);
+  const results = useMemo(() => localStopResults(query), [query]);
+  if (results.length === 0) return <Text style={[styles.message, { color: p.mute }]}>No stops found.</Text>;
+  return results.map((s) => (
+    <Result key={s.code} title={s.name} detail={`${s.code} · ${s.road}`} onPress={() => onPick(s)} />
+  ));
+}
+
+function DestinationResults({ query, onPick }: { query: string; onPick(pl: PlaceResult): void }) {
+  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const stopResults = useMemo(() => localStopResults(query), [query]);
+  const [places, setPlaces] = useState<PlaceResult[]>([]);
   const [message, setMessage] = useState('');
   const gate = useRef(createRequestGate()).current;
 
   useEffect(() => {
     const isCurrent = gate.next();
-    setResults([]);
+    setPlaces([]);
     setMessage('');
     if (!shouldSearchPlaces(query)) return;
     const timer = setTimeout(() => {
@@ -242,7 +291,7 @@ function PlaceField({ onPick }: { onPick(pl: PlaceResult): void }) {
       api.searchPlaces(query.trim()).then(
         (r) => {
           if (!isCurrent()) return;
-          setResults(r.slice(0, 5));
+          setPlaces(r.slice(0, 5));
           setMessage(r.length ? '' : 'No places found.');
         },
         () => {
@@ -255,9 +304,11 @@ function PlaceField({ onPick }: { onPick(pl: PlaceResult): void }) {
 
   return (
     <View>
-      <Field label="Where to?" value={query} onChange={setQuery} />
+      {places.length > 0 || message ? (
+        <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>Places</Text>
+      ) : null}
       {message ? <Text style={[styles.message, { color: p.mute }]}>{message}</Text> : null}
-      {results.map((pl, i) => (
+      {places.map((pl, i) => (
         <Result
           key={`${pl.postcode}-${pl.lat}-${pl.lng}-${i}`}
           title={placeName(pl)}
@@ -265,41 +316,54 @@ function PlaceField({ onPick }: { onPick(pl: PlaceResult): void }) {
           onPress={() => onPick(pl)}
         />
       ))}
+      {stopResults.length > 0 ? (
+        <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>Bus stops</Text>
+      ) : null}
+      {stopResults.map((s) => (
+        <Result
+          key={s.code}
+          title={s.name}
+          detail={`${s.code} · ${s.road}`}
+          onPress={() => onPick(stopAsPlace(s))}
+          onBuses={() => router.push(`/stop/${s.code}`)}
+        />
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  input: {
-    marginHorizontal: 12,
-    marginVertical: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
-    borderWidth: 1,
-    borderRadius: theme.radius,
+  fill: { flex: 1 },
+  top: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 16, backgroundColor: theme.accent },
+  card: { borderRadius: theme.radius },
+  line: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingLeft: 14, gap: 14 },
+  firstLine: { borderBottomWidth: StyleSheet.hairlineWidth },
+  dot: { width: 14, height: 14, borderRadius: 7 },
+  startDot: { borderWidth: 3 },
+  endDot: { backgroundColor: theme.gold },
+  lineText: { flex: 1, fontSize: 17 },
+  input: { flex: 1, alignSelf: 'stretch', minHeight: 56, paddingRight: 12, fontSize: 17 },
+  strong: { fontSize: 19, fontWeight: '700' },
+  picked: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 16 },
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  picked: {
-    alignSelf: 'flex-start',
-    marginHorizontal: 12,
-    marginVertical: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderRadius: 999,
-  },
-  row: { paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, minHeight: 44 },
+  rowMain: { flex: 1, minHeight: 60, justifyContent: 'center', paddingVertical: 10 },
   rowTitle: { fontSize: 16, fontWeight: '600' },
-  message: { marginHorizontal: 12, marginVertical: 8 },
+  buses: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 1, borderRadius: theme.radius },
+  busesText: { fontSize: 15, fontWeight: '700' },
+  heading: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4, fontSize: 18, fontWeight: '800' },
+  message: { marginHorizontal: 16, marginVertical: 12 },
   retry: {
     alignSelf: 'flex-start',
-    marginHorizontal: 12,
+    marginHorizontal: 16,
     backgroundColor: theme.accent,
     borderRadius: theme.radius,
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 12,
   },
   retryText: { color: '#fff', fontWeight: '700' },
-  sample: { alignSelf: 'flex-start', marginHorizontal: 12, marginVertical: 12, minHeight: 44, justifyContent: 'center' },
+  sample: { alignSelf: 'flex-start', marginHorizontal: 16, marginVertical: 12, minHeight: 44, justifyContent: 'center' },
   sampleText: { fontSize: 16, fontWeight: '600', textDecorationLine: 'underline' },
 });

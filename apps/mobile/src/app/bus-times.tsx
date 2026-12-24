@@ -1,58 +1,30 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { RefreshControl, ScrollView, useColorScheme } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@transport/shared';
-import { MapScreen } from '../components/MapScreen';
-import { NearbyScreen } from '../components/NearbyScreen';
-import { SavedScreen } from '../components/SavedScreen';
-import { getPart, setPart, type BusPart } from '../lib/busTimesPart';
+import { AlertBanner } from '../components/AlertBanner';
+import { StopSections } from '../components/StopSections';
+import { useDeviceLocation } from '../hooks/useDeviceLocation';
+import { usePullRefresh } from '../hooks/usePullRefresh';
 
-const PARTS: { key: BusPart; label: string; Screen: () => React.JSX.Element }[] = [
-  { key: 'nearby', label: 'Nearby', Screen: NearbyScreen },
-  { key: 'map', label: 'Map', Screen: MapScreen },
-  { key: 'saved', label: 'My stops', Screen: SavedScreen },
-];
-
+/** The stop sections of Home on their own, for a rider whose Home is showing the ride. */
 export default function BusTimes() {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const insets = useSafeAreaInsets();
-  const [part, setShown] = useState(getPart);
-  // Only the chosen part is mounted, so the others stop polling.
-  const { Screen } = PARTS.find((x) => x.key === part)!;
-
-  const choose = (next: BusPart) => {
-    setPart(next);
-    setShown(next);
-  };
-
+  const { device, locate } = useDeviceLocation();
+  const [token, setToken] = useState(0);
+  const { refreshing, onRefresh } = usePullRefresh(async () => {
+    setToken((t) => t + 1);
+    await locate(true);
+  });
   return (
-    <View style={[styles.fill, { backgroundColor: p.bg, paddingBottom: insets.bottom }]}>
-      <View accessibilityRole="tablist" style={[styles.switch, { backgroundColor: p.panel, borderColor: p.line }]}>
-        {PARTS.map(({ key, label }) => (
-          <Pressable
-            key={key}
-            onPress={() => choose(key)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: key === part }}
-            style={[styles.option, key === part && { backgroundColor: p.ink }]}
-          >
-            <Text style={[styles.label, { color: key === part ? p.bg : p.ink }]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <View style={styles.fill}>
-        <Screen />
-      </View>
-    </View>
+    <ScrollView
+      style={{ backgroundColor: p.bg }}
+      contentContainerStyle={{ paddingBottom: insets.bottom }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
+      <AlertBanner />
+      <StopSections from={device} refreshToken={token} />
+    </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  switch: {
-    flexDirection: 'row', marginHorizontal: 12, marginVertical: 8, padding: 3, borderWidth: 1,
-    borderRadius: theme.radius,
-  },
-  option: { flex: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius - 3 },
-  label: { fontSize: 15, fontWeight: '600' },
-});

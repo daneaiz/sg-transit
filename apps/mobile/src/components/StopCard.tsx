@@ -31,32 +31,33 @@ export function StopCard({
   }, [refreshToken]); // eslint-disable-line react-hooks/exhaustive-deps
   const grey = timesGrey(now, lastSuccess, error);
   const next = data ? nextPerService(mergeServices(data.services, stopServices[code]), now) : [];
-  const line = data
-    ? next.length > 0
-      ? next.map((n) => `${n.service} ${n.label}`).join('  ·  ')
-      : 'No buses due right now'
-    : error
-      ? "Couldn't load arrivals."
-      : 'Loading…';
+  const side = km !== undefined ? formatKm(km) : stop?.road;
+  const message = data ? 'No buses due right now' : error ? "Couldn't load arrivals." : 'Loading…';
 
   return (
     <Pressable
       onPress={() => router.push(`/stop/${code}`)}
       accessibilityRole="button"
       accessibilityLabel={`${title}, stop ${code}${km !== undefined ? `, ${formatKm(km)} away` : ''}`}
-      style={[styles.card, { backgroundColor: p.panel, borderColor: p.line }]}
+      style={[styles.card, { borderColor: p.line }]}
     >
       <View style={styles.head}>
         <Text style={[styles.name, { color: p.ink }]} numberOfLines={1}>
           {title}
         </Text>
-        {km !== undefined ? <Text style={{ color: p.mute }}>{formatKm(km)}</Text> : null}
+        {side ? <Text style={[styles.side, { color: p.mute }]} numberOfLines={1}>{side}</Text> : null}
       </View>
-      <Text style={{ color: p.mute }}>
-        {stop ? `${stop.code} · ${stop.road}` : code}
-      </Text>
-      <Text style={[styles.line, { color: data && !grey ? p.ink : p.mute }]} numberOfLines={2}>
-        {line}
+      <Text style={[styles.line, { color: p.mute }]} numberOfLines={2}>
+        {next.length > 0
+          ? next.map((n, i) => (
+              <Text key={`${n.service}-${i}`}>
+                {i > 0 ? '    ' : ''}
+                <Text style={[styles.service, !grey && { color: p.ink }]}>{n.service}</Text>
+                {/* Non-breaking spaces keep a time on the same line as its bus number. */}
+                {`\u00A0${n.label.replace(' ', '\u00A0')}`}
+              </Text>
+            ))
+          : message}
       </Text>
       {data && error ? (
         <Text style={{ color: p.mute, fontSize: 13 }}>{couldntUpdateLabel(now, lastSuccess)}</Text>
@@ -66,8 +67,13 @@ export function StopCard({
 }
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 12, marginVertical: 6, padding: 12, borderWidth: 1, borderRadius: theme.radius, gap: 4 },
+  card: {
+    minHeight: 80, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12, gap: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   name: { flex: 1, fontSize: 17, fontWeight: '700' },
-  line: { fontSize: 15, marginTop: 4 },
+  side: { flexShrink: 1, fontSize: 14 },
+  line: { fontSize: 15, lineHeight: 21 },
+  service: { fontWeight: '700' },
 });

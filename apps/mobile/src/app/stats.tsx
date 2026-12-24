@@ -5,12 +5,12 @@ import { BadgeGrid } from '../components/trip/BadgeGrid';
 import { useQuest } from '../hooks/useQuest';
 import { rideLabels } from '../lib/rideView';
 
-export default function CollectionScreen() {
+export default function StatsScreen() {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const { ready, collection: c } = useQuest();
   const insets = useSafeAreaInsets();
   // Zeros before the saved collection has loaded would look like it was lost.
-  if (!ready) return <Text style={[styles.loading, { color: p.mute }]}>Loading your collection…</Text>;
+  if (!ready) return <Text style={[styles.loading, { color: p.mute }]}>Loading your stats…</Text>;
 
   const { level, into, toNext } = levelOf(c.points);
   const stats = [
@@ -28,16 +28,18 @@ export default function CollectionScreen() {
       ListHeaderComponent={
         <View style={styles.summary}>
           <View style={styles.level}>
-            <Text style={[styles.points, { color: p.ink }]}>{c.points} points</Text>
-            <Text style={[styles.heading, { color: p.ink }]}>Level {level}</Text>
+            <View style={styles.levelTop}>
+              <Text style={styles.points}>{c.points} points</Text>
+              <Text style={[styles.heading, styles.onAccent]}>Level {level}</Text>
+            </View>
             <View
               accessibilityRole="progressbar"
               accessibilityValue={{ min: 0, max: LEVEL_SIZE, now: into }}
-              style={[styles.bar, { backgroundColor: p.line }]}
+              style={styles.bar}
             >
               <View style={[styles.fill, { width: `${(into / LEVEL_SIZE) * 100}%` }]} />
             </View>
-            <Text style={{ color: p.mute }}>{toNext} to level {level + 1}</Text>
+            <Text style={styles.onAccent}>{toNext} to level {level + 1}</Text>
           </View>
 
           <View style={styles.stats}>
@@ -85,11 +87,14 @@ const styles = StyleSheet.create({
   loading: { padding: 16, textAlign: 'center' },
   content: { padding: 16 },
   summary: { gap: 16, marginBottom: 8 },
-  level: { gap: 6 },
-  points: { fontSize: 34, fontWeight: '800' },
+  // Reaches the screen edges, continuing the header above it.
+  level: { gap: 8, margin: -16, marginBottom: 0, padding: 16, backgroundColor: theme.accent },
+  levelTop: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline' },
+  onAccent: { color: '#fff' },
+  points: { fontSize: 34, fontWeight: '800', color: '#fff' },
   heading: { fontSize: 18, fontWeight: '700' },
-  bar: { height: 10, borderRadius: 5, overflow: 'hidden' },
-  fill: { height: '100%', backgroundColor: theme.accent },
+  bar: { height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: theme.light.sea },
+  fill: { height: '100%', backgroundColor: theme.gold },
   stats: { flexDirection: 'row', gap: 8 },
   stat: { flex: 1, padding: 10, borderWidth: 1, borderRadius: theme.radius, gap: 2 },
   statValue: { fontSize: 20, fontWeight: '700' },

@@ -1,0 +1,47 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Point } from '@transport/shared';
+import { getDeviceLocation } from '../lib/deviceLocation';
+import { useAppActive } from './useAppActive';
+import { useTripLocation } from './useTripLocation';
+
+// Outside the hook, which remounts: only the first lookup of the session may prompt by itself.
+let askedOnce = false;
+
+/**
+ * Where the phone is, looked up whenever the screen or app comes to the front.
+ * device is undefined until the first answer, and null when there is no position to use.
+ */
+export function useDeviceLocation() {
+  // Permission only: this never watches the position.
+  const { state, request } = useTripLocation(false);
+  const [device, setDevice] = useState<Point | null>();
+  const active = useAppActive();
+  const seq = useRef(0);
+  const denied = state === 'denied';
+  const permitted = state === 'granted' || state === 'imprecise';
+
+  const locate = useCallback(async (forceAsk = false) => {
+    const mine = ++seq.current;
+    const ask = forceAsk || !askedOnce;
+    askedOnce = true;
+    const loc = await getDeviceLocation({ ask });
+    // A timed-out lookup keeps the last position.
+    if (mine === seq.current) setDevice((prev) => loc ?? prev ?? null);
+  }, []);
+
+  // `permitted` looks again once permission is given.
+  useFocusEffect(
+    useCallback(() => {
+      if (active) void locate();
+    }, [active, permitted, locate]), // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  useEffect(() => {
+    if (denied) setDevice(null);
+  }, [denied]);
+
+  useEffect(() => () => void seq.current++, []);
+
+  return { device, locate, state, request };
+}

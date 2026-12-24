@@ -1,26 +1,21 @@
 import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
-import { router } from 'expo-router';
 import * as Location from 'expo-location';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { stops, theme } from '@transport/shared';
-import { AlertBanner } from './AlertBanner';
 import { getDeviceLocation } from '../lib/deviceLocation';
 import { locateTarget, oneMapStyle, stopsGeoJSON } from '../lib/mapData';
-
-type Selected = { code: string; name: string };
 
 const mapStyle = oneMapStyle();
 const SG = locateTarget(null);
 
-export default function StopMap() {
+/** `selected` is the code of the stop shown in gold; `onSelect` gets the tapped stop, or null for the bare map. */
+export default function StopMap({ selected, onSelect }: { selected: string | null; onSelect(code: string | null): void }) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const camera = useRef<CameraRef>(null);
   const data = useMemo(() => stopsGeoJSON(stops), []);
-  const [selected, setSelected] = useState<Selected | null>(null);
   const [locating, setLocating] = useState(false);
-  const [sheetHeight, setSheetHeight] = useState(0);
   const lastStopPress = useRef(0);
 
   // Centre on the user at start, only if permission was already granted (never prompts here).
@@ -53,16 +48,14 @@ export default function StopMap() {
 
   return (
     <View style={styles.fill}>
-      <AlertBanner />
-      <View style={styles.fill}>
       <Map
         style={styles.fill}
         mapStyle={mapStyle}
         attribution
         logo={false}
         onPress={() => {
-          // A stop tap can also reach the map; don't let it close the sheet it just opened.
-          if (Date.now() - lastStopPress.current > 300) setSelected(null);
+          // A stop tap can also reach the map; don't let it clear the stop just picked.
+          if (Date.now() - lastStopPress.current > 300) onSelect(null);
         }}
       >
         <Camera ref={camera} initialViewState={{ center: SG.center, zoom: SG.zoom }} />
@@ -74,7 +67,7 @@ export default function StopMap() {
             const props = e.nativeEvent.features[0]?.properties;
             if (!props) return;
             lastStopPress.current = Date.now();
-            setSelected({ code: String(props.code), name: String(props.name) });
+            onSelect(String(props.code));
           }}
         >
           <Layer
@@ -83,7 +76,7 @@ export default function StopMap() {
             minzoom={16}
             style={{
               circleRadius: 6,
-              circleColor: theme.accent,
+              circleColor: ['case', ['==', ['get', 'code'], selected ?? ''], theme.gold, theme.accent],
               circleStrokeColor: '#ffffff',
               circleStrokeWidth: 1.5,
             }}
@@ -101,29 +94,11 @@ export default function StopMap() {
       </Pressable>
 
       <Text
-        style={[styles.credit, { color: p.ink, backgroundColor: p.panel, bottom: selected ? sheetHeight + 8 : 8 }]}
+        style={[styles.credit, { color: p.ink, backgroundColor: p.panel }]}
         accessibilityLabel="Map data © OneMap, © Singapore Land Authority"
       >
         © OneMap © Singapore Land Authority
       </Text>
-
-      {selected && (
-        <View
-          onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}
-          style={[styles.sheet, { backgroundColor: p.panel, borderColor: p.line }]}
-        >
-          <Text style={[styles.name, { color: p.ink }]}>{selected.name}</Text>
-          <Text style={{ color: p.mute }}>Stop {selected.code}</Text>
-          <Pressable
-            onPress={() => router.push(`/stop/${selected.code}`)}
-            accessibilityRole="button"
-            style={[styles.go, { backgroundColor: theme.accent }]}
-          >
-            <Text style={styles.goText}>View arrivals</Text>
-          </Pressable>
-        </View>
-      )}
-      </View>
     </View>
   );
 }
@@ -132,35 +107,22 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   locate: {
     position: 'absolute',
-    top: 16,
-    right: 12,
+    top: 8,
+    right: 8,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    minHeight: 44,
+    justifyContent: 'center',
     borderWidth: 1,
     borderRadius: 999,
   },
   credit: {
     position: 'absolute',
     left: 8,
+    bottom: 8,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
     fontSize: 11,
     opacity: 0.9,
   },
-  sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: 16,
-    paddingBottom: 24,
-    gap: 4,
-    borderTopWidth: 1,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-  },
-  name: { fontSize: 18, fontWeight: '700' },
-  go: { marginTop: 10, paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
-  goText: { color: '#ffffff', fontWeight: '700' },
 });

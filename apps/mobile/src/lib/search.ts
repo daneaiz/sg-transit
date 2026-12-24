@@ -1,5 +1,5 @@
 import { searchStops, stops } from '@transport/shared';
-import type { BusStop } from '@transport/shared';
+import type { BusStop, PlaceResult } from '@transport/shared';
 
 export const MIN_PLACE_QUERY = 2;
 export const MAX_PLACE_QUERY = 80;
@@ -12,6 +12,11 @@ export function shouldSearchPlaces(q: string): boolean {
 
 export function localStopResults(q: string): BusStop[] {
   return searchStops(stops, q, 8);
+}
+
+/** A bus stop as a destination for the trip planner. */
+export function stopAsPlace(s: BusStop): PlaceResult {
+  return { building: s.name, address: `${s.code} · ${s.road}`, postcode: '', lat: s.lat, lng: s.lng };
 }
 
 /** Only the most recently issued request (and not an invalidated one) is current. */

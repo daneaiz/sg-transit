@@ -1,1 +1,1 @@
-export { TripsScreen as default } from '../components/TripsScreen';
+export { HomeScreen as default } from '../components/HomeScreen';
