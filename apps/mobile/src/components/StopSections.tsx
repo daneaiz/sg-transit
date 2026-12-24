@@ -11,7 +11,6 @@ import { StopCard } from './StopCard';
 import type StopMapType from './StopMap';
 import { Button } from './ui/Button';
 import { Note } from './ui/Note';
-import { Tabs } from './ui/Tabs';
 import { Text } from './ui/Text';
 
 const StopMap: ComponentType<ComponentProps<typeof StopMapType>> | null = inExpoGo
@@ -39,6 +38,7 @@ type Props = {
 
 /** Tabs of bus stops: Nearby and Map. */
 export function StopSections({ from, location, onAllow, refreshToken }: Props) {
+  const p = usePalette();
   const [view, setShown] = useState(getStopsView);
 
   const choose = (next: StopsView) => {
@@ -48,7 +48,19 @@ export function StopSections({ from, location, onAllow, refreshToken }: Props) {
 
   return (
     <View>
-      <Tabs tabs={VIEWS} chosen={view} onChoose={choose} />
+      <View accessibilityRole="tablist" style={styles.tabs}>
+        {VIEWS.map(({ key, label }) => (
+          <Pressable
+            key={key}
+            onPress={() => choose(key)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: key === view }}
+            style={[styles.tab, key === view && { borderBottomColor: p.ink }]}
+          >
+            <Text style={[styles.tabText, { color: key === view ? p.ink : p.mute, fontWeight: key === view ? '700' : '500' }]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
       {/* Only the chosen view is mounted, so the others stop polling. */}
       {view === 'nearby' ? <NearbyStops from={from} location={location} onAllow={onAllow} refreshToken={refreshToken} /> : null}
       {view === 'map' ? <MapView refreshToken={refreshToken} /> : null}
@@ -106,6 +118,9 @@ function MapView({ refreshToken }: { refreshToken: number }) {
 }
 
 const styles = StyleSheet.create({
+  tabs: { flexDirection: 'row', marginHorizontal: 20 },
+  tab: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 3, borderBottomColor: 'transparent' },
+  tabText: { fontSize: 16 },
   map: { height: 420 },
   more: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 20 },
   moreText: { fontSize: 17, fontWeight: '600' },

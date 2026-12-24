@@ -7,23 +7,14 @@ import { useDeviceLocation } from '../../hooks/useDeviceLocation';
 import { usePalette } from '../../hooks/usePalette';
 import { usePullRefresh } from '../../hooks/usePullRefresh';
 import { AlertBanner } from '../AlertBanner';
-import { SavedStops } from '../MyStopsPanel';
 import { NearbyStops } from '../StopSections';
 import { Drawer } from '../ui/Drawer';
 import { Icon } from '../ui/Icons';
-import { Tabs } from '../ui/Tabs';
 import { Text } from '../ui/Text';
 import { Field, StopResults } from './Planner';
 
-type BusesView = 'nearby' | 'saved';
-
-const VIEWS: { key: BusesView; label: string }[] = [
-  { key: 'nearby', label: 'Nearby' },
-  { key: 'saved', label: 'My Stops' },
-];
-
 /**
- * Other stops and their buses, looked up during a trip. The trip's header stays in sight above it, and a stop
+ * Stops nearby or found by name, looked up during a trip. The trip's header stays in sight above it, and a stop
  * opened from it comes back to it. Mounted only while open.
  */
 export function OtherBuses({ below, closing, onClose, onClosed }: {
@@ -37,7 +28,6 @@ export function OtherBuses({ below, closing, onClose, onClosed }: {
   const insets = useSafeAreaInsets();
   const { device, locate, state, request } = useDeviceLocation();
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<BusesView>('nearby');
   const [token, setToken] = useState(0);
   const { refreshing, onRefresh } = usePullRefresh(async () => {
     setToken((t) => t + 1);
@@ -62,7 +52,6 @@ export function OtherBuses({ below, closing, onClose, onClosed }: {
         <Icon name="search" size={20} color={p.mute} />
         <Field label="Find a bus stop" value={query} onChange={setQuery} />
       </View>
-      {query.trim() ? null : <Tabs tabs={VIEWS} chosen={view} onChoose={(v) => setView(v)} />}
       <ScrollView
         style={styles.fill}
         contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}
@@ -74,10 +63,8 @@ export function OtherBuses({ below, closing, onClose, onClosed }: {
         <AlertBanner style={styles.alert} />
         {query.trim() ? (
           <StopResults query={query} onPick={(s) => router.push(`/stop/${s.code}`)} />
-        ) : view === 'nearby' ? (
-          <NearbyStops from={device} location={state} onAllow={() => void request()} refreshToken={token} />
         ) : (
-          <SavedStops from={device} refreshToken={token} />
+          <NearbyStops from={device} location={state} onAllow={() => void request()} refreshToken={token} />
         )}
       </ScrollView>
     </Drawer>
