@@ -16,7 +16,7 @@ describe('nextGoal', () => {
   it('skips earned badges, then turns to levels', () => {
     expect(nextGoal(some({ badges: ['first', 'explore', 'km50', 'regular', 'line'] })).title).toBe('Next badge: Bus and train');
     expect(nextGoal(some({ badges: ['first', 'explore', 'km50', 'regular', 'line', 'both'], points: 460 })))
-      .toEqual({ title: 'Reach level 3', detail: '140 points to go', progress: null });
+      .toEqual({ title: 'Reach level 3', detail: '140 XP to go', progress: null });
   });
 });
 

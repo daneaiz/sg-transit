@@ -347,7 +347,7 @@ describe('resultRows', () => {
   it('says only that location was off on a trip that earned no points', () => {
     const effects = effectsOf(start(emptyCollection(), bus),
       { type: 'board', at: T0, evidence: 'none' }, { type: 'myStop', now: T0 + 600_000 });
-    expect(resultRows(effects)).toEqual([{ label: 'No points: location was off', points: 0 }]);
+    expect(resultRows(effects)).toEqual([{ label: 'No XP: location was off', points: 0 }]);
   });
 
   it('keeps what was awarded before location went off', () => {
@@ -357,7 +357,7 @@ describe('resultRows', () => {
       { label: '3.0 km by bus', points: 15 },
       { label: '3 new stops and stations', points: 9 },
       { label: 'First ride on 155', points: 30 },
-      { label: 'No points: location was off', points: 0 },
+      { label: 'No XP: location was off', points: 0 },
     ]);
   });
 
@@ -365,17 +365,17 @@ describe('resultRows', () => {
     const effects = effectsOf(start(emptyCollection(), bus, mrt), ...rideBus, ...rideTrain);
     const rows = resultRows(effects, true);
     expect(rows.slice(0, -1)).toEqual(resultRows(effects));
-    expect(rows[rows.length - 1]).toEqual({ label: 'Sample trip: no points saved', points: 0 });
+    expect(rows[rows.length - 1]).toEqual({ label: 'Sample trip: no XP saved', points: 0 });
   });
 });
 
 describe('resultTotalLabel', () => {
   it('says what a sample trip would have earned', () => {
-    expect(resultTotalLabel(120, true)).toBe('Would have earned 120 points');
+    expect(resultTotalLabel(120, true)).toBe('Would have earned 120 XP');
   });
 
   it('states the points of a real trip', () => {
-    expect(resultTotalLabel(120, false)).toBe('120 points');
+    expect(resultTotalLabel(120, false)).toBe('120 XP');
   });
 });
 

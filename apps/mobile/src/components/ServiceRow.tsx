@@ -75,7 +75,7 @@ export function ServiceRow({ row, now, stale, to, pin, ride }: Props) {
           style={styles.ride}
         >
           <Text style={[styles.rideText, { color: p.ink }]}>Ride this bus ›</Text>
-          {ride.isNew ? <Text style={styles.first}>First ride +{POINTS.firstRide}</Text> : null}
+          {ride.isNew ? <Text style={styles.first}>First ride +{POINTS.firstRide} XP</Text> : null}
         </Pressable>
       ) : null}
     </View>

@@ -13,7 +13,7 @@ export function Reward({ reward, upTo, style }: {
   const fresh = newOnTheWay(reward);
   return (
     <View style={[styles.row, style]}>
-      <Text style={styles.points}>{upTo ? 'Up to ' : ''}+{reward.points} pts</Text>
+      <Text style={styles.points}>{upTo ? 'Up to ' : ''}+{reward.points} XP</Text>
       {fresh ? <Text style={[styles.fresh, { color: p.ink }]}>{fresh}</Text> : null}
     </View>
   );

@@ -83,7 +83,7 @@ export function PlanDetail({ plan, reward, to, location, onAllowLocation, onBack
       ))}
       <LocationBanner state={location} onAllow={onAllowLocation} />
       {location === 'denied' && (
-        <Text style={[styles.note, { color: p.mute }]}>Turn on location to earn points</Text>
+        <Text style={[styles.note, { color: p.mute }]}>Turn on location to earn XP</Text>
       )}
       <Pressable onPress={onStart} accessibilityRole="button" style={styles.start}>
         <Text style={styles.startText}>Start trip</Text>

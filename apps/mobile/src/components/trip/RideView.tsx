@@ -171,9 +171,9 @@ export function RideView() {
         <Text style={{ color: p.mute }}>{summary.nextLabel}</Text>
         <Text style={[styles.next, { color: p.ink }]} numberOfLines={1}>{summary.nextName}</Text>
         <Text style={{ color: p.ink }}>
-          {summary.kmSoFar.toFixed(1)} km · {summary.pointsSoFar} points
+          {summary.kmSoFar.toFixed(1)} km · {summary.pointsSoFar} XP
         </Text>
-        {earnsNothing(trip, state) ? <Text style={{ color: p.mute }}>Turn on location to earn points</Text> : null}
+        {earnsNothing(trip, state) ? <Text style={{ color: p.mute }}>Turn on location to earn XP</Text> : null}
         {menu ? (
           <View style={[styles.menu, { backgroundColor: p.panel, borderColor: p.line }]}>
             <Pressable

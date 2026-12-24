@@ -278,7 +278,7 @@ describe('questStore sample trips', () => {
     expect(result.sample).toBe(true);
     expect(result.entry.finished).toBe(true);
     expect(result.newBadges).toEqual([]);
-    expect(result.rows[result.rows.length - 1]).toEqual({ label: 'Sample trip: no points saved', points: 0 });
+    expect(result.rows[result.rows.length - 1]).toEqual({ label: 'Sample trip: no XP saved', points: 0 });
     expect(result.rows.length).toBeGreaterThan(1);
   });
 

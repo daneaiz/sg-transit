@@ -50,19 +50,19 @@ These steps need your own accounts, so only you can do them. Do them in order.
 Trips isn't on your iPhone yet, so you need a **new build** of the app (the wording of the location request also changed); ask your assistant to make one.
 
 1. Open the app (it starts on **Quest**), tap **Where to?**, type where you're going, pick a route and tap **Start trip**.
-2. Tap **Allow location** when asked and keep **Precise Location** on, or trips earn no points.
+2. Tap **Allow location** when asked and keep **Precise Location** on, or trips earn no XP.
 3. Get on your bus or train with the app open and the screen on. Once it starts moving away, the **I've boarded…** button switches on; tap it.
 4. Tap **This is my stop** when you get off. The trip finishes after your last leg. To stop early, tap **⋯**, then **End trip here**.
 
-No destination in mind? Tap a bus under **Buses to try nearby**, or **Ride this bus ›** at any bus stop. Tap **I've boarded…** once it moves, and **I got off** whenever you like. You earn the same points, without the bonus for finishing a trip.
+No destination in mind? Tap a bus under **Buses to try nearby**, or **Ride this bus ›** at any bus stop. Tap **I've boarded…** once it moves, and **I got off** whenever you like. You earn the same XP, without the bonus for finishing a trip.
 
 The Quest map lights up every bus stop you collect. For bus arrivals, tap **Buses** at the bottom: switch between **Nearby**, **Map** and **My Stops**, or find a stop by name or number. During a trip, tap **Bus times** at the top.
 
-Your points and badges are under **Me**, at the bottom right.
+Your XP and badges are under **Me**, at the bottom right.
 
 To test from home, tap **Where to?**, then **Try a sample trip**: it plays by itself in about 2 minutes. Tap **I've boarded…** soon after it switches on; legs may finish on their own.
 
-Your points are saved **only on this phone**: there is no account, so deleting the app deletes them.
+Your XP is saved **only on this phone**: there is no account, so deleting the app deletes it.
 
 **Getting fixes:** after you install the next new build, most fixes arrive when you swipe the app away (swipe up from the bottom, then flick it off) and open it again (sometimes twice). You only need another new build when your assistant says the change needs one.
 

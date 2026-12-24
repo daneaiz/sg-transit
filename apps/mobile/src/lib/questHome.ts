@@ -22,7 +22,7 @@ export function nextGoal(c: Collection): Goal {
   if (counted.length > 0) return { title: name(counted[0].id), detail: counted[0].detail, progress: counted[0].at };
   if (left.length > 0) return { title: name(left[0].id), detail: left[0].how, progress: null };
   const { level, toNext } = levelOf(c.points);
-  return { title: `Reach level ${level + 1}`, detail: `${toNext} points to go`, progress: null };
+  return { title: `Reach level ${level + 1}`, detail: `${toNext} XP to go`, progress: null };
 }
 
 /** Codes of the bus stops collected. */

@@ -10,7 +10,7 @@ type Props = { plan: TripPlan; collection: Collection; /** Earns more than the o
 export function PlanCard({ plan, collection, most, onPress }: Props) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const reward = planReward(plan, collection);
-  const spoken = [`${reward.points} points`, most && 'most points', newOnTheWay(reward), `${plan.minutes} minutes`];
+  const spoken = [`${reward.points} XP`, most && 'most XP', newOnTheWay(reward), `${plan.minutes} minutes`];
   return (
     <Pressable
       onPress={onPress}
@@ -18,7 +18,7 @@ export function PlanCard({ plan, collection, most, onPress }: Props) {
       accessibilityLabel={`Earn ${spoken.filter(Boolean).join(', ')}: ${plan.legs.map(legLabel).join(', ')}`}
       style={[styles.card, { backgroundColor: p.panel, borderColor: most ? theme.accent : p.line }]}
     >
-      {most ? <Text style={[styles.most, { color: p.ink }]}>Most points</Text> : null}
+      {most ? <Text style={[styles.most, { color: p.ink }]}>Most XP</Text> : null}
       <Reward reward={reward} />
       <View style={styles.chips}>
         <Text style={[styles.minutes, { color: p.ink }]}>{plan.minutes} min</Text>

@@ -42,7 +42,7 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <View style={styles.headerRow}>
           <Text accessibilityRole="header" style={styles.level}>Level {level}</Text>
-          <Text style={styles.points}>{c.points} pts</Text>
+          <Text style={styles.points}>{c.points} XP</Text>
         </View>
         <View
           accessibilityRole="progressbar"
@@ -51,7 +51,7 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
         >
           <View style={[styles.barFill, { width: `${(into / LEVEL_SIZE) * 100}%` }]} />
         </View>
-        <Text style={styles.soft}>{toNext} points to level {level + 1}</Text>
+        <Text style={styles.soft}>{toNext} XP to level {level + 1}</Text>
       </View>
 
       <View style={styles.map}>
@@ -111,7 +111,7 @@ function BusChip({ bus }: { bus: QuestBus }) {
       accessibilityRole="button"
       accessibilityLabel={
         `${bus.pinned ? 'Pinned bus' : 'Bus'} ${bus.service}, ${arriving ? 'arriving' : time}, at ${bus.stopName}` +
-        (bus.isNew ? `. First ride earns ${POINTS.firstRide} points` : '')
+        (bus.isNew ? `. First ride earns ${POINTS.firstRide} XP` : '')
       }
       style={[styles.chip, arriving && { backgroundColor: theme.arriving }]}
     >
@@ -121,7 +121,7 @@ function BusChip({ bus }: { bus: QuestBus }) {
         <Text style={[styles.time, { color: ink }]}>{time}</Text>
       </View>
       {bus.isNew ? (
-        <Text style={[styles.reward, arriving && { color: ink }]}>First ride +{POINTS.firstRide}</Text>
+        <Text style={[styles.reward, arriving && { color: ink }]}>First ride +{POINTS.firstRide} XP</Text>
       ) : null}
       <Text style={[styles.place, arriving && { color: ink }]} numberOfLines={1}>{bus.stopName}</Text>
     </Pressable>

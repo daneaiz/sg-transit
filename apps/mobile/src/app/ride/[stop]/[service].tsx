@@ -54,7 +54,7 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
       <NextBuses stop={from.code} service={leg.service} destination={destination} />
       <View style={styles.earn}>
         <Reward reward={rideReward(plan, collection)} upTo />
-        <Text style={{ color: p.mute }}>Get off anywhere. You keep the points for the part you ride.</Text>
+        <Text style={{ color: p.mute }}>Get off anywhere. You keep the XP for the part you ride.</Text>
       </View>
       <StopTimeline stops={stops} color={p.ink} />
       <View style={[styles.actions, { borderTopColor: p.line, paddingBottom: 12 + insets.bottom }]}>

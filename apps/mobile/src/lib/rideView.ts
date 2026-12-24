@@ -107,7 +107,7 @@ export function boardingLeg(t: ActiveTrip): number | null {
 export const walkOver = (t: ActiveTrip, gateLeg: number | null, evidence: unknown): boolean =>
   evidence !== undefined && gateLeg === t.leg + 1 && !isVehicle(t.plan.legs[t.leg]) && t.legs[t.leg].status === 'riding';
 
-/** Whether to say "Turn on location to earn points": the trip earns nothing, or location is off or imprecise. */
+/** Whether to say "Turn on location to earn XP": the trip earns nothing, or location is off or imprecise. */
 export const earnsNothing = (t: ActiveTrip, location: LocationState): boolean =>
   t.noPoints || location === 'ask' || location === 'denied' || location === 'imprecise';
 
@@ -232,7 +232,7 @@ export type ResultRow = { label: string; points: number };
 
 /** The result screen's total. A sample trip's points were never saved, so it says they would have been earned. */
 export const resultTotalLabel = (points: number, sample = false) =>
-  sample ? `Would have earned ${points} points` : `${points} points`;
+  sample ? `Would have earned ${points} XP` : `${points} XP`;
 
 /**
  * The result screen's breakdown, from every effect of one trip. Rows worth nothing are left out.
@@ -264,7 +264,7 @@ export function resultRows(effects: TripEffect[], sample = false): ResultRow[] {
   ].filter((row) => row.points > 0);
 
   // Legs ridden before location went off keep their points; this row stands for the rest.
-  if (close?.entry.noPoints) rows.push({ label: 'No points: location was off', points: 0 });
-  if (sample) rows.push({ label: 'Sample trip: no points saved', points: 0 });
+  if (close?.entry.noPoints) rows.push({ label: 'No XP: location was off', points: 0 });
+  if (sample) rows.push({ label: 'Sample trip: no XP saved', points: 0 });
   return rows;
 }

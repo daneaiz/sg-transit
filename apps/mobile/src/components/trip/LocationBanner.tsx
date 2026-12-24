@@ -14,7 +14,7 @@ export function LocationBanner({ state, onAllow }: { state: LocationState; onAll
       action: 'Allow location',
       onPress: onAllow,
     },
-    denied: { message: 'Location is off. Trips earn no points', action: 'Open Settings', onPress: openSettings },
+    denied: { message: 'Location is off. Trips earn no XP', action: 'Open Settings', onPress: openSettings },
     imprecise: {
       message: 'Turn on Precise Location so trips can tell when your bus moves',
       action: 'Open Settings',

@@ -30,7 +30,7 @@ export function StatsPanel() {
         <View style={styles.summary}>
           <View style={styles.level}>
             <View style={styles.levelTop}>
-              <Text style={styles.points}>{c.points} points</Text>
+              <Text style={styles.points}>{c.points} XP</Text>
               <Text style={[styles.heading, styles.onAccent]}>Level {level}</Text>
             </View>
             <View
@@ -40,7 +40,7 @@ export function StatsPanel() {
             >
               <View style={[styles.fill, { width: `${(into / LEVEL_SIZE) * 100}%` }]} />
             </View>
-            <Text style={styles.onAccent}>{toNext} to level {level + 1}</Text>
+            <Text style={styles.onAccent}>{toNext} XP to level {level + 1}</Text>
           </View>
 
           <View style={styles.stats}>
@@ -72,7 +72,7 @@ function TripRow({ trip }: { trip: TripLogEntry }) {
     <View accessible style={[styles.trip, { borderColor: p.line }]}>
       <View style={styles.tripTop}>
         <Text style={[styles.to, { color: p.ink }]}>{trip.to}</Text>
-        <Text style={[styles.to, { color: p.ink }]}>{trip.points} pts</Text>
+        <Text style={[styles.to, { color: p.ink }]}>{trip.points} XP</Text>
       </View>
       <Text style={{ color: p.mute }}>
         {rideLabels(trip.legs).join(' · ')} · {trip.km.toFixed(1)} km
