@@ -111,7 +111,7 @@ class Step {
     const s = this.state;
     if (this.leg.mode === "walk" || s.status !== "waiting") return this.t;
     if (evidence === "none") this.t.noPoints = true;
-    if (this.t.vehicleLegsBoarded > 0 && !this.t.noPoints) this.toast(`+${POINTS.change} smooth change`);
+    if (this.t.vehicleLegsBoarded > 0 && !this.t.noPoints) this.toast(`Smooth change! 🎉 +${POINTS.change} XP`);
     Object.assign(s, { status: "riding", startedAt: at, evidence });
     this.t.vehicleLegsBoarded += 1;
     return this.t;
@@ -197,7 +197,7 @@ class Step {
       const known = new Set([...this.t.seen, ...leg.stops.slice(0, s.reached + 1).map((stop) => seenKey(leg, stop))]);
       for (const stop of leg.stops.slice(s.reached + 1, to + 1)) {
         const key = seenKey(leg, stop);
-        if (!known.has(key)) this.toast(`+${POINTS.newStop} new ${leg.mode === "bus" ? "stop" : "station"}`);
+        if (!known.has(key)) this.toast(`New ${leg.mode === "bus" ? "stop" : "station"}! 🎉 +${POINTS.newStop} XP`);
         known.add(key);
       }
     }

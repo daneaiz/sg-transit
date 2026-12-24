@@ -86,8 +86,8 @@ describe("boarding", () => {
       board(T0), { type: "fix", fix: fixOn(bus, 4, T0 + 10 * MIN), now: T0 + 10 * MIN },
       { type: "tick", now: T0 + 15 * MIN }, board(T0 + 16 * MIN, "underground"));
     expect(trip!.legs[2]).toMatchObject({ status: "riding", evidence: "underground" });
-    expect(toasts(effects)).toContain("+20 smooth change");
-    expect(toasts(effects).filter((t) => t === "+20 smooth change")).toHaveLength(1);
+    expect(toasts(effects)).toContain("Smooth change! 🎉 +20 XP");
+    expect(toasts(effects).filter((t) => t === "Smooth change! 🎉 +20 XP")).toHaveLength(1);
   });
   it("ignores a board while no vehicle leg is waiting", () => {
     const t = startTrip(plan(walk, train), "X", T0, emptyCollection());
@@ -134,14 +134,14 @@ describe("riding on location", () => {
     const now = T0 + 5 * MIN;
     const { effects } = run(run(startTrip(plan(bus), "X", T0, c), board(T0)).trip,
       { type: "fix", fix: fixOn(bus, 2.05, now), now }, { type: "fix", fix: fixOn(bus, 2.1, now + 1000), now: now + 1000 });
-    expect(toasts(effects)).toEqual(["+3 new stop", "+3 new stop"]); // B1 and B3; B2 was seen
+    expect(toasts(effects)).toEqual(["New stop! 🎉 +3 XP", "New stop! 🎉 +3 XP"]); // B1 and B3; B2 was seen
   });
 
   it("calls MRT stops stations", () => {
     const now = T0 + 5 * MIN;
     const { effects } = run(startTrip(plan(train), "X", T0, emptyCollection()), board(T0),
       { type: "fix", fix: fixOn(train, 3, now), now });
-    expect(toasts(effects)).toEqual(["+3 new station"]);
+    expect(toasts(effects)).toEqual(["New station! 🎉 +3 XP"]);
   });
 
   it("does not end a loop leg at its start, where it passes near its alighting stop", () => {
@@ -429,7 +429,7 @@ describe("a trip without location (noPoints)", () => {
       board(T0 + 16 * MIN, "none"), { type: "myStop", now: T0 + 30 * MIN });
     const awards = legFx(effects);
     expect(awards).toHaveLength(1);
-    expect(toasts(effects)).not.toContain("+20 smooth change");
+    expect(toasts(effects)).not.toContain("Smooth change! 🎉 +20 XP");
     expect(closeFx(effects)[0]).toMatchObject({ finishBonus: false,
       entry: { points: awards[0].points, noPoints: true, finished: true } });
   });

@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { theme } from '@transport/shared';
 import { Text } from '../ui/Text';
 
-/** A short message over the top of the map, such as "+3 new stop". Shows while text is set. */
+/** A short message over the top of the map, such as "New stop! 🎉 +3 XP". Shows while text is set. */
 export function Toast({ text }: { text: string | null }) {
   if (!text) return null;
   return (

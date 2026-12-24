@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { TripEvent, TripPlan } from '@transport/shared';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { twoPulses } from '../lib/haptics';
 import { createQuestStore } from './questStore';
 
 const TOAST_MS = 1600;
@@ -28,6 +29,8 @@ export function useQuest() {
     if (toast) {
       clearTimeout(timer.current);
       setLastToast(toast);
+      // A trip that ends here goes straight to its result, which has pulses of its own.
+      if (!effects.some((f) => f.type === 'close')) twoPulses();
       timer.current = setTimeout(() => setLastToast(null), TOAST_MS);
     }
     return effects;
