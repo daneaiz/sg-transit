@@ -1,6 +1,13 @@
-import { locateTarget, oneMapStyle, stopsGeoJSON } from './mapData';
+import { islandPadding, locateTarget, oneMapStyle, stopsGeoJSON } from './mapData';
 
 const stop = (code: string, lat: number, lng: number) => ({ code, name: `Stop ${code}`, road: 'Road', lat, lng });
+
+it('islandPadding leaves the spare height below the island', () => {
+  const p = islandPadding({ width: 390, height: 500 }, 100);
+  expect(p.top).toBe(100);
+  expect(p.bottom).toBeCloseTo(500 - 100 - 390 * (0.28 / 0.44));
+  expect(islandPadding({ width: 390, height: 200 }, 100).bottom).toBe(0);
+});
 
 describe('stopsGeoJSON', () => {
   const fc = stopsGeoJSON([stop('01012', 1.296, 103.85), stop('83139', 1.3, 103.9)]);

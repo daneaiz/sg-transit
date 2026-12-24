@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { ComponentType } from 'react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -30,7 +30,8 @@ type Props = { collection: Collection; onPlan(): void; onSample(): void };
 export function QuestHome({ collection: c, onPlan, onSample }: Props) {
   const insets = useSafeAreaInsets();
   const { device } = useDeviceLocation();
-  const { level, into, toNext } = levelOf(c.points);
+  // The map runs up behind the level, so it must know how much of its top is covered.
+  const [headerHeight, setHeaderHeight] = useState(0);
   const lit = useMemo(() => litStops(c), [c]);
   const trains = useMemo(() => litStations(c), [c]);
   const goal = nextGoal(c);
@@ -39,28 +40,31 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
 
   return (
     <View style={styles.screen}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <View style={styles.headerRow}>
-          <Text accessibilityRole="header" style={styles.level}>Level {level}</Text>
-          <Text style={styles.points}>{c.points} XP</Text>
-        </View>
-        <View
-          accessibilityRole="progressbar"
-          accessibilityValue={{ min: 0, max: LEVEL_SIZE, now: into }}
-          style={styles.bar}
-        >
-          <View style={[styles.barFill, { width: `${(into / LEVEL_SIZE) * 100}%` }]} />
-        </View>
-        <Text style={styles.soft}>{toNext} XP to level {level + 1}</Text>
-      </View>
-
       <View style={styles.map}>
-        {QuestMap ? <QuestMap lit={lit} stations={trains} me={device ?? null} /> : null}
-        <View pointerEvents="none" style={styles.caption}>
-          <Text style={styles.count}>{lit.size.toLocaleString('en-SG')}</Text>
-          <Text style={styles.soft}>of {stops.length.toLocaleString('en-SG')} bus stops lit</Text>
+        {QuestMap && headerHeight > 0 ? (
+          <QuestMap lit={lit} stations={trains} me={device ?? null} top={headerHeight} />
+        ) : null}
+        <View
+          pointerEvents="none"
+          onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
+          style={[styles.header, { paddingTop: insets.top + 10 }]}
+        >
+          <LevelBar points={c.points} />
+        </View>
+        <View pointerEvents="none" accessible style={styles.caption}>
+          {lit.size > 0 ? (
+            <>
+              <Text style={styles.count}>{lit.size.toLocaleString('en-SG')}</Text>
+              <Text style={styles.captionText}>of {stops.length.toLocaleString('en-SG')} stops lit</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.count}>{stops.length.toLocaleString('en-SG')}</Text>
+              <Text style={styles.captionText}>stops to light up</Text>
+            </>
+          )}
           {trains.length > 0 ? (
-            <Text style={styles.soft}>and {trains.length} train station{trains.length === 1 ? '' : 's'}</Text>
+            <Text style={styles.captionText}>{trains.length} train station{trains.length === 1 ? '' : 's'}</Text>
           ) : null}
         </View>
       </View>
@@ -96,6 +100,33 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
             <Text style={styles.sampleText}>Try a sample trip first</Text>
           </Pressable>
         ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** The level, and how far it is to the next one. */
+function LevelBar({ points }: { points: number }) {
+  const { level, into, toNext } = levelOf(points);
+  return (
+    <View
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={`Level ${level}, ${points} XP. ${toNext} XP to level ${level + 1}`}
+      style={styles.levelRow}
+    >
+      <View style={styles.badge}>
+        <Text style={styles.badgeLabel}>LEVEL</Text>
+        <Text style={styles.badgeNumber} numberOfLines={1} adjustsFontSizeToFit>{level}</Text>
+      </View>
+      <View style={styles.progress}>
+        <View style={styles.progressText}>
+          <Text style={styles.xp}>{points > 0 ? `${points.toLocaleString('en-SG')} XP` : 'Earn your first XP'}</Text>
+          <Text style={styles.toNext}>{toNext} to level {level + 1}</Text>
+        </View>
+        <View style={styles.levelBar}>
+          <View style={[styles.levelFill, { width: `${(into / LEVEL_SIZE) * 100}%` }]} />
+        </View>
       </View>
     </View>
   );
@@ -151,15 +182,34 @@ function useQuestBuses(from: { lat: number; lng: number } | null, rode: string[]
 const d = theme.dark;
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.light.top },
-  header: { paddingHorizontal: 16, paddingBottom: 14, gap: 8 },
-  headerRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  level: { color: '#fff', fontSize: 30, fontWeight: '800' },
-  points: { color: theme.accent, fontSize: 20, fontWeight: '800' },
+  // Solid behind the clock and the level, then fades into the map.
+  header: {
+    position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: 16, paddingBottom: 36,
+    backgroundImage: `linear-gradient(to bottom, ${theme.light.top} 65%, ${theme.light.top}00)`,
+  },
+  levelRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  badge: {
+    width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: theme.accent,
+  },
+  badgeLabel: { color: theme.onAccent, fontSize: 9, lineHeight: 11, fontWeight: '800', letterSpacing: 0.5 },
+  badgeNumber: { color: theme.onAccent, fontSize: 26, lineHeight: 28, fontWeight: '800', paddingHorizontal: 6 },
+  progress: { flex: 1, gap: 8 },
+  progressText: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 8 },
+  xp: { color: '#fff', fontSize: 20, fontWeight: '800' },
+  toNext: { color: d.mute, fontSize: 14, fontWeight: '600' },
+  levelBar: { height: 12, borderRadius: 6, overflow: 'hidden', backgroundColor: d.line },
+  levelFill: { height: '100%', borderRadius: 6, backgroundColor: theme.accent },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: d.line },
   barFill: { height: '100%', borderRadius: 4, backgroundColor: theme.accent },
   soft: { color: d.mute, fontSize: 14 },
   map: { flex: 1, minHeight: 180 },
-  caption: { position: 'absolute', left: 16, top: 12 },
+  // Level with the map's buttons, and backed like them: zoomed in, there are place names behind it.
+  caption: {
+    position: 'absolute', left: 12, bottom: 28, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12,
+    backgroundColor: `${theme.light.top}d9`,
+  },
+  captionText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   count: { color: theme.accent, fontSize: 34, lineHeight: 38, fontWeight: '800' },
   sheet: { paddingVertical: 14, gap: 14 },
   goal: { marginHorizontal: 16, gap: 6 },

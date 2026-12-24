@@ -19,6 +19,11 @@ Replaces the layout in `2026-12-24-home-screen-design.md`.
 - Goal: first trip, then the unearned badge closest to done, then the next level.
 - Buses to try: at the 3 closest stops, never ridden, and reachable on foot in time. Pinned ones come first.
 
+## Top of the screen
+Level badge, XP and one bar, on a dark top that fades into the map. The map runs up behind it, and the island sits
+right below, so the edge where OneMap's tiles end stays covered. How many stops are lit is on the map, bottom left.
+A new player sees what there is to do ("5,212 stops to light up"), not zeros.
+
 ## Stations
 Stations are collected by name. `packages/shared/data/stations.json` says where each one is
 (`npm run stations`, from OneMap). Uncollected stations are not drawn: the list includes unopened ones.
