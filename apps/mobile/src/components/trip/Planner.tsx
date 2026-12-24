@@ -1,16 +1,14 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native';
 import { theme } from '@transport/shared';
 import type { BusStop, Collection, PlaceResult, Point, TripPlan } from '@transport/shared';
 import { api } from '../../api';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
-import { usePullRefresh } from '../../hooks/usePullRefresh';
 import { questStore } from '../../hooks/useQuest';
 import { createRequestGate, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
 import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
 import { AlertBanner } from '../AlertBanner';
-import { StopSections } from '../StopSections';
 import { PlanCard } from './PlanCard';
 import { PlanDetail } from './PlanDetail';
 
@@ -29,12 +27,11 @@ const placeName = (pl: PlaceResult) => pl.building || pl.address;
 
 export function Planner({ collection, onStart, onSample }: Props) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
-  const { device, locate, state, request } = useDeviceLocation();
+  const { device, state, request } = useDeviceLocation();
   const [stop, setStop] = useState<BusStop | null>(null);
   const [place, setPlace] = useState<PlaceResult | null>(null);
   const [fromQuery, setFromQuery] = useState('');
   const [toQuery, setToQuery] = useState('');
-  const [refreshToken, setRefreshToken] = useState(0);
   const [search, setSearch] = useState<Search>({ status: 'idle' });
   const [chosen, setChosen] = useState<TripPlan | null>(null);
   const [retry, setRetry] = useState(0);
@@ -83,11 +80,6 @@ export function Planner({ collection, onStart, onSample }: Props) {
     if (!questStore.getTrip()) setStartFailed(true);
   };
 
-  const { refreshing, onRefresh } = usePullRefresh(async () => {
-    setRefreshToken((t) => t + 1);
-    await locate(true);
-  });
-
   if (chosen && place) {
     return (
       <ScrollView style={{ backgroundColor: p.bg }}>
@@ -115,9 +107,9 @@ export function Planner({ collection, onStart, onSample }: Props) {
   };
   const choosingStart = !stop && device === null;
 
-  // What the fields ask for takes the place of the stop sections.
+  // What the fields ask for shows below them.
   const body = () => {
-    if (choosingStart && fromQuery.trim()) return <StartResults query={fromQuery} onPick={pickStart} />;
+    if (choosingStart && fromQuery.trim()) return <StopResults query={fromQuery} onPick={pickStart} />;
     if (!place && toQuery.trim()) return <DestinationResults query={toQuery} onPick={pickPlace} />;
     if (place) {
       return (
@@ -156,7 +148,7 @@ export function Planner({ collection, onStart, onSample }: Props) {
     }
     return (
       <>
-        <StopSections from={stop ?? device} refreshToken={refreshToken} />
+        <Text style={[styles.message, { color: p.mute }]}>Type a place or a bus stop to see the trips you can take.</Text>
         {/* No trip is under way while the planner shows. */}
         <Pressable onPress={() => void onSample(Date.now())} accessibilityRole="button" style={styles.sample}>
           <Text style={[styles.sampleText, { color: p.ink }]}>Try a sample trip</Text>
@@ -186,7 +178,7 @@ export function Planner({ collection, onStart, onSample }: Props) {
             {place ? (
               <Picked label="To" name={placeName(place)} onClear={() => setPlace(null)} />
             ) : (
-              <Field label="Where to?" value={toQuery} onChange={setToQuery} strong />
+              <Field label="Where to?" value={toQuery} onChange={setToQuery} strong autoFocus />
             )}
           </View>
         </View>
@@ -196,7 +188,6 @@ export function Planner({ collection, onStart, onSample }: Props) {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <AlertBanner />
         {body()}
@@ -220,8 +211,8 @@ function Picked({ label, name, onClear }: { label: string; name: string; onClear
   );
 }
 
-function Field({ label, value, strong, onChange }: {
-  label: string; value: string; strong?: boolean; onChange(q: string): void;
+export function Field({ label, value, strong, autoFocus, onChange }: {
+  label: string; value: string; strong?: boolean; autoFocus?: boolean; onChange(q: string): void;
 }) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   return (
@@ -229,6 +220,7 @@ function Field({ label, value, strong, onChange }: {
       value={value}
       onChangeText={onChange}
       placeholder={label}
+      autoFocus={autoFocus}
       placeholderTextColor={p.mute}
       autoCorrect={false}
       autoCapitalize="none"
@@ -265,7 +257,7 @@ function Result({ title, detail, onPress, onBuses }: {
   );
 }
 
-function StartResults({ query, onPick }: { query: string; onPick(s: BusStop): void }) {
+export function StopResults({ query, onPick }: { query: string; onPick(s: BusStop): void }) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const results = useMemo(() => localStopResults(query), [query]);
   if (results.length === 0) return <Text style={[styles.message, { color: p.mute }]}>No stops found.</Text>;

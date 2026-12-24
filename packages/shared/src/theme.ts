@@ -12,7 +12,7 @@ export const theme = {
   } satisfies Palette,
   dark: {
     bg: "#272831", ink: "#f5f5f6", mute: "#b8b9c1", line: "#43444f", panel: "#32333d",
-    top: "#fed415", onTop: "#272831", topIcon: "#272831",
+    top: "#1c1d24", onTop: "#ffffff", topIcon: "#fed415",
   } satisfies Palette,
   /** Primary yellow. Text and icons on it use onAccent; on white or a map it is too faint for lines and dots. */
   accent: "#fed415",

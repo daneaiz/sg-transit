@@ -25,7 +25,7 @@ describe('oneMapStyle', () => {
       type: 'raster',
       tiles: ['https://www.onemap.gov.sg/maps/tiles/Default/{z}/{x}/{y}.png'],
       tileSize: 256,
-      minzoom: 11,
+      minzoom: 10,
       maxzoom: 19,
     });
     expect(srcs[0].attribution).toContain('OneMap');

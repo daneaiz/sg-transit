@@ -6,7 +6,8 @@ import { useAppActive } from './useAppActive';
 
 const POLL_MS = 30_000;
 
-export function useArrivals(code: string) {
+/** Live arrivals at a stop, refreshed while on screen. Without a code it does nothing. */
+export function useArrivals(code: string | undefined) {
   const [data, setData] = useState<ArrivalsResponse>();
   const [error, setError] = useState<Error>();
   const [lastSuccess, setLastSuccess] = useState<number>();
@@ -23,6 +24,7 @@ export function useArrivals(code: string) {
   );
 
   const refresh = useCallback(async () => {
+    if (!code) return;
     const mine = ++seq.current;
     inFlight.current = true;
     try {

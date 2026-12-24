@@ -6,9 +6,12 @@ import { useCodes } from './useFavourites';
 
 const store = createFavouritesStore(AsyncStorage, 'pinned-buses');
 
+/** Every pin, at any stop. */
+export const usePinList = () => useCodes(store);
+
 /** The buses pinned at one stop. `rows` are all the services listed there. */
 export function usePins(stop: string, rows: ServiceRow[]) {
-  const pins = useCodes(store);
+  const pins = usePinList();
   return {
     pinned: (row: ServiceRow) => isPinned(pins, stop, row, rows),
     togglePin: async (row: ServiceRow) => {

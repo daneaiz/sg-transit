@@ -49,16 +49,16 @@ These steps need your own accounts, so only you can do them. Do them in order.
 ### 4. Using Trips
 Trips isn't on your iPhone yet, so you need a **new build** of the app (the wording of the location request also changed); ask your assistant to make one.
 
-1. Open the app (it starts on **Home**), type where you're going in **Where to?**, pick a route and tap **Start trip**.
+1. Open the app (it starts on **Quest**), tap **Where to?**, type where you're going, pick a route and tap **Start trip**.
 2. Tap **Allow location** when asked and keep **Precise Location** on, or trips earn no points.
 3. Get on your bus or train with the app open and the screen on. Once it starts moving away, the **I've boarded…** button switches on; tap it.
 4. Tap **This is my stop** when you get off. The trip finishes after your last leg. To stop early, tap **⋯**, then **End trip here**.
 
-Home also shows bus arrivals: switch between **Nearby**, **Map** and **My Stops**. To find any stop, type its name or number in **Where to?** and tap **Buses**. During a trip, tap **Bus times** at the top.
+The Quest map lights up every bus stop you collect. For bus arrivals, tap **Buses** at the bottom: switch between **Nearby**, **Map** and **My Stops**, or find a stop by name or number. During a trip, tap **Bus times** at the top.
 
-Your points and badges are under **Stats**, at the top right.
+Your points and badges are under **Me**, at the bottom right.
 
-To test from home, tap **Try a sample trip**: it plays by itself in about 2 minutes. Tap **I've boarded…** soon after it switches on; legs may finish on their own.
+To test from home, tap **Where to?**, then **Try a sample trip**: it plays by itself in about 2 minutes. Tap **I've boarded…** soon after it switches on; legs may finish on their own.
 
 Your points are saved **only on this phone**: there is no account, so deleting the app deletes them.
 

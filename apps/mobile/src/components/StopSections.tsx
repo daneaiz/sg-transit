@@ -1,17 +1,14 @@
-import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useMemo, useState } from 'react';
 import type { ComponentProps, ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { findStop, inSingapore, nearestStops, stops, theme, type Point } from '@transport/shared';
 import { useFavourites } from '../hooks/useFavourites';
+import { inExpoGo } from '../lib/expoGo';
 import { savedEntries } from '../lib/saved';
 import { getStopsView, setStopsView, type StopsView } from '../lib/stopsView';
 import { StopCard } from './StopCard';
 import type StopMapType from './StopMap';
 
-// Expo Go has no MapLibre native code, and importing MapLibre there crashes at load.
-// Load the map only in our own builds; in Expo Go a message explains instead.
-const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 const StopMap: ComponentType<ComponentProps<typeof StopMapType>> | null = inExpoGo
   ? null
   : // eslint-disable-next-line @typescript-eslint/no-require-imports
