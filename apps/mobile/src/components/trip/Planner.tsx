@@ -85,6 +85,7 @@ export function Planner({ collection, onStart }: Props) {
         <PlanDetail
           plan={chosen}
           reward={planReward(chosen, collection)}
+          from={stop ? stop.name : 'Your location'}
           to={placeName(place)}
           location={device && state === 'ask' ? 'granted' : state}
           onAllowLocation={() => void request()}

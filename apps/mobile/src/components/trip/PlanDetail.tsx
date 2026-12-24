@@ -1,18 +1,19 @@
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
-import { mergeServices, planReward, stopServices, stops, theme, type TripLeg, type TripPlan } from '@transport/shared';
+import { mergeServices, planReward, stopServices, stops, theme, type TripPlan } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useNow } from '../../hooks/useNow';
 import { couldntUpdateLabel, rowLabels, timesGrey } from '../../lib/stopView';
 import type { LocationState } from '../../lib/tripLocation';
 import { ServiceRow } from '../ServiceRow';
-import { LegChip } from './LegChip';
+import { JourneyTimeline } from './JourneyTimeline';
 import { Reward } from './Reward';
 import { LocationBanner } from './LocationBanner';
 
 type Props = {
   plan: TripPlan;
   reward: ReturnType<typeof planReward>;
-  /** Name of the destination, for the walk that ends there. */
+  /** Where the journey starts and ends. */
+  from: string;
   to: string;
   location: LocationState;
   onAllowLocation(): void;
@@ -32,10 +33,11 @@ function NextBuses({ service, code }: { service: string; code: string }) {
   if (rows.length === 0) return <Text style={{ color: p.mute }}>No arrival times for bus {service}.</Text>;
   const labels = rowLabels(rows, stops);
   return (
-    <View>
+    <View style={styles.buses}>
       {rows.map((row, i) => (
         <ServiceRow
           key={labels[i].key}
+          bare
           row={row}
           to={labels[i].to}
           now={now}
@@ -47,14 +49,7 @@ function NextBuses({ service, code }: { service: string; code: string }) {
   );
 }
 
-function legDetail(leg: TripLeg): string {
-  if (leg.mode === 'walk') return '';
-  const count = leg.stops.length - 1;
-  const noun = leg.mode === 'bus' ? 'stop' : 'station';
-  return `${count} ${noun}${count === 1 ? '' : 's'} · ${leg.minutes} min`;
-}
-
-export function PlanDetail({ plan, reward, to, location, onAllowLocation, onBack, onStart }: Props) {
+export function PlanDetail({ plan, reward, from, to, location, onAllowLocation, onBack, onStart }: Props) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const firstBus = plan.legs.findIndex((l) => l.mode === 'bus');
   return (
@@ -66,21 +61,14 @@ export function PlanDetail({ plan, reward, to, location, onAllowLocation, onBack
         {plan.minutes} min to {to}
       </Text>
       <Reward reward={reward} style={styles.reward} />
-      {plan.legs.map((leg, i) => (
-        <View key={i} style={[styles.leg, { borderBottomColor: p.line }]}>
-          <LegChip leg={leg} />
-          <Text style={[styles.towards, { color: p.ink }]}>
-            to {leg.mode === 'walk' && i === plan.legs.length - 1 ? to : leg.towards}
-          </Text>
-          {legDetail(leg) ? <Text style={{ color: p.mute }}>{legDetail(leg)}</Text> : null}
-          {i === firstBus && leg.stops[0]?.code ? (
-            <View>
-              <Text style={{ color: p.mute }}>Next buses at {leg.stops[0].name}</Text>
-              <NextBuses service={leg.service} code={leg.stops[0].code} />
-            </View>
-          ) : null}
-        </View>
-      ))}
+      <JourneyTimeline
+        legs={plan.legs}
+        from={from}
+        to={to}
+        extra={(leg, i) => (i === firstBus && leg.stops[0]?.code ? (
+          <NextBuses service={leg.service} code={leg.stops[0].code} />
+        ) : null)}
+      />
       <LocationBanner state={location} onAllow={onAllowLocation} />
       {location === 'denied' && (
         <Text style={[styles.note, { color: p.mute }]}>Turn on location to earn XP</Text>
@@ -96,8 +84,7 @@ const styles = StyleSheet.create({
   back: { paddingHorizontal: 12, paddingVertical: 12, alignSelf: 'flex-start', minHeight: 44 },
   title: { fontSize: 20, fontWeight: '700', marginHorizontal: 12, marginBottom: 8 },
   reward: { marginHorizontal: 12, marginBottom: 4 },
-  leg: { paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, gap: 4 },
-  towards: { fontSize: 16, fontWeight: '600' },
+  buses: { gap: 8 },
   note: { marginHorizontal: 12, textAlign: 'center' },
   start: { margin: 12, padding: 14, alignItems: 'center', borderRadius: theme.radius, backgroundColor: theme.accent },
   startText: { color: theme.onAccent, fontSize: 16, fontWeight: '700' },

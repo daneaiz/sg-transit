@@ -9,6 +9,8 @@ type Props = {
   now: number;
   stale: boolean;
   to?: string;
+  /** Buses only, for where the service is already named. Its number stays when `to` must tell two apart. */
+  bare?: boolean;
   /** Makes the number a button that pins the service. */
   pin?: { on: boolean; onToggle(): void };
   /** Offers to ride the service. */
@@ -16,7 +18,7 @@ type Props = {
 };
 
 /** One service at a stop: its number, then its next buses with their time, deck and anything unusual. */
-export function ServiceRow({ row, now, stale, to, pin, ride }: Props) {
+export function ServiceRow({ row, now, stale, to, bare, pin, ride }: Props) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const buses = row.operating
     ? row.next
@@ -38,7 +40,7 @@ export function ServiceRow({ row, now, stale, to, pin, ride }: Props) {
     </>
   );
   return (
-    <View style={[styles.outer, { borderBottomColor: p.line }]}>
+    <View style={bare ? null : [styles.outer, { borderBottomColor: p.line }]}>
       <View style={styles.row}>
         {pin ? (
           <Pressable
@@ -53,7 +55,7 @@ export function ServiceRow({ row, now, stale, to, pin, ride }: Props) {
               <Text style={[styles.pinText, { color: pin.on ? p.ink : p.mute }]}>{pin.on ? 'Pinned' : 'Pin'}</Text>
             </View>
           </Pressable>
-        ) : (
+        ) : bare && !to ? null : (
           <View style={styles.serviceCol}>{number}</View>
         )}
         {buses.length === 0 ? (

@@ -10,6 +10,12 @@ export function legLabel(leg: TripLeg): string {
   return `Walk ${leg.minutes} min`;
 }
 
+/** How far a ride goes: "12 stops" or "1 station", the one to get off at included. */
+export function legStops(leg: TripLeg): string {
+  const count = leg.stops.length - 1;
+  return `${count} ${leg.mode === 'bus' ? 'stop' : 'station'}${count === 1 ? '' : 's'}`;
+}
+
 /** WCAG relative luminance of a #rrggbb colour. */
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => {

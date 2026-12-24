@@ -1,5 +1,5 @@
 import { emptyCollection, type TripLeg, type TripMode, type TripPlan } from '@transport/shared';
-import { chipText, legLabel, lineColor, mostPoints, newOnTheWay, offerablePlans, shouldReplan } from './tripPlanner';
+import { chipText, legLabel, legStops, lineColor, mostPoints, newOnTheWay, offerablePlans, shouldReplan } from './tripPlanner';
 
 const leg = (mode: TripMode, service: string, minutes = 5): TripLeg => ({
   mode, service, minutes, towards: 'X', km: 1, line: [], stops: [],
@@ -28,6 +28,12 @@ describe('chipText', () => {
     expect(chipText('#005ec4')).toBe('#fff');
     expect(chipText('#fed415')).toBe('#000'); // bus yellow
   });
+});
+
+it('legStops counts the stops ridden, not the one boarded at', () => {
+  const at = (code: string) => ({ code, name: code, lat: 1.3, lng: 103.8, km: 0 });
+  expect(legStops({ ...leg('bus', '155'), stops: ['1', '2', '3'].map(at) })).toBe('2 stops');
+  expect(legStops({ ...leg('mrt', 'EW'), stops: ['1', '2'].map(at) })).toBe('1 station');
 });
 
 it('newOnTheWay says what is new, or nothing', () => {
