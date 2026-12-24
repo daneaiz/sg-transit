@@ -34,6 +34,7 @@ one level in. This replaces the layout in `2026-12-24-trips-home-design.md`.
 ## Colours (owner, later the same day)
 Palette: yellow `#FED415` (primary), `#FDA014`, `#E14535`, `#272831`, `#929397`, `#B8B9C1`, `#EFEFF0`,
 `#F5F5F6`, white. It lives in `packages/shared/src/theme.ts`. MRT lines keep LTA's official colours.
+Green `#5FC756` is reserved for a bus that is arriving; the stop card will use it in a later redesign.
 
 ## Dropped
 - Browsing stops around a searched place. The map covers this.

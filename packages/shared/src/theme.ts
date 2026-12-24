@@ -11,6 +11,8 @@ export const theme = {
   highlight: "#fda014",
   /** What must stand out on the map, and service disruptions. */
   alert: "#e14535",
+  /** A bus that is arriving. Too faint for text on white: use it as a fill with onAccent text. */
+  arriving: "#5fc756",
   /** Bus routes and stops on the map, which is light in both modes. */
   route: "#272831",
   radius: 6,
