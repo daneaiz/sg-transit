@@ -79,7 +79,7 @@ Your XP is saved **only on this phone**: there is no account, so deleting the ap
 - `apps/mobile/.env` or `.env.local` (see `.env.example`): `EXPO_PUBLIC_API_URL`. Required: the app has no default and shows errors if it is missing. `.env.local` is what `eas env:pull` writes.
 
 ### Stop data (refresh monthly)
-`npm run stops` regenerates `packages/shared/data/*.json` from LTA DataMall (reads `apps/api/.env.local`). Commit the result. `npm run stations` does the same for train stations, from OneMap; run it when a line opens (about a minute).
+`npm run stops` regenerates `packages/shared/data/*.json` from LTA DataMall (reads `apps/api/.env.local`). Commit the result. `npm run stations` does the same for train stations, from OneMap; run it when a line opens (about a minute), after taking its stations off `NOT_SERVED` in `scripts/build-stations.mjs`.
 
 ### Run locally
 ```

@@ -2,6 +2,16 @@
 const STATION = /^(\S.*) (?:MRT|LRT) STATION \(([^)]+)\)$/;
 
 /**
+ * The stations found, plus any already known that this search left out: OneMap's pages can skip an entry.
+ * @param {{ name: string }[]} known
+ * @param {{ name: string }[]} found
+ */
+export function keepKnown(known, found) {
+  const names = new Set(found.map((s) => s.name));
+  return [...found, ...known.filter((s) => !names.has(s.name))].sort((a, b) => (a.name < b.name ? -1 : 1));
+}
+
+/**
  * One entry per station name, placed midway between its lines' platforms.
  * @param {{ BUILDING: string, LATITUDE: string, LONGITUDE: string }[]} rows OneMap search results
  * @param {(name: string) => string} nameOf how the trip planner writes a station's name

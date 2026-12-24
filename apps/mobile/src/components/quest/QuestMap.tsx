@@ -1,10 +1,10 @@
 import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { stops, theme, type Point, type Station } from '@transport/shared';
 import { ISLAND, JOHOR_LAND, ONEMAP_ATTRIBUTION, QUEST_COLORS, islandPadding, oneMapStyle, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
-import { FitIcon, LocateIcon } from './MapIcons';
+import { MapControls } from './MapControls';
 
 export type QuestMapProps = {
   /** Codes of the stops collected. */
@@ -13,13 +13,15 @@ export type QuestMapProps = {
   me: Point | null;
   /** How much of the map's top is covered, in points. */
   top: number;
+  /** Looks for the phone, asking for permission if need be. */
+  onLocate(): Promise<Point | null>;
 };
 
 const mapStyle = oneMapStyle('Night');
 const NEAR_ME_ZOOM = 14.5;
 
 /** Every bus stop in Singapore as a faint dot, with collected ones lit. Starts on the whole island. */
-export default function QuestMap({ lit, stations, me, top }: QuestMapProps) {
+export default function QuestMap({ lit, stations, me, top, onLocate }: QuestMapProps) {
   const camera = useRef<CameraRef>(null);
   const all = useMemo(() => stopsGeoJSON(stops), []);
   const collected = useMemo(() => stopsGeoJSON(stops.filter((s) => lit.has(s.code))), [lit]);
@@ -110,31 +112,13 @@ export default function QuestMap({ lit, stations, me, top }: QuestMapProps) {
           </GeoJSONSource>
         </Map>
       ) : null}
-      <View style={styles.controls}>
-        {me ? (
-          <Control label="Near me" onPress={() => nearMe(me)}><LocateIcon /></Control>
-        ) : null}
-        <Control label="Whole island" onPress={wholeIsland}><FitIcon /></Control>
-      </View>
+      <MapControls me={me} onLocate={onLocate} onNear={nearMe} onIsland={wholeIsland} />
       <Text style={styles.credit} accessibilityLabel="Map data © OneMap, © Singapore Land Authority">{ONEMAP_ATTRIBUTION}</Text>
     </View>
   );
 }
 
-function Control({ label, onPress, children }: { label: string; onPress(): void; children: ReactNode }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.control}>
-      {children}
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: QUEST_COLORS.sea },
-  controls: { position: 'absolute', right: 12, bottom: 28, gap: 8, alignItems: 'flex-end' },
-  control: {
-    width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22,
-    backgroundColor: theme.dark.panel,
-  },
   credit: { position: 'absolute', left: 8, bottom: 6, color: theme.dark.mute, fontSize: 11 },
 });

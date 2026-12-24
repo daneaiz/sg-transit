@@ -21,13 +21,15 @@ Replaces the layout in `2026-12-24-home-screen-design.md`.
 
 ## Top of the screen
 The map fills the top, behind the clock. Three small stats float on it: level with XP towards the next one, bus
-stops lit and stations lit. An icon turns yellow with the first one lit. OneMap's tiles stop in a straight line across
+stops lit and stations lit. An icon turns yellow with the first one lit; a tap on it
+shows how many there are in all. OneMap's tiles stop in a straight line across
 Johor, so its land is carried on north in the same colour (`JOHOR_LAND`). The owner turned down a round level badge, a
 large count and a solid header.
 
 ## Stations
 Stations are collected by name. `packages/shared/data/stations.json` says where each one is
-(`npm run stations`, from OneMap). Uncollected stations are not drawn: the list includes unopened ones.
+(`npm run stations`, from OneMap). Only stations the trip planner serves are
+listed (186), so the total can be reached.
 
 ## Next
 - New stops lighting up on the map after a trip.

@@ -1,10 +1,15 @@
 // Writes packages/shared/data/stations.json from OneMap: where each MRT and LRT station is.
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { getToken, stationName } from "../apps/api/lib/onemap.js";
-import { toStations } from "./lib/stations.mjs";
+import { keepKnown, toStations } from "./lib/stations.mjs";
 
 // Gul Circle and Jurong East are missing from, or incomplete in, the general lists.
 const QUERIES = ["MRT STATION", "LRT STATION", "GUL CIRCLE MRT STATION", "JURONG EAST MRT STATION"];
+// On OneMap's list, but its trip planner had no trains there on 24 Dec 2026, so a trip cannot collect them.
+// Take a name off when its station opens.
+const NOT_SERVED = new Set([
+  "Bedok South", "Bukit Brown", "Defu", "Mount Pleasant", "Pasir Ris East", "Sungei Bedok", "Teck Ghee", "Teck Lee", "Xilin",
+]);
 const PAUSE_MS = 300;
 const BUSY_WAIT_MS = 15_000;
 const TRIES = 5;
@@ -37,9 +42,12 @@ try {
       pages = totalNumPages;
     }
   }
-  const stations = toStations(rows, stationName);
-  if (stations.length < MIN_STATIONS) throw new Error(`only ${stations.length} stations found`);
-  writeFileSync(new URL("../packages/shared/data/stations.json", import.meta.url), JSON.stringify(stations));
+  const file = new URL("../packages/shared/data/stations.json", import.meta.url);
+  const known = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
+  const found = toStations(rows, stationName);
+  const stations = keepKnown(known, found).filter((s) => !NOT_SERVED.has(s.name));
+  if (found.length < MIN_STATIONS) throw new Error(`only ${found.length} stations found`);
+  writeFileSync(file, JSON.stringify(stations));
   console.log(`Wrote ${stations.length} stations.`);
 } catch (err) {
   console.error(`Could not build station data: ${err.message}. No files were changed.`);

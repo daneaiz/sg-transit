@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import type { ComponentType, ReactNode } from 'react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  LEVEL_SIZE, POINTS, inSingapore, levelOf, mergeServices, nearestStops, stopServices, stops, theme, type Collection,
+  LEVEL_SIZE, POINTS, inSingapore, levelOf, mergeServices, nearestStops, stations, stopServices, stops, theme, type Collection,
 } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
@@ -31,11 +31,13 @@ type Props = { collection: Collection; onPlan(): void; onSample(): void };
 /** The game board: Singapore lit up by the stops collected, what to aim for, and where to start. Dark in both modes. */
 export function QuestHome({ collection: c, onPlan, onSample }: Props) {
   const insets = useSafeAreaInsets();
-  const { device } = useDeviceLocation();
+  const { device, locate } = useDeviceLocation();
   // The map fills the screen's top behind the stats, so it must know how much of it they cover.
   const [statsHeight, setStatsHeight] = useState(0);
+  const [statsWidth, setStatsWidth] = useState(0);
   const lit = useMemo(() => litStops(c), [c]);
   const trains = useMemo(() => litStations(c), [c]);
+  const tip = useTip();
   const goal = nextGoal(c);
   const buses = useQuestBuses(device && inSingapore(device) ? device : null, c.rode);
   const newPlayer = c.trips.length === 0;
@@ -44,24 +46,37 @@ export function QuestHome({ collection: c, onPlan, onSample }: Props) {
     <View style={styles.screen}>
       <View style={styles.map}>
         {QuestMap && statsHeight > 0 ? (
-          <QuestMap lit={lit} stations={trains} me={device ?? null} top={statsHeight} />
+          <QuestMap lit={lit} stations={trains} me={device ?? null} top={statsHeight} onLocate={() => locate(true)} />
         ) : null}
         <View
-          pointerEvents="none"
-          onLayout={(e) => setStatsHeight(e.nativeEvent.layout.height)}
+          pointerEvents="box-none"
+          onLayout={(e) => {
+            setStatsHeight(e.nativeEvent.layout.height);
+            setStatsWidth(e.nativeEvent.layout.width);
+          }}
           style={[styles.stats, { paddingTop: insets.top + 8 }]}
         >
           <LevelStat points={c.points} />
           <CountStat
             count={lit.size}
-            label={`${lit.size} of ${stops.length} bus stops lit`}
+            total={stops.length}
+            noun="bus stops"
+            tip={tip}
             icon={(color) => <View style={styles.busIcon}><BusIcon type="SD" color={color} windows={d.panel} /></View>}
           />
           <CountStat
             count={trains.length}
-            label={`${trains.length} train station${trains.length === 1 ? '' : 's'} lit`}
+            total={stations.length}
+            noun="train stations"
+            tip={tip}
             icon={(color) => <TrainIcon color={color} windows={d.panel} />}
           />
+          {tip.open ? (
+            <View pointerEvents="none" style={[styles.tip, { top: insets.top + 8 + STAT_HEIGHT + 9 }]}>
+              <View style={[styles.tipArrow, { right: statsWidth - tip.open.middle - EDGE - 5 }]} />
+              <Text accessibilityLiveRegion="polite" style={styles.tipText}>{tip.open.text}</Text>
+            </View>
+          ) : null}
         </View>
       </View>
 
@@ -122,13 +137,38 @@ function LevelStat({ points }: { points: number }) {
   );
 }
 
-/** How many of something are lit. Its icon lights up with the first. */
-function CountStat({ count, label, icon }: { count: number; label: string; icon(color: string): ReactNode }) {
+const TIP_MS = 3000;
+
+type Tip = { noun: string; text: string; /** The middle of its stat, from the left of the row. */ middle: number };
+
+/** The note under a stat: one at a time, gone after a moment or a second tap. */
+function useTip() {
+  const [open, setOpen] = useState<Tip | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const id = setTimeout(() => setOpen(null), TIP_MS);
+    return () => clearTimeout(id);
+  }, [open]);
+  return { open, toggle: (tip: Tip) => setOpen((was) => (was?.noun === tip.noun ? null : tip)) };
+}
+
+/** How many of something are lit; a tap says out of how many. Its icon lights up with the first. */
+function CountStat({ count, total, noun, tip, icon }: {
+  count: number; total: number; noun: string; tip: ReturnType<typeof useTip>; icon(color: string): ReactNode;
+}) {
+  const [middle, setMiddle] = useState(0);
+  const text = `${count.toLocaleString('en-SG')}/${total.toLocaleString('en-SG')} ${noun}`;
   return (
-    <View accessible accessibilityLabel={label} style={[styles.stat, styles.countStat]}>
+    <Pressable
+      onLayout={(e) => setMiddle(e.nativeEvent.layout.x + e.nativeEvent.layout.width / 2)}
+      onPress={() => tip.toggle({ noun, text, middle })}
+      accessibilityRole="button"
+      accessibilityLabel={`${count} of ${total} ${noun} lit`}
+      style={[styles.stat, styles.countStat]}
+    >
       {icon(count > 0 ? theme.accent : d.mute)}
       <Text style={styles.statText}>{count.toLocaleString('en-SG')}</Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -179,16 +219,23 @@ function useQuestBuses(from: { lat: number; lng: number } | null, rode: string[]
   return questBuses(listed, rode, (s, row) => isPinned(pins, s.code, row, s.rows), now);
 }
 
+const STAT_HEIGHT = 44;
+/** From the stats to the sides of the screen. */
+const EDGE = 12;
+
 const d = theme.dark;
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.light.top },
   // Floating on the map, below the clock.
-  stats: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', gap: 8, paddingHorizontal: 12, paddingBottom: 4 },
+  stats: { position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', gap: 8, paddingHorizontal: EDGE, paddingBottom: 4 },
   stat: {
-    height: 44, borderRadius: 12, paddingHorizontal: 11, justifyContent: 'center',
+    height: STAT_HEIGHT, borderRadius: 12, paddingHorizontal: 11, justifyContent: 'center',
     backgroundColor: d.panel, borderWidth: 1, borderColor: d.line,
   },
   statText: { color: '#fff', fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  tip: { position: 'absolute', right: EDGE, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, backgroundColor: '#fff' },
+  tipArrow: { position: 'absolute', top: -4, width: 10, height: 10, backgroundColor: '#fff', transform: [{ rotate: '45deg' }] },
+  tipText: { color: theme.light.ink, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   // The icon leaves room above for a second deck.
   busIcon: { marginTop: -7 },
   levelStat: { flex: 1, gap: 5 },

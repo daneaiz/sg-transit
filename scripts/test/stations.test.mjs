@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toStations } from "../lib/stations.mjs";
+import { keepKnown, toStations } from "../lib/stations.mjs";
 
 const row = (BUILDING, LATITUDE, LONGITUDE) => ({ BUILDING, LATITUDE, LONGITUDE });
 
@@ -17,4 +17,11 @@ describe("toStations", () => {
       { name: "bugis", lat: 1.3, lng: 103.85 },
     ]);
   });
+});
+
+it("keepKnown keeps a station this search left out, and updates the rest", () => {
+  const known = [{ name: "Bras Basah", lat: 1 }, { name: "Bugis", lat: 1 }];
+  expect(keepKnown(known, [{ name: "Bugis", lat: 2 }, { name: "Aljunied", lat: 3 }])).toEqual([
+    { name: "Aljunied", lat: 3 }, { name: "Bras Basah", lat: 1 }, { name: "Bugis", lat: 2 },
+  ]);
 });

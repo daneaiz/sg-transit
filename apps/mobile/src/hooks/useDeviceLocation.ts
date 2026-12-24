@@ -28,6 +28,7 @@ export function useDeviceLocation() {
     const loc = await getDeviceLocation({ ask });
     // A timed-out lookup keeps the last position.
     if (mine === seq.current) setDevice((prev) => loc ?? prev ?? null);
+    return loc;
   }, []);
 
   // `permitted` looks again once permission is given.
