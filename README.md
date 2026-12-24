@@ -54,7 +54,7 @@ Trips isn't on your iPhone yet, so you need a **new build** of the app (the word
 3. Get on your bus or train with the app open and the screen on. Once it starts moving away, the **I've boarded…** button switches on; tap it.
 4. Tap **This is my stop** when you get off. The trip finishes after your last leg. To stop early, tap **⋯**, then **End trip here**.
 
-Home also shows bus arrivals: switch between **Nearby** and **Map**, with **My Stops** below. To find any stop, type its name or number in **Where to?** and tap **Buses**. During a trip, tap **Bus times** at the top.
+Home also shows bus arrivals: switch between **Nearby**, **Map** and **My Stops**. To find any stop, type its name or number in **Where to?** and tap **Buses**. During a trip, tap **Bus times** at the top.
 
 Your points and badges are under **Stats**, at the top right.
 

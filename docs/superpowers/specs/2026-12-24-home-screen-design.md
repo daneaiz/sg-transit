@@ -12,6 +12,8 @@ one level in. This replaces the layout in `2026-12-24-trips-home-design.md`.
 - **Where to?** finds bus stops as well as places. A stop can be the destination, or opened to see
   its buses.
 
+- Later the same day: **My Stops** became the third tab, right of Map, instead of a section below.
+
 ## Approaches considered
 1. **One scrolling Home that reuses the stop cards and map (chosen).** Everything is visible at once,
    and it ships over the air.

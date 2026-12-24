@@ -17,12 +17,13 @@ const StopMap: ComponentType<ComponentProps<typeof StopMapType>> | null = inExpo
   : // eslint-disable-next-line @typescript-eslint/no-require-imports
     require('./StopMap').default;
 
-const NEAR_FEW = 3;
+const NEAR_FEW = 5;
 const NEAR_MANY = 10;
 
 const VIEWS: { key: StopsView; label: string }[] = [
   { key: 'nearby', label: 'Nearby' },
   { key: 'map', label: 'Map' },
+  { key: 'saved', label: 'My Stops' },
 ];
 
 type Props = {
@@ -32,12 +33,10 @@ type Props = {
   refreshToken: number;
 };
 
-/** Nearby or Map, then My Stops. */
+/** Tabs of bus stops: Nearby, Map and My Stops. */
 export function StopSections({ from, refreshToken }: Props) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const [view, setShown] = useState(getStopsView);
-  const { codes } = useFavourites();
-  const saved = useMemo(() => savedEntries(codes, stops), [codes]);
 
   const choose = (next: StopsView) => {
     setStopsView(next);
@@ -59,17 +58,26 @@ export function StopSections({ from, refreshToken }: Props) {
           </Pressable>
         ))}
       </View>
-      {/* Only the chosen view is mounted, so the other stops polling. */}
-      {view === 'nearby' ? <Nearby from={from} refreshToken={refreshToken} /> : <MapView refreshToken={refreshToken} />}
-
-      <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>My Stops</Text>
-      {saved.length === 0 ? (
-        <Text style={[styles.message, { color: p.mute }]}>Open a stop and tap ☆ to keep it here.</Text>
-      ) : (
-        saved.map((e) => <StopCard key={e.code} code={e.code} stop={e.stop} refreshToken={refreshToken} />)
-      )}
+      {/* Only the chosen view is mounted, so the others stop polling. */}
+      {view === 'nearby' ? <Nearby from={from} refreshToken={refreshToken} /> : null}
+      {view === 'map' ? <MapView refreshToken={refreshToken} /> : null}
+      {view === 'saved' ? <Saved refreshToken={refreshToken} /> : null}
     </View>
   );
+}
+
+function Saved({ refreshToken }: { refreshToken: number }) {
+  const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const { codes } = useFavourites();
+  const saved = useMemo(() => savedEntries(codes, stops), [codes]);
+  if (saved.length === 0) {
+    return (
+      <Text style={[styles.message, { color: p.mute }]}>
+        No stops saved yet. Open a stop and tap ☆, or pin a bus, to keep it here.
+      </Text>
+    );
+  }
+  return saved.map((e) => <StopCard key={e.code} code={e.code} stop={e.stop} refreshToken={refreshToken} />);
 }
 
 function Nearby({ from, refreshToken }: Props) {
@@ -132,9 +140,8 @@ const styles = StyleSheet.create({
   switch: { flexDirection: 'row', gap: 3, marginHorizontal: 16, marginTop: 16, marginBottom: 8, padding: 3, borderRadius: theme.radius },
   option: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius - 2 },
   optionText: { fontSize: 16, fontWeight: '700' },
-  map: { height: 240 },
+  map: { height: 380 },
   message: { paddingHorizontal: 16, paddingVertical: 16, fontSize: 15 },
   more: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
   moreText: { fontSize: 15, fontWeight: '700' },
-  heading: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 4, fontSize: 20, fontWeight: '800' },
 });
