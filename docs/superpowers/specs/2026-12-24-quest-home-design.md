@@ -26,6 +26,7 @@ stops lit and stations lit. An icon turns yellow with the first one lit; a tap o
 shows how many there are in all. OneMap's tiles stop in a straight line across
 Johor, so its land is carried on north in the same colour (`JOHOR_LAND`). The owner turned down a round level badge, a
 large count and a solid header.
+It opens on the whole island, then moves to the rider once the phone is found. Without a location it stays.
 
 ## Stations
 Stations are collected by name. `packages/shared/data/stations.json` says where each one is

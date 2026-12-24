@@ -2,7 +2,7 @@ import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-nati
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { stops, theme, type Point, type Station } from '@transport/shared';
+import { inSingapore, stops, theme, type Point, type Station } from '@transport/shared';
 import { ISLAND, JOHOR_LAND, ONEMAP_ATTRIBUTION, QUEST_COLORS, islandPadding, oneMapStyle, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
 import type { LocationState } from '../../lib/tripLocation';
 import { MapControls } from './MapControls';
@@ -21,8 +21,13 @@ export type QuestMapProps = {
 
 const mapStyle = oneMapStyle('Night');
 const NEAR_ME_ZOOM = 14.5;
+/** Where the rider last was, so that coming back to this tab opens there at once. */
+let lastMe: Point | null = null;
 
-/** Every bus stop in Singapore as a faint dot, with collected ones lit. Starts on the whole island. */
+/**
+ * Every bus stop in Singapore as a faint dot, with collected ones lit. Opens near the rider, or on the whole island
+ * until the phone is found.
+ */
 export default function QuestMap({ lit, stations, me, top, location, onLocate }: QuestMapProps) {
   const camera = useRef<CameraRef>(null);
   const all = useMemo(() => stopsGeoJSON(stops), []);
@@ -31,8 +36,11 @@ export default function QuestMap({ lit, stations, me, top, location, onLocate }:
   const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
 
   const [size, setSize] = useState({ width: 0, height: 0 });
-  // Once the rider has moved the map, it is theirs: a change of size no longer brings the island back.
-  const moved = useRef(false);
+  const [loaded, setLoaded] = useState(false);
+  const [start] = useState(() => (me && inSingapore(me) ? me : lastMe));
+  // opening: the island, until the phone is found. island: asked for, so it stays, whatever the map's size.
+  // free: near the rider, or wherever they have moved the map to.
+  const view = useRef<'opening' | 'island' | 'free'>(start ? 'free' : 'opening');
 
   const showIsland = useCallback((duration: number) => {
     camera.current?.fitBounds(ISLAND, { padding: islandPadding(size, top), duration });
@@ -40,17 +48,24 @@ export default function QuestMap({ lit, stations, me, top, location, onLocate }:
 
   // The map gets shorter when the buses nearby arrive below it.
   useEffect(() => {
-    if (!moved.current) showIsland(0);
+    if (view.current !== 'free') showIsland(0);
   }, [showIsland]);
 
-  const nearMe = (at: Point) => {
-    moved.current = true;
+  const nearMe = useCallback((at: Point) => {
+    view.current = 'free';
     camera.current?.flyTo({
       center: [at.lng, at.lat], zoom: NEAR_ME_ZOOM, padding: { top, right: 0, bottom: 0, left: 0 }, duration: 1200,
     });
-  };
+  }, [top]);
+
+  useEffect(() => {
+    if (!me || !inSingapore(me)) return;
+    lastMe = me;
+    if (loaded && view.current === 'opening') nearMe(me);
+  }, [me, loaded, nearMe]);
+
   const wholeIsland = () => {
-    moved.current = false;
+    view.current = 'island';
     showIsland(1200);
   };
 
@@ -62,11 +77,19 @@ export default function QuestMap({ lit, stations, me, top, location, onLocate }:
           mapStyle={mapStyle}
           attribution
           logo={false}
+          onDidFinishLoadingMap={() => setLoaded(true)}
           onRegionWillChange={(e) => {
-            if (e.nativeEvent.userInteraction) moved.current = true;
+            if (e.nativeEvent.userInteraction) view.current = 'free';
           }}
         >
-          <Camera ref={camera} initialViewState={{ bounds: ISLAND, padding: islandPadding(size, top) }} />
+          <Camera
+            ref={camera}
+            initialViewState={
+              start
+                ? { center: [start.lng, start.lat], zoom: NEAR_ME_ZOOM, padding: { top, right: 0, bottom: 0, left: 0 } }
+                : { bounds: ISLAND, padding: islandPadding(size, top) }
+            }
+          />
           <GeoJSONSource id="johor" data={JOHOR_LAND}>
             <Layer id="johor-land" type="fill" style={{ fillColor: QUEST_COLORS.land, fillAntialias: false }} />
           </GeoJSONSource>
