@@ -2,7 +2,7 @@ import {
   boardingStep, emptyCollection, startTrip, tripStep, type BoardingState,
   type ActiveTrip, type Collection, type Fix, type TripEffect, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
-import {
+import { findingStop, resultHeadline,
   advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, earnsNothing, followBearing, legBounds, noFixFallback,
   rideSummary, timelineStops, resultRows, resultTotalLabel, rideLabels, tripLinesGeoJSON, walkOver,
 } from './rideView';
@@ -382,5 +382,20 @@ describe('resultTotalLabel', () => {
 describe('rideLabels', () => {
   it('turns ride keys into service numbers and line codes', () => {
     expect(rideLabels(['bus:155', 'mrt:EW'])).toEqual(['155', 'EW']);
+  });
+});
+
+describe('a ride with no destination', () => {
+  const entry = { at: 1, to: 'Bugis Stn', legs: ['bus:154'], km: 3, points: 50, finished: false, noPoints: false };
+  it('is named by its bus and where it ended', () => {
+    expect(resultHeadline({ ...entry, ride: true })).toBe('You rode bus 154 to Bugis Stn');
+    expect(resultHeadline(entry)).toBe('You ended the trip early');
+    expect(resultHeadline({ ...entry, finished: true })).toBe('You made it to Bugis Stn');
+  });
+  it('waits for the first fix after the app is opened, but not for long', () => {
+    expect(findingStop(true, null, 0, 5000)).toBe(true);
+    expect(findingStop(true, 4000, 0, 5000)).toBe(false);
+    expect(findingStop(true, null, 0, 10_000)).toBe(false);
+    expect(findingStop(false, null, 0, 5000)).toBe(false);
   });
 });

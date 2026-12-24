@@ -1,6 +1,6 @@
 import {
   bearingAt, canAdvance, isGoodFix, legAward, lineColor, POINTS, seenKey, theme, timeIndex,
-  type ActiveTrip, type Collection, type Fix, type LegAward, type TripEffect, type TripLeg, type TripPlan,
+  isRide, type ActiveTrip, type Collection, type Fix, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
 } from '@transport/shared';
 import type { LocationState } from './tripLocation';
 
@@ -123,6 +123,7 @@ export function rideButtons(t: ActiveTrip, now: number): { canNext: boolean; sho
   const leg = t.plan.legs[t.leg], s = t.legs[t.leg];
   if (!isVehicle(leg) || s.status !== 'riding') return { canNext: false, showMyStop: false, riding: false };
   const last = leg.stops.length - 1;
+  if (isRide(t)) return { canNext: canAdvance(s.reached, timeIndex(leg, s.startedAt!, now), last - 1), showMyStop: false, riding: true };
   return {
     canNext: canAdvance(s.reached, timeIndex(leg, s.startedAt!, now), last - 1),
     showMyStop: s.reached + 1 >= last,
@@ -211,6 +212,21 @@ export const rideLabels = (keys: string[]) => keys.map((k) => k.slice(k.indexOf(
 
 const andList = (items: string[]) =>
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+
+/** The result screen's headline. */
+export function resultHeadline(e: TripLogEntry): string {
+  if (e.ride) return `You rode bus ${rideLabels(e.legs).join(', ')} to ${e.to}`;
+  return e.finished ? `You made it to ${e.to}` : 'You ended the trip early';
+}
+
+const FIND_STOP_MS = 10_000;
+
+/**
+ * Whether "I got off" should wait for the first fix since the app was opened: it says which stop the rider is at,
+ * after a ride with the phone locked. Never waits more than 10 s.
+ */
+export const findingStop = (granted: boolean, lastFixAt: number | null, since: number, now: number): boolean =>
+  granted && lastFixAt === null && now - since < FIND_STOP_MS;
 
 export type ResultRow = { label: string; points: number };
 

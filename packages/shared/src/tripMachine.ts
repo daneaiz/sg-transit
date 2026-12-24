@@ -1,5 +1,5 @@
 import { legAward, POINTS, rideKey, seenKey, type Collection, type LegAward, type TripLogEntry } from "./quest";
-import { canAdvance, indexAtKm, isGoodFix, nearEnd, snapOnLine, timeIndex, type Fix } from "./tripProgress";
+import { canAdvance, indexAtKm, isGoodFix, nearEnd, onRideRoute, snapOnLine, timeIndex, type Fix } from "./tripProgress";
 import type { TripLeg, TripPlan } from "./types";
 
 // A trip in progress, driven by the phone one event at a time. Pure: tripStep never changes the trip it is given.
@@ -42,6 +42,11 @@ const END_KM = 0.3;
 const ON_LINE_KM = 0.05;
 /** Share of a leg's planned minutes that must pass before "This is my stop" counts the whole leg. */
 const PLAUSIBLE_SHARE = 0.3;
+/** Between fixes a bus on a ride may have gone this fast: how far on to look after the phone was locked. */
+const RIDE_KMH = 60;
+
+/** Whether the trip is a bus ridden with no destination. */
+export const isRide = (t: Pick<ActiveTrip, "plan">): boolean => t.plan.legs[0]?.ride === true;
 
 /** opts.sample: start a sample trip; now and every later event's time are then virtual (see sampleTime). */
 export function startTrip(plan: TripPlan, to: string, now: number, c: Collection, opts?: { sample?: boolean }): ActiveTrip {
@@ -111,7 +116,9 @@ class Step {
 
   private fix(f: Fix, now: number): ActiveTrip | null {
     if (!isGoodFix(f, now) || this.state.status !== "riding") return this.t;
+    const lastFixAt = this.t.lastFixAt;
     this.t.lastFixAt = f.at;
+    if (this.leg.ride) return this.rideFix(f, now, lastFixAt);
     if (this.walking) return nearEnd(this.leg, f) ? this.endLeg(now) : this.t;
 
     const s = this.state;
@@ -126,9 +133,27 @@ class Step {
     return this.endLeg(now);
   }
 
+  /**
+   * A ride's position comes from location alone. A fix away from the route is ignored: the rider has got off.
+   * It ends by itself only at the route's last stop.
+   */
+  private rideFix(f: Fix, now: number, lastFixAt: number | undefined): ActiveTrip | null {
+    const s = this.state;
+    const hours = Math.max(0, now - Math.max(lastFixAt ?? 0, s.startedAt!)) / 3600_000;
+    const snap = snapOnLine(this.leg, f, Math.max(s.km, this.leg.stops[s.reached].km), 3 + hours * RIDE_KMH);
+    if (!onRideRoute(this.leg, snap)) return this.t;
+    s.km = snap.km;
+    this.reach(indexAtKm(this.leg, s.km));
+    if (!nearEnd(this.leg, f) || s.km < this.leg.km - END_KM) return this.t;
+    s.confirmed = true;
+    this.reach(this.last);
+    return this.endLeg(now);
+  }
+
   private tick(now: number): ActiveTrip | null {
     const s = this.state;
-    if (this.vehicleRiding && (this.t.lastFixAt === undefined || now - this.t.lastFixAt >= FIX_FRESH_MS)) {
+    // Never on a ride: one the rider forgot to end would go on collecting stops.
+    if (this.vehicleRiding && !this.leg.ride && (this.t.lastFixAt === undefined || now - this.t.lastFixAt >= FIX_FRESH_MS)) {
       this.reach(timeIndex(this.leg, s.startedAt!, now));
     }
     if (now - this.t.startedAt >= EXPIRE_MS) return this.endEarly();
@@ -210,7 +235,8 @@ class Step {
 
   private close(finished: boolean): null {
     const { t } = this;
-    const finishBonus = finished && !t.noPoints;
+    const ride = isRide(t);
+    const finishBonus = finished && !t.noPoints && !ride;
     const awards = t.legs.flatMap((l) => (l.award ? [l.award] : []));
     const entry: TripLogEntry = {
       at: t.startedAt,
@@ -219,8 +245,9 @@ class Step {
         .map(rideKey),
       km: Math.round(awards.reduce((sum, a) => sum + a.km, 0) * 10) / 10,
       points: awards.reduce((sum, a) => sum + a.points, 0) + (finishBonus ? POINTS.finish : 0),
-      finished,
+      finished: finished && !ride,
       noPoints: t.noPoints,
+      ...(ride && { ride: true as const }),
     };
     this.effects.push({ type: "close", entry, finishBonus });
     return null;

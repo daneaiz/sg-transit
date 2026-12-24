@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
-import { etaLabel, theme, type NextBus, type ServiceRow as Row } from '@transport/shared';
+import { POINTS, etaLabel, theme, type NextBus, type ServiceRow as Row } from '@transport/shared';
 import { crowdLabel, deckLabel } from '../lib/stopView';
 import { BusIcon } from './BusIcon';
 import { PinIcon } from './PinIcon';
@@ -11,10 +11,12 @@ type Props = {
   to?: string;
   /** Makes the number a button that pins the service. */
   pin?: { on: boolean; onToggle(): void };
+  /** Offers to ride the service. */
+  ride?: { isNew: boolean; onPress(): void };
 };
 
 /** One service at a stop: its number, then its next buses with their time, deck and anything unusual. */
-export function ServiceRow({ row, now, stale, to, pin }: Props) {
+export function ServiceRow({ row, now, stale, to, pin, ride }: Props) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const buses = row.operating
     ? row.next
@@ -36,32 +38,46 @@ export function ServiceRow({ row, now, stale, to, pin }: Props) {
     </>
   );
   return (
-    <View style={[styles.row, { borderBottomColor: p.line }]}>
-      {pin ? (
-        <Pressable
-          onPress={pin.onToggle}
-          accessibilityRole="button"
-          accessibilityLabel={`Bus ${row.service}${to ? ` to ${to}` : ''}. ${pin.on ? 'Unpin' : 'Pin to top'}`}
-          style={styles.serviceCol}
-        >
-          {number}
-          <View style={styles.pin}>
-            <PinIcon color={pin.on ? p.ink : p.mute} filled={pin.on} />
-            <Text style={[styles.pinText, { color: pin.on ? p.ink : p.mute }]}>{pin.on ? 'Pinned' : 'Pin'}</Text>
+    <View style={[styles.outer, { borderBottomColor: p.line }]}>
+      <View style={styles.row}>
+        {pin ? (
+          <Pressable
+            onPress={pin.onToggle}
+            accessibilityRole="button"
+            accessibilityLabel={`Bus ${row.service}${to ? ` to ${to}` : ''}. ${pin.on ? 'Unpin' : 'Pin to top'}`}
+            style={styles.serviceCol}
+          >
+            {number}
+            <View style={styles.pin}>
+              <PinIcon color={pin.on ? p.ink : p.mute} filled={pin.on} />
+              <Text style={[styles.pinText, { color: pin.on ? p.ink : p.mute }]}>{pin.on ? 'Pinned' : 'Pin'}</Text>
+            </View>
+          </Pressable>
+        ) : (
+          <View style={styles.serviceCol}>{number}</View>
+        )}
+        {buses.length === 0 ? (
+          <Text style={[styles.idle, { color: p.mute }]}>{row.operating ? 'No estimate' : 'Not operating now'}</Text>
+        ) : (
+          <View accessible style={styles.buses}>
+            {buses.map((x, i) => <Bus key={i} label={x.label} bus={x.bus} stale={stale} />)}
+            {/* Keeps the columns lined up when fewer than three buses are due. */}
+            {Array.from({ length: Math.max(0, 3 - buses.length) }, (_, i) => <View key={`gap-${i}`} style={styles.gap} />)}
           </View>
+        )}
+      </View>
+      {ride ? (
+        <Pressable
+          onPress={ride.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`Ride bus ${row.service}${to ? ` to ${to}` : ''}`}
+          hitSlop={{ top: 4, bottom: 8 }}
+          style={styles.ride}
+        >
+          <Text style={[styles.rideText, { color: p.ink }]}>Ride this bus ›</Text>
+          {ride.isNew ? <Text style={styles.first}>First ride +{POINTS.firstRide}</Text> : null}
         </Pressable>
-      ) : (
-        <View style={styles.serviceCol}>{number}</View>
-      )}
-      {buses.length === 0 ? (
-        <Text style={[styles.idle, { color: p.mute }]}>{row.operating ? 'No estimate' : 'Not operating now'}</Text>
-      ) : (
-        <View accessible style={styles.buses}>
-          {buses.map((x, i) => <Bus key={i} label={x.label} bus={x.bus} stale={stale} />)}
-          {/* Keeps the columns lined up when fewer than three buses are due. */}
-          {Array.from({ length: Math.max(0, 3 - buses.length) }, (_, i) => <View key={`gap-${i}`} style={styles.gap} />)}
-        </View>
-      )}
+      ) : null}
     </View>
   );
 }
@@ -85,7 +101,15 @@ function Bus({ label, bus, stale }: { label: string; bus: NextBus; stale: boolea
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth },
+  outer: { paddingVertical: 10, paddingHorizontal: 16, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Under the times, past the service number.
+  ride: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 34, marginLeft: 80, marginBottom: -6 },
+  rideText: { fontSize: 14, fontWeight: '700' },
+  first: {
+    paddingHorizontal: 6, borderRadius: 4, overflow: 'hidden', fontSize: 12, lineHeight: 18, fontWeight: '700',
+    color: theme.onAccent, backgroundColor: theme.accent,
+  },
   serviceCol: { width: 72, minHeight: 56, alignItems: 'flex-start', justifyContent: 'center' },
   service: { fontSize: 22, fontWeight: '800' },
   pinnedService: {

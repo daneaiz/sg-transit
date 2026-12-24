@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fetchAllPages, toStop, buildStopServices, checkCounts } from "../lib/datamall-pages.mjs";
+import { fetchAllPages, toStop, buildRoutes, buildStopServices, checkCounts } from "../lib/datamall-pages.mjs";
 
 const rows = (n) => Array.from({ length: n }, (_, i) => ({ i }));
 
@@ -28,6 +28,15 @@ describe("toStop", () => {
   it("keeps code as string", () => {
     const s = toStop({ BusStopCode: "01012", Description: "Hotel Grand Pacific", RoadName: "Victoria St", Latitude: 1.29684, Longitude: 103.85253 });
     expect(s).toEqual({ code: "01012", name: "Hotel Grand Pacific", road: "Victoria St", lat: 1.29684, lng: 103.85253 });
+  });
+});
+
+describe("buildRoutes", () => {
+  it("lists each direction's stops in order", () => {
+    const row = (Direction, StopSequence, BusStopCode, Distance) => ({ ServiceNo: "7", Direction, StopSequence, BusStopCode, Distance });
+    expect(buildRoutes([row(1, 2, "01012", 0.4), row(2, 1, "01013", 0), row(1, 1, "01011", 0)])).toEqual({
+      7: [{ stops: ["01011", "01012"], km: [0, 0.4] }, { stops: ["01013"], km: [0] }],
+    });
   });
 });
 

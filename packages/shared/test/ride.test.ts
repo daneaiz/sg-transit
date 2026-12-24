@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import {
+  boardingStep, busRoutes, closeTrip, emptyCollection, findRoute, isRide, pointAtKm, ridePlan, rideReward, startTrip,
+  stops, tripStep, type ActiveTrip, type BoardingState, type Collection, type Fix, type TripEffect, type TripEvent,
+} from "../src";
+
+const T0 = 1_800_000_000_000;
+const MIN = 60_000;
+const ROUTE = busRoutes["154"][0];
+const plan = ridePlan("154", ROUTE.stops[5])!;
+const leg = plan.legs[0];
+
+function fixAt(km: number, at: number, off = 0): Fix {
+  const p = pointAtKm(leg, km);
+  return { lat: p.lat + off, lng: p.lng, accuracy: 10, speed: 8, at };
+}
+
+/** Runs events on a boarded ride, collecting every effect. */
+function ride(events: TripEvent[], c: Collection = emptyCollection()) {
+  let trip: ActiveTrip | null = startTrip(plan, leg.towards, T0, c);
+  const effects: TripEffect[] = [];
+  for (const e of [{ type: "board", at: T0, evidence: "moving" } as TripEvent, ...events]) {
+    if (!trip) break;
+    const step = tripStep(trip, e);
+    trip = step.trip;
+    effects.push(...step.effects);
+  }
+  const close = effects.find((e) => e.type === "close");
+  return { trip, close: close?.type === "close" ? close : undefined };
+}
+const fix = (km: number, at: number, off = 0): TripEvent => ({ type: "fix", fix: fixAt(km, at, off), now: at });
+
+describe("findRoute", () => {
+  it("picks the direction that ends at the bus's destination", () => {
+    for (const route of busRoutes["154"]) {
+      const last = route.stops[route.stops.length - 1];
+      expect(findRoute("154", route.stops[3], last)?.route).toBe(route);
+    }
+  });
+  it("has nothing for the last stop of a route or an unknown service", () => {
+    expect(findRoute("154", ROUTE.stops[ROUTE.stops.length - 1], ROUTE.stops[ROUTE.stops.length - 1])).toBeNull();
+    expect(findRoute("nope", ROUTE.stops[0])).toBeNull();
+  });
+  it("starts a loop at its first call, not its last", () => {
+    const loop = Object.entries(busRoutes).find(([, rs]) => rs.length === 1 && rs[0].stops[0] === rs[0].stops.at(-1))!;
+    const code = loop[1][0].stops[0];
+    expect(findRoute(loop[0], code, code)?.from).toBe(0);
+  });
+});
+
+it("every service can be planned from the first stop of each direction", () => {
+  const known = new Set(stops.map((s) => s.code));
+  for (const [service, routes] of Object.entries(busRoutes)) {
+    for (const r of routes) {
+      if (r.stops.length < 2 || !known.has(r.stops[0])) continue;
+      const p = ridePlan(service, r.stops[0], r.stops[r.stops.length - 1])!;
+      expect(p, service).not.toBeNull();
+      const kms = p.legs[0].stops.map((s) => s.km);
+      expect(kms, service).toEqual([...kms].sort((a, b) => a - b));
+    }
+  }
+});
+
+describe("a ride", () => {
+  it("collects stops by location and ends where the rider gets off, with no finish bonus", () => {
+    const stop = leg.stops[4];
+    const events = Array.from({ length: 41 }, (_, i) => fix((stop.km * i) / 40, T0 + i * 15_000));
+    const { trip, close } = ride([...events, { type: "endHere", now: T0 + 11 * MIN }]);
+    expect(trip).toBeNull();
+    expect(close!.finishBonus).toBe(false);
+    expect(close!.entry).toMatchObject({ to: stop.name, legs: ["bus:154"], finished: false, ride: true, km: Math.round(stop.km * 10) / 10 });
+    expect(close!.entry.points).toBe(Math.round(stop.km * 5) + 4 * 3 + 30);
+  });
+
+  it("does not move on with the clock", () => {
+    const { trip } = ride([{ type: "tick", now: T0 + 60 * MIN }]);
+    expect(trip!.legs[0].reached).toBe(0);
+  });
+
+  it("catches up after the phone was locked", () => {
+    const i = leg.stops.findIndex((s) => s.km > 8);
+    const { trip } = ride([fix(0.1, T0 + 10_000), fix(leg.stops[i].km, T0 + 30 * MIN)]);
+    expect(trip!.legs[0].reached).toBe(i);
+  });
+
+  it("ignores a rider who is away from the route", () => {
+    const { trip } = ride([fix(1, T0 + 3 * MIN), fix(3, T0 + 20 * MIN, 0.03)]);
+    expect(trip!.legs[0].km).toBeCloseTo(1, 1);
+  });
+
+  it("ends by itself at the last stop, still with no bonus, and is not a finished trip", () => {
+    const events = Array.from({ length: 200 }, (_, i) => fix(leg.km * ((i + 1) / 200), T0 + (i + 1) * 30_000));
+    const { trip, close } = ride(events);
+    expect(trip).toBeNull();
+    expect(close!.entry).toMatchObject({ to: leg.towards, finished: false, ride: true });
+    expect(close!.entry.points).toBe(rideReward(plan, emptyCollection()).points);
+    expect(closeTrip(emptyCollection(), close!.entry, close!.finishBonus).badges).not.toContain("first");
+  });
+
+  it("called off before boarding leaves nothing", () => {
+    const step = tripStep(startTrip(plan, leg.towards, T0, emptyCollection()), { type: "endHere", now: T0 });
+    expect(step).toEqual({ trip: null, effects: [] });
+    expect(isRide({ plan })).toBe(true);
+  });
+
+  it("boards once the bus has moved off along the route", () => {
+    let s: BoardingState = {};
+    for (let i = 0; i <= 8; i++) s = boardingStep(s, leg, fixAt(i * 0.03, T0 + i * 2000), T0 + i * 2000);
+    expect(s.evidence?.kind).toBe("moving");
+  });
+});

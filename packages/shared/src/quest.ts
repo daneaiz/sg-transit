@@ -7,6 +7,8 @@ const TRIP_LOG_SIZE = 200;
 /** legs: the ride keys of the vehicles taken, e.g. ["bus:155", "mrt:EW"]. */
 export type TripLogEntry = {
   at: number; to: string; legs: string[]; km: number; points: number; finished: boolean; noPoints: boolean;
+  /** A bus ridden with no destination: never counts as a finished trip. */
+  ride?: true;
 };
 export type Collection = {
   version: 1; points: number; km: number; seen: string[]; rode: string[]; badges: string[]; trips: TripLogEntry[];

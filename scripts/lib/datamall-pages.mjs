@@ -33,6 +33,25 @@ export function buildStopServices(routes) {
   return out;
 }
 
+/** Each service's directions: the stops in order, and how many km along the route each one is. */
+export function buildRoutes(rows) {
+  const directions = new Map();
+  for (const r of rows) {
+    const key = `${r.ServiceNo}|${r.Direction}`;
+    if (!directions.has(key)) directions.set(key, []);
+    directions.get(key).push(r);
+  }
+  const out = {};
+  for (const key of [...directions.keys()].sort()) {
+    const inOrder = directions.get(key).sort((a, b) => a.StopSequence - b.StopSequence);
+    (out[String(inOrder[0].ServiceNo)] ??= []).push({
+      stops: inOrder.map((r) => String(r.BusStopCode)),
+      km: inOrder.map((r) => r.Distance),
+    });
+  }
+  return out;
+}
+
 export const MIN_STOPS = 4000;
 export const MIN_ROUTE_ROWS = 20000;
 

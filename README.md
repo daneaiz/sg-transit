@@ -54,6 +54,8 @@ Trips isn't on your iPhone yet, so you need a **new build** of the app (the word
 3. Get on your bus or train with the app open and the screen on. Once it starts moving away, the **I've boarded…** button switches on; tap it.
 4. Tap **This is my stop** when you get off. The trip finishes after your last leg. To stop early, tap **⋯**, then **End trip here**.
 
+No destination in mind? Tap a bus under **Buses to try nearby**, or **Ride this bus ›** at any bus stop. Tap **I've boarded…** once it moves, and **I got off** whenever you like. You earn the same points, without the bonus for finishing a trip.
+
 The Quest map lights up every bus stop you collect. For bus arrivals, tap **Buses** at the bottom: switch between **Nearby**, **Map** and **My Stops**, or find a stop by name or number. During a trip, tap **Bus times** at the top.
 
 Your points and badges are under **Me**, at the bottom right.

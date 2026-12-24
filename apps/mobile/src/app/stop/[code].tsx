@@ -1,13 +1,15 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View, useColorScheme } from 'react-native';
-import { findStop, mergeServices, stopServices, stops, theme, type ServiceRow as ServiceRowData } from '@transport/shared';
+import { findStop, findRoute, mergeServices, stopServices, stops, theme, type ServiceRow as ServiceRowData } from '@transport/shared';
 import { AlertBanner } from '../../components/AlertBanner';
 import { ServiceRow } from '../../components/ServiceRow';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useFavourites } from '../../hooks/useFavourites';
 import { useNow } from '../../hooks/useNow';
+import { useQuest } from '../../hooks/useQuest';
 import { usePins } from '../../hooks/usePins';
+import { openRide } from '../../lib/openRide';
 import { pinnedFirst } from '../../lib/pins';
 import { busesNote, isStale, rowLabels, stopTitle, updatedLabel } from '../../lib/stopView';
 
@@ -21,6 +23,7 @@ function StopScreen({ code }: { code: string }) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const { data, error, lastSuccess, refresh } = useArrivals(code);
   const { isSaved, toggle, add } = useFavourites();
+  const { trip, collection } = useQuest();
   const now = useNow();
   const [refreshing, setRefreshing] = useState(false);
   const stop = findStop(stops, code);
@@ -74,6 +77,12 @@ function StopScreen({ code }: { code: string }) {
             now={now}
             stale={stale}
             to={item.to}
+            ride={
+              // One trip at a time.
+              !trip && findRoute(item.row.service, code, item.row.destination)
+                ? { isNew: !collection.rode.includes(`bus:${item.row.service}`), onPress: () => openRide(code, item.row) }
+                : undefined
+            }
             pin={{ on: item.pinned, onToggle: () => onPin(item.row, item.pinned) }}
           />
         )}

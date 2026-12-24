@@ -13,6 +13,7 @@ import { usePinList } from '../../hooks/usePins';
 import { inExpoGo } from '../../lib/expoGo';
 import { isPinned } from '../../lib/pins';
 import { litStations, litStops, nextGoal, questBuses, type QuestBus } from '../../lib/questHome';
+import { openRide } from '../../lib/openRide';
 import { timesGrey } from '../../lib/stopView';
 import { AlertBanner } from '../AlertBanner';
 import { PinIcon } from '../PinIcon';
@@ -106,7 +107,7 @@ function BusChip({ bus }: { bus: QuestBus }) {
   const ink = arriving ? theme.onAccent : '#fff';
   return (
     <Pressable
-      onPress={() => router.push(`/stop/${bus.stop}`)}
+      onPress={() => openRide(bus.stop, bus)}
       accessibilityRole="button"
       accessibilityLabel={
         `${bus.pinned ? 'Pinned bus' : 'Bus'} ${bus.service}, ${arriving ? 'arriving' : time}, at ${bus.stopName}` +

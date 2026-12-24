@@ -19,6 +19,11 @@ type Segment = { a: Point; b: Point; from: number; to: number };
  * None when the line or the leg has no length to measure.
  */
 function segments(leg: TripLeg): Segment[] {
+  if (leg.ride) {
+    // From stop to stop, on the stops' own km. Stops at the same km or place leave nothing to measure.
+    return leg.stops.slice(1).map((b, i) => ({ a: leg.stops[i], b, from: leg.stops[i].km, to: b.km }))
+      .filter((s) => s.to > s.from && distanceKm(s.a, s.b) > 0);
+  }
   const points = leg.line.map(([lat, lng]) => ({ lat, lng }));
   const parts = points.slice(1).map((b, i) => ({ a: points[i], b, length: distanceKm(points[i], b) }))
     .filter((p) => p.length > 0);
@@ -51,12 +56,12 @@ const PASS_KM = 0.05;
 const PASS_MARGIN_KM = 0.03;
 
 /**
- * The point on the line nearest p: its km, and its distance from p in km. Only looks from 0.2 km behind fromKm to 3 km ahead, and
+ * The point on the line nearest p: its km, and its distance from p in km. Only looks from 0.2 km behind fromKm to aheadKm ahead, and
  * takes the first stretch there that passes p, so that a line passing the same place twice does not jump
  * to the later pass.
  */
-export function snapOnLine(leg: TripLeg, p: Point, fromKm: number): { km: number; distance: number } {
-  const start = Math.max(0, fromKm - 0.2), end = fromKm + 3;
+export function snapOnLine(leg: TripLeg, p: Point, fromKm: number, aheadKm = 3): { km: number; distance: number } {
+  const start = Math.max(0, fromKm - 0.2), end = fromKm + aheadKm;
   const squash = Math.cos(p.lat * Math.PI / 180);
   // The nearest point to p on each segment in the window, in line order.
   const nearest = segments(leg).filter((s) => s.to >= start && s.from <= end)
@@ -78,12 +83,24 @@ export function snapOnLine(leg: TripLeg, p: Point, fromKm: number): { km: number
 /** The km of the point on the line nearest p, as snapOnLine finds it. */
 export const snapKm = (leg: TripLeg, p: Point, fromKm: number): number => snapOnLine(leg, p, fromKm).km;
 
-/** Whether p lies on the leg's line (within 50 m) somewhere past its start. Searches the whole line. */
+/**
+ * How far from a ride's line, in km, still counts as on the route. The line cuts corners the road does not,
+ * more so where stops are far apart.
+ */
+const rideSlack = (gapKm: number) => Math.min(Math.max(0.15, gapKm / 4), 2);
+
+/** Whether a point snapped on a ride's line was close enough to it to be on the bus. */
+export function onRideRoute(leg: TripLeg, snap: { km: number; distance: number }): boolean {
+  const s = segmentAt(leg, snap.km);
+  return s !== undefined && snap.distance <= rideSlack(s.to - s.from);
+}
+
+/** Whether p lies on the leg's line (within 50 m, or a ride's slack) somewhere past its start. Searches the whole line. */
 function onLineAhead(leg: TripLeg, p: Point): boolean {
   const squash = Math.cos(p.lat * Math.PI / 180);
   return segments(leg).some((s) => {
     const n = nearestOn(s, p, squash);
-    return n.distance <= PASS_KM && n.km > 0;
+    return n.distance <= (leg.ride ? rideSlack(s.to - s.from) : PASS_KM) && n.km > 0;
   });
 }
 

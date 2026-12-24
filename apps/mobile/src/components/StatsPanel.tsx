@@ -78,7 +78,7 @@ function TripRow({ trip }: { trip: TripLogEntry }) {
         {rideLabels(trip.legs).join(' · ')} · {trip.km.toFixed(1)} km
       </Text>
       <Text style={[styles.small, { color: p.mute }]}>
-        {date} · {trip.finished ? 'finished' : 'ended early'}
+        {date} · {trip.ride ? 'just a ride' : trip.finished ? 'finished' : 'ended early'}
       </Text>
     </View>
   );

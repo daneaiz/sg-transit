@@ -1,5 +1,5 @@
 import { writeFileSync } from "node:fs";
-import { fetchAllPages, toStop, buildStopServices, checkCounts } from "./lib/datamall-pages.mjs";
+import { fetchAllPages, toStop, buildRoutes, buildStopServices, checkCounts } from "./lib/datamall-pages.mjs";
 
 const BASE = "https://datamall2.mytransport.sg/ltaodataservice/";
 const key = process.env.LTA_ACCOUNT_KEY;
@@ -31,7 +31,8 @@ try {
   const dir = new URL("../packages/shared/data/", import.meta.url);
   writeFileSync(new URL("stops.json", dir), JSON.stringify(stops));
   writeFileSync(new URL("stop-services.json", dir), JSON.stringify(services));
-  console.log("Wrote stops.json and stop-services.json.");
+  writeFileSync(new URL("routes.json", dir), JSON.stringify(buildRoutes(routeRows)));
+  console.log("Wrote stops.json, stop-services.json and routes.json.");
 } catch (err) {
   console.error(`Could not build stop data: ${err.message}`);
   console.error("No files were changed.");

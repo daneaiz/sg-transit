@@ -2,7 +2,7 @@ import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import {
-  boardingStep, lineColor, pointAtKm, theme,
+  boardingStep, isRide, lineColor, pointAtKm, theme,
   type ActiveTrip, type BoardingState, type Fix,
 } from '@transport/shared';
 import { useAppActive } from '../../hooks/useAppActive';
@@ -11,7 +11,7 @@ import { useSampleLocation } from '../../hooks/useSampleLocation';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, earnsNothing, followBearing, rideButtons, rideSummary,
+  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, earnsNothing, findingStop, followBearing, rideButtons, rideSummary,
   timelineStops, UNDERGROUND_NOTE, walkOver,
 } from '../../lib/rideView';
 import { LegChip } from './LegChip';
@@ -117,6 +117,10 @@ export function RideView() {
   const buttons = rideButtons(trip, now);
   const km = currentKm(trip, now);
   const marker = pointAtKm(leg, km);
+  // No destination: the rider says when it ends, and it can be called off before boarding.
+  const ride = isRide(trip);
+  const finding = findingStop(granted, lastFixAt, since.at, now);
+  const endHere = () => void dispatch({ type: 'endHere', now: clockNow() });
   const color = leg.mode === 'mrt' ? lineColor(leg.service) : leg.mode === 'bus' ? p.ink : p.mute;
 
   const board = () =>
@@ -152,15 +156,17 @@ export function RideView() {
           <Text style={[styles.towards, { color: p.mute }]} numberOfLines={1}>
             to {leg.mode === 'walk' && trip.leg === trip.plan.legs.length - 1 ? trip.to : leg.towards}
           </Text>
-          <Pressable
-            onPress={() => setMenu(!menu)}
-            accessibilityRole="button"
-            accessibilityLabel="Trip menu"
-            hitSlop={8}
-            style={styles.menuButton}
-          >
-            <Text style={{ color: p.ink, fontSize: 20, fontWeight: '700' }}>⋯</Text>
-          </Pressable>
+          {ride ? null : (
+            <Pressable
+              onPress={() => setMenu(!menu)}
+              accessibilityRole="button"
+              accessibilityLabel="Trip menu"
+              hitSlop={8}
+              style={styles.menuButton}
+            >
+              <Text style={{ color: p.ink, fontSize: 20, fontWeight: '700' }}>⋯</Text>
+            </Pressable>
+          )}
         </View>
         <Text style={{ color: p.mute }}>{summary.nextLabel}</Text>
         <Text style={[styles.next, { color: p.ink }]} numberOfLines={1}>{summary.nextName}</Text>
@@ -173,7 +179,7 @@ export function RideView() {
             <Pressable
               onPress={() => {
                 setMenu(false);
-                void dispatch({ type: 'endHere', now: clockNow() });
+                endHere();
               }}
               accessibilityRole="button"
               style={styles.menuItem}
@@ -215,10 +221,19 @@ export function RideView() {
             {!summary.boardEnabled && granted ? (
               <Text style={[styles.hint, { color: p.mute }]}>{boardHint(leg)}</Text>
             ) : null}
+            {ride ? <ActionButton label="Cancel ride" enabled secondary onPress={endHere} /> : null}
           </>
         ) : null}
         {buttons.riding ? (
           <>
+            {ride ? (
+              <>
+                <ActionButton label={finding ? 'Finding your stop…' : 'I got off'} enabled={!finding} onPress={endHere} />
+                <Text style={[styles.hint, { color: p.mute }]}>
+                  You can lock your phone. Open the app when you get off.
+                </Text>
+              </>
+            ) : null}
             {buttons.showMyStop ? (
               <ActionButton
                 label="This is my stop"
@@ -229,7 +244,7 @@ export function RideView() {
             <ActionButton
               label={advanceLabel(leg)}
               enabled={buttons.canNext}
-              secondary={buttons.showMyStop}
+              secondary={ride || buttons.showMyStop}
               onPress={() => void dispatch({ type: 'nextStop', now: clockNow() })}
             />
             {__DEV__ ? (

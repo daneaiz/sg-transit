@@ -1,6 +1,9 @@
 export type BusStop = { code: string; name: string; road: string; lat: number; lng: number };
 export type Station = { name: string; lat: number; lng: number };
 export type StopServices = Record<string, string[]>;
+/** One direction of a bus service. km: how far along the route each stop is. */
+export type BusRoute = { stops: string[]; km: number[] };
+export type BusRoutes = Record<string, BusRoute[]>;
 export type Load = "SEA" | "SDA" | "LSD";
 export type NextBus = { eta: string; load: Load; wheelchair: boolean; type: "SD" | "DD" | "BD" };
 /** destination: bus stop code where this service ends (from DataMall), when known. */
@@ -26,6 +29,8 @@ export type TripLeg = {
   km: number;
   line: [number, number][];
   stops: TripStop[];
+  /** A bus ridden with no destination (see ridePlan). Its line runs straight from stop to stop. */
+  ride?: true;
 };
 export type TripPlan = { minutes: number; walkMinutes: number; changes: number; legs: TripLeg[] };
 export type TripPlansResponse = { plans: TripPlan[] };

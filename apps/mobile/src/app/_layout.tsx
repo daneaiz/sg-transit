@@ -22,6 +22,7 @@ export default function RootLayout() {
         <Stack.Screen name="index" options={{ title: 'Quest', headerShown: false }} />
         <Stack.Screen name="bus-times" options={{ title: 'Bus times' }} />
         <Stack.Screen name="stop/[code]" options={{ title: 'Bus stop' }} />
+        <Stack.Screen name="ride/[stop]/[service]" options={{ title: 'Just ride' }} />
         <Stack.Screen
           name="stats"
           options={{

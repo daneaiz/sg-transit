@@ -38,7 +38,7 @@ export function litStations(c: Collection): Station[] {
 
 export type NearStop = { code: string; name: string; km: number; rows: ServiceRow[] };
 export type QuestBus = {
-  key: string; stop: string; stopName: string; service: string; minutes: number; pinned: boolean; isNew: boolean;
+  key: string; stop: string; stopName: string; service: string; destination?: string; minutes: number; pinned: boolean; isNew: boolean;
 };
 
 /** About 16 minutes a km: walking pace, with roads longer than the straight line. */
@@ -62,7 +62,7 @@ export function questBuses(
     if (minutes === undefined || minutes === null) return [];
     return [{
       key: `${s.code}|${r.service}|${r.destination ?? ''}`,
-      stop: s.code, stopName: s.name, service: r.service, minutes, pinned, isNew,
+      stop: s.code, stopName: s.name, service: r.service, destination: r.destination, minutes, pinned, isNew,
     }];
   })).sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.minutes - b.minutes);
   const offered = new Set<string>();
