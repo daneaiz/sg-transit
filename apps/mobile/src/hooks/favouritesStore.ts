@@ -5,10 +5,8 @@ export interface KeyValueStorage {
   setItem(key: string, value: string): Promise<void>;
 }
 
-const KEY = 'favourites';
-
-/** Favourites store. Never writes until a read has succeeded; a failed read is retried on next access. */
-export function createFavouritesStore(storage: KeyValueStorage) {
+/** A saved list of codes, kept under `key`. Never writes until a read has succeeded; a failed read is retried on next access. */
+export function createFavouritesStore(storage: KeyValueStorage, key = 'favourites') {
   let codes: string[] = [];
   let ready = false;
   let loading: Promise<boolean> | undefined;
@@ -17,7 +15,7 @@ export function createFavouritesStore(storage: KeyValueStorage) {
 
   function load(): Promise<boolean> {
     if (ready) return Promise.resolve(true);
-    loading ??= storage.getItem(KEY).then(
+    loading ??= storage.getItem(key).then(
       (raw) => {
         try {
           const parsed: unknown = raw ? JSON.parse(raw) : [];
@@ -43,7 +41,7 @@ export function createFavouritesStore(storage: KeyValueStorage) {
     codes = favouritesReducer(codes, code);
     emit();
     try {
-      await storage.setItem(KEY, JSON.stringify(codes));
+      await storage.setItem(key, JSON.stringify(codes));
     } catch {
       // keep in-memory state; next toggle retries the write
     }

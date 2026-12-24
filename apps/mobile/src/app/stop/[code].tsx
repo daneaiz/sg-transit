@@ -7,6 +7,8 @@ import { ServiceRow } from '../../components/ServiceRow';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useFavourites } from '../../hooks/useFavourites';
 import { useNow } from '../../hooks/useNow';
+import { usePins } from '../../hooks/usePins';
+import { pinnedFirst } from '../../lib/pins';
 import { busesNote, isStale, rowLabels, stopTitle, updatedLabel } from '../../lib/stopView';
 
 export default function StopRoute() {
@@ -26,6 +28,8 @@ function StopScreen({ code }: { code: string }) {
   const stale = isStale(now, lastSuccess);
   const rows = data ? mergeServices(data.services, stopServices[code]) : [];
   const labels = rowLabels(rows, stops);
+  const { pinned, togglePin } = usePins(code, rows);
+  const listed = pinnedFirst(rows.map((row, i) => ({ row, ...labels[i], pinned: pinned(row) })), (x) => x.pinned);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -56,10 +60,16 @@ function StopScreen({ code }: { code: string }) {
         </Pressable>
       </View>
       <FlatList
-        data={rows}
-        keyExtractor={(r, i) => labels[i]?.key ?? `${r.service}|${i}`}
-        renderItem={({ item, index }) => (
-          <ServiceRow row={item} now={now} stale={stale} to={labels[index]?.to} />
+        data={listed}
+        keyExtractor={(x) => x.key}
+        renderItem={({ item }) => (
+          <ServiceRow
+            row={item.row}
+            now={now}
+            stale={stale}
+            to={item.to}
+            pin={{ on: item.pinned, onToggle: () => void togglePin(item.row) }}
+          />
         )}
         ListHeaderComponent={<AlertBanner />}
         ListEmptyComponent={

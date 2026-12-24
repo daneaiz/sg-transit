@@ -5,8 +5,11 @@ import { formatKm, mergeServices, stopServices, stops, theme } from '@transport/
 import type { BusStop } from '@transport/shared';
 import { useArrivals } from '../hooks/useArrivals';
 import { useNow } from '../hooks/useNow';
+import { usePins } from '../hooks/usePins';
 import { nextPerService } from '../lib/nextPerService';
+import { pinnedFirst } from '../lib/pins';
 import { couldntUpdateLabel, rowLabels, stopTitle, timesGrey } from '../lib/stopView';
+import { PinIcon } from './PinIcon';
 
 /** Pass `stop`, or `code` alone for a saved stop that is no longer in stops.json. */
 export function StopCard({
@@ -32,8 +35,12 @@ export function StopCard({
   const grey = timesGrey(now, lastSuccess, error);
   const rows = data ? mergeServices(data.services, stopServices[code]) : [];
   const labels = rowLabels(rows, stops);
-  const next = nextPerService(rows, now);
-  const spoken = next.map((n) => `${n.service} ${n.label === 'Arr' ? 'arriving' : n.label}`).join(', ');
+  const { pinned } = usePins(code, rows);
+  const next = pinnedFirst(
+    nextPerService(rows, now).map((n) => ({ ...n, pinned: pinned(rows[n.index]) })),
+    (n) => n.pinned,
+  );
+  const spoken = next.map((n) => `${n.pinned ? 'pinned ' : ''}${n.service} ${n.label === 'Arr' ? 'arriving' : n.label}`).join(', ');
   const side = km !== undefined ? formatKm(km) : stop?.road;
   const message = data ? 'No buses due right now' : error ? "Couldn't load arrivals." : 'Loading…';
 
@@ -54,7 +61,14 @@ export function StopCard({
         // Runs to the screen edges, so a cut-off box shows there is more to swipe to.
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.times}>
           {next.map((n) => (
-            <BusTime key={labels[n.index].key} service={n.service} label={n.label} to={labels[n.index].to} grey={grey} />
+            <BusTime
+              key={labels[n.index].key}
+              service={n.service}
+              label={n.label}
+              to={labels[n.index].to}
+              pinned={n.pinned}
+              grey={grey}
+            />
           ))}
         </ScrollView>
       ) : (
@@ -68,13 +82,18 @@ export function StopCard({
 }
 
 /** One bus number and its time; green while the bus is arriving, unless the time may be out of date. */
-function BusTime({ service, label, to, grey }: { service: string; label: string; to?: string; grey: boolean }) {
+function BusTime({ service, label, to, pinned, grey }: {
+  service: string; label: string; to?: string; pinned: boolean; grey: boolean;
+}) {
   const p = useColorScheme() === 'dark' ? theme.dark : theme.light;
   const arriving = label === 'Arr' && !grey;
   const ink = arriving ? theme.onAccent : p.ink;
   return (
     <View style={[styles.time, { backgroundColor: arriving ? theme.arriving : p.panel }]}>
-      <Text style={[styles.service, { color: grey ? p.mute : ink }]}>{service}</Text>
+      <View style={styles.number}>
+        {pinned ? <PinIcon color={grey ? p.mute : ink} filled /> : null}
+        <Text style={[styles.service, { color: grey ? p.mute : ink }]}>{service}</Text>
+      </View>
       <Text style={[styles.eta, { color: arriving ? ink : p.mute }]}>{label}</Text>
       {to ? <Text style={[styles.to, { color: arriving ? ink : p.mute }]} numberOfLines={1}>to {to}</Text> : null}
     </View>
@@ -92,6 +111,7 @@ const styles = StyleSheet.create({
   strip: { marginHorizontal: -16 },
   times: { gap: 8, paddingHorizontal: 16 },
   time: { minWidth: 68, maxWidth: 140, minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, borderRadius: theme.radius },
+  number: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   service: { fontSize: 18, lineHeight: 22, fontWeight: '800' },
   eta: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
   to: { fontSize: 12, lineHeight: 16 },
