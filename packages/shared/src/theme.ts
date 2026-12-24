@@ -25,6 +25,8 @@ export const theme = {
   /** A bus that is arriving. Too faint for text on white: use it as a fill with onArriving text. */
   arriving: "#5fc756",
   onArriving: "#14231a",
+  /** The tick on a stop passed and lit. */
+  done: "#2b8a34",
   /** The maps, which are light in both modes. */
   map: { ground: "#dce4e8", road: "#ffffff", stop: "#9fb0bb", ink: "#152238", walk: "#566575" },
   radius: 8,

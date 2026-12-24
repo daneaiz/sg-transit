@@ -1,4 +1,4 @@
-export type StopsView = 'nearby' | 'map' | 'saved';
+export type StopsView = 'nearby' | 'map';
 
 // Kept for as long as the app runs, so the switch stays where it was after planning a trip.
 let current: StopsView = 'nearby';

@@ -21,7 +21,7 @@ export function MapButton({ label, faint, under, onPress, children }: {
 }
 
 const styles = StyleSheet.create({
-  block: { borderRadius: theme.radius, backgroundColor: l.bg, boxShadow: `0 1px 0 ${l.edge}` },
+  block: { borderRadius: 22, backgroundColor: l.bg, boxShadow: `0 1px 0 ${l.edge}` },
   button: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   under: { borderTopWidth: 1, borderTopColor: l.line },
   faint: { opacity: 0.35 },

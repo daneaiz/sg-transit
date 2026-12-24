@@ -4,7 +4,7 @@ import { usePalette } from '../../hooks/usePalette';
 import { chipText, lineColor } from '../../lib/tripPlanner';
 import { Text } from './Text';
 
-const SIZES = { small: 18, medium: 21, large: 40 } as const;
+const SIZES = { small: 18, medium: 21, big: 27, large: 40 } as const;
 
 /** A bus number as on the front of the bus. `faint` when the bus is not running, or its times may be old. */
 export function Plate({ label, size = 'medium', faint }: { label: string; size?: keyof typeof SIZES; faint?: boolean }) {

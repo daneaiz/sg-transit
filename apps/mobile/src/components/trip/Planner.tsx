@@ -139,13 +139,13 @@ export function Planner({ collection, onStart, onClose }: Props) {
     if (choosingStart) return <Note text="Choose where to start from." />;
     if (search.status === 'error') {
       return (
-        <Note title="Couldn't find trips" text="Check your connection, then try again.">
+        <Note boxed title="Couldn't find trips" text="Check your connection, then try again.">
           <Button small label="Try again" onPress={() => setRetry((n) => n + 1)} />
         </Note>
       );
     }
     if (search.status !== 'done') return search.status === 'searching' ? <Note text="Finding trips…" /> : null;
-    if (search.plans.length === 0) return <Note title="No trips found" text="Try a nearby place." />;
+    if (search.plans.length === 0) return <Note boxed title="No trips found" text="Try a nearby place." />;
     return (
       <View style={styles.cards}>
         {search.plans.map((plan, i) => (

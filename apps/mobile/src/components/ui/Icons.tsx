@@ -76,6 +76,24 @@ export function DeckIcon({ type, color }: { type: NextBus['type']; color: string
   );
 }
 
+/** A bookmark: outlined, or filled when `filled`. The fill lies under the outline, in the same shape. */
+export function BookmarkIcon({ size = 22, color, filled }: Drawn & { filled?: boolean }) {
+  const u = size / 24;
+  const tail = { position: 'absolute' as const, top: 16 * u, borderTopWidth: 5 * u, borderTopColor: color };
+  return (
+    <View style={{ width: size, height: size }}>
+      {filled ? (
+        <>
+          <View style={[styles.abs, { left: 5 * u, top: 3 * u, width: 14 * u, height: 13.2 * u, borderRadius: u, backgroundColor: color }]} />
+          <View style={[tail, { left: 5 * u, borderRightWidth: 7 * u, borderRightColor: 'transparent' }]} />
+          <View style={[tail, { left: 12 * u, borderLeftWidth: 7 * u, borderLeftColor: 'transparent' }]} />
+        </>
+      ) : null}
+      <View style={styles.abs}><Icon name="bookmark" size={size} color={color} /></View>
+    </View>
+  );
+}
+
 /** A map-tack: outlined, or filled when `filled`. */
 export function PinIcon({ color, filled }: { color: string; filled: boolean }) {
   return (

@@ -16,8 +16,9 @@ import { litStations, litStops, nextGoal, sideQuests, type SideQuest } from '../
 import { timesGrey } from '../../lib/stopView';
 import { AlertBanner } from '../AlertBanner';
 import { Button } from '../ui/Button';
-import { BusIcon, TrainIcon } from '../ui/Icons';
+import { BusIcon, Icon, TrainIcon } from '../ui/Icons';
 import { Text } from '../ui/Text';
+import { EarnedNews } from './EarnedNews';
 import { SideQuests } from './SideQuests';
 import type { QuestMapProps } from './QuestMap';
 
@@ -26,10 +27,19 @@ const QuestMap: ComponentType<QuestMapProps> | null = inExpoGo
   : // eslint-disable-next-line @typescript-eslint/no-require-imports
     require('./QuestMap').default;
 
-type Props = { collection: Collection; onPlan(): void };
+type Props = {
+  collection: Collection;
+  onPlan(): void;
+  /** Ids of the badges just earned, to say so. */
+  earned: string[];
+  /** That message was tapped. */
+  onEarned(): void;
+  /** It has been read. */
+  onEarnedGone(): void;
+};
 
 /** The game board: Singapore lit up by the stops collected, what to aim for, and where to start. */
-export function QuestHome({ collection: c, onPlan }: Props) {
+export function QuestHome({ collection: c, onPlan, earned, onEarned, onEarnedGone }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { device, locate, state, request } = useDeviceLocation();
@@ -41,7 +51,9 @@ export function QuestHome({ collection: c, onPlan }: Props) {
   const tip = useTip();
   const goal = nextGoal(c);
   const here = device && inSingapore(device) ? device : null;
-  const quests = useSideQuests(here, c.rode);
+  const { quests, looking } = useSideQuests(here, c.rode);
+  const sideNote = looking || (device === undefined && state !== 'ask') ? 'Looking…' : !device ? 'Needs location'
+    : quests.length > 0 ? `${quests.length} nearby` : 'None nearby';
   const lastPlace = useLastPlace();
   const [drawer, setDrawer] = useState(false);
   const closeDrawer = useCallback(() => setDrawer(false), []);
@@ -85,6 +97,11 @@ export function QuestHome({ collection: c, onPlan }: Props) {
             </View>
           ) : null}
         </View>
+        {earned.length > 0 ? (
+          <View style={[styles.news, { top: insets.top + 8 + BAR_HEIGHT + 10 }]}>
+            <EarnedNews badges={earned} onPress={onEarned} onGone={onEarnedGone} />
+          </View>
+        ) : null}
       </View>
 
       <View style={[styles.sheet, { backgroundColor: p.bg }]}>
@@ -93,15 +110,21 @@ export function QuestHome({ collection: c, onPlan }: Props) {
         <Pressable
           onPress={() => setDrawer(true)}
           accessibilityRole="button"
-          accessibilityLabel={`Side quests, ${quests.length} nearby`}
+          accessibilityLabel={`Side quests, ${sideNote}`}
           style={styles.side}
         >
           <Text style={[styles.sideText, { color: p.ink }]}>Side quests</Text>
-          {quests.length > 0 ? <Text style={[styles.sideCount, { color: p.mute }]}>{quests.length} nearby</Text> : null}
+          <View style={styles.sideEnd}>
+            <Text style={[styles.sideCount, { color: p.mute }]}>{sideNote}</Text>
+            <Icon name="chevron-right" size={20} color={p.mute} />
+          </View>
         </Pressable>
-        <Text style={[styles.goal, { color: p.mute, borderTopColor: p.line }]}>
-          {goal.lead} <Text style={[styles.goalName, { color: p.ink }]}>{goal.name}</Text>
-        </Text>
+        <View accessible style={[styles.goal, { borderTopColor: p.line }]}>
+          <Icon name="award" color={p.ink} />
+          <Text style={[styles.goalText, { color: p.mute }]}>
+            {goal.lead} <Text style={[styles.goalName, { color: p.ink }]}>{goal.name}</Text>{goal.rest ? ` ${goal.rest}` : ''}
+          </Text>
+        </View>
       </View>
 
       {drawer ? (
@@ -189,7 +212,7 @@ function CountStat({ count, total, noun, tip, icon }: {
 }
 
 /** Never-ridden buses at the three closest stops. Times that may be out of date are left out. */
-function useSideQuests(from: { lat: number; lng: number } | null, rode: string[]): SideQuest[] {
+function useSideQuests(from: { lat: number; lng: number } | null, rode: string[]): { quests: SideQuest[]; looking: boolean } {
   const lat = from?.lat;
   const lng = from?.lng;
   const near = useMemo(
@@ -204,7 +227,8 @@ function useSideQuests(from: { lat: number; lng: number } | null, rode: string[]
     const live = data && !timesGrey(now, lastSuccess, error);
     return { code: s.code, name: s.name, km: s.km, rows: live ? mergeServices(data.services, stopServices[s.code]) : [] };
   });
-  return sideQuests(listed, rode, now);
+  const looking = near.length > 0 && arrivals.every((a) => !a.data && !a.error);
+  return { quests: sideQuests(listed, rode, now), looking };
 }
 
 const BAR_HEIGHT = 60;
@@ -235,6 +259,9 @@ const styles = StyleSheet.create({
   side: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 50, marginVertical: 8 },
   sideText: { fontSize: 17, fontWeight: '600' },
   sideCount: { fontSize: 17, fontWeight: '500', fontVariant: ['tabular-nums'] },
-  goal: { paddingTop: 14, paddingBottom: 16, borderTopWidth: 1, fontSize: 16, lineHeight: 21 },
+  sideEnd: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: -5 },
+  goal: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 14, paddingBottom: 16, borderTopWidth: 1 },
+  goalText: { flex: 1, fontSize: 16, lineHeight: 21 },
+  news: { position: 'absolute', left: EDGE, right: EDGE },
   goalName: { fontWeight: '600' },
 });

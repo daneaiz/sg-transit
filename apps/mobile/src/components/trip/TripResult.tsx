@@ -2,8 +2,9 @@ import type { ComponentType, ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { BADGES, theme } from '@transport/shared';
+import { BADGES } from '@transport/shared';
 import type { TripResultData } from '../../hooks/questStore';
+import { useCountUp } from '../../hooks/useCountUp';
 import { usePalette } from '../../hooks/usePalette';
 import { inExpoGo } from '../../lib/expoGo';
 import { noXpNote, resultHeadline, rideLabels } from '../../lib/rideView';
@@ -24,6 +25,7 @@ export function TripResult({ result, onDone, onPlan }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { entry, facts, ridden, newBadges, level, sample } = result;
+  const xp = useCountUp(entry.points, newBadges.length > 0 || level !== undefined);
   const note = noXpNote(entry, sample);
   const badges = BADGES.filter((b) => newBadges.includes(b.id)).map((b) => b.name);
   const map = ResultMap && ridden.length > 0;
@@ -33,18 +35,16 @@ export function TripResult({ result, onDone, onPlan }: Props) {
       {map ? <StatusBar style="dark" /> : null}
       {map ? <View style={styles.map}><ResultMap ridden={ridden} top={insets.top} /></View> : null}
       <ScrollView style={styles.fill} contentContainerStyle={[styles.content, !map && { paddingTop: insets.top + 24 }]}>
-        <View style={styles.top}>
-          <Text accessibilityRole="header" style={[styles.headline, { color: p.ink }]}>{resultHeadline(entry)}</Text>
-          {entry.points > 0 ? (
-            <Text
-              condensed
-              accessibilityLabel={sample ? `Would have earned ${entry.points} XP` : `Earned ${entry.points} XP`}
-              style={[styles.xp, sample ? { color: p.ink, backgroundColor: p.panel } : styles.earned]}
-            >
-              +{entry.points} XP
-            </Text>
-          ) : null}
-        </View>
+        <Text accessibilityRole="header" style={[styles.headline, { color: p.ink }]}>{resultHeadline(entry)}</Text>
+        {entry.points > 0 ? (
+          <Text
+            condensed
+            accessibilityLabel={sample ? `Would have earned ${entry.points} XP` : `Earned ${entry.points} XP`}
+            style={[styles.xp, { color: p.ink }]}
+          >
+            +{xp} XP
+          </Text>
+        ) : null}
         {note ? <Text style={[styles.note, { color: p.mute }]}>{note}</Text> : null}
 
         <View style={[styles.facts, { borderTopColor: p.line }]}>
@@ -91,12 +91,10 @@ function Value({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  map: { height: '42%' },
+  map: { height: '44%' },
   content: { padding: 20, paddingTop: 24 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  headline: { flex: 1, fontSize: 29, lineHeight: 34, fontWeight: '700' },
-  xp: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 4, overflow: 'hidden', fontSize: 38, lineHeight: 50 },
-  earned: { color: theme.onAccent, backgroundColor: theme.accent },
+  headline: { fontSize: 24, lineHeight: 28, fontWeight: '700' },
+  xp: { marginTop: 4, fontSize: 60, lineHeight: 64, fontVariant: ['tabular-nums'] },
   note: { marginTop: 10, fontSize: 16, lineHeight: 21 },
   facts: { marginTop: 18, borderTopWidth: 1 },
   fact: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, minHeight: 49, paddingVertical: 10, borderBottomWidth: 1 },

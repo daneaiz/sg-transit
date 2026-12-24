@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-nat
 import { theme } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import type { TimelineStop } from '../../lib/rideView';
+import { Icon } from '../ui/Icons';
 import { Text } from '../ui/Text';
 
 type Props = {
@@ -15,7 +16,7 @@ type Props = {
   earning?: boolean;
 };
 
-/** The current leg's stops: reached ones in yellow, new ones marked, scrolled to where the rider is. */
+/** The current leg's stops: reached ones in yellow and ticked, new ones marked, scrolled to where the rider is. */
 export function StopTimeline({ stops, color, riding = false, earning = true }: Props) {
   const p = usePalette();
   const scroll = useRef<ScrollViewInstance>(null);
@@ -31,7 +32,7 @@ export function StopTimeline({ stops, color, riding = false, earning = true }: P
     <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.content}>
       {stops.map((s, i) => {
         const reached = riding && (s.passed || s.current);
-        const label = reached && earning ? 'Lit' : s.isNew ? 'New' : null;
+        const lit = reached && earning;
         return (
           <View
             key={i}
@@ -47,7 +48,7 @@ export function StopTimeline({ stops, color, riding = false, earning = true }: P
               <View
                 style={[
                   styles.dot,
-                  { borderColor: reached || s.current ? p.ink : p.mute, backgroundColor: reached && earning ? theme.accent : p.bg },
+                  { borderColor: reached || s.current ? p.ink : p.mute, backgroundColor: lit ? theme.accent : p.bg },
                 ]}
               />
             </View>
@@ -57,7 +58,12 @@ export function StopTimeline({ stops, color, riding = false, earning = true }: P
             >
               {s.name}
             </Text>
-            {label ? <Text style={[styles.label, { color: s.current ? p.ink : p.mute }]}>{label}</Text> : null}
+            {lit ? (
+              <View accessible accessibilityLabel={`Lit, ${s.code}`} style={styles.lit}>
+                <Icon name="check" size={18} color={theme.done} />
+                <Text style={[styles.label, { color: p.mute }]}>{s.code}</Text>
+              </View>
+            ) : s.isNew ? <Text style={[styles.label, { color: p.mute }]}>New</Text> : null}
           </View>
         );
       })}
@@ -76,5 +82,6 @@ const styles = StyleSheet.create({
   below: { position: 'absolute', bottom: 0, height: ROW / 2, width: 3 },
   dot: { width: 15, height: 15, borderRadius: 7.5, borderWidth: 3 },
   name: { flex: 1, fontSize: 17 },
-  label: { fontSize: 15, fontWeight: '500' },
+  lit: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  label: { fontSize: 15, fontWeight: '500', fontVariant: ['tabular-nums'] },
 });

@@ -156,7 +156,7 @@ export function rideButtons(t: ActiveTrip, now: number): { canNext: boolean; sho
   };
 }
 
-export type TimelineStop = { name: string; passed: boolean; current: boolean; isNew: boolean };
+export type TimelineStop = { /** The bus stop's number or the station's code. */ code: string; name: string; passed: boolean; current: boolean; isNew: boolean };
 
 /** The current leg's stops. New: not yet collected, counted once per leg; the boarding stop earns nothing. */
 export function timelineStops(t: ActiveTrip, c: Collection): TimelineStop[] {
@@ -169,7 +169,7 @@ export function timelineStops(t: ActiveTrip, c: Collection): TimelineStop[] {
       isNew = i > 0 && !known.has(key);
       known.add(key);
     }
-    return { name: stop.name, passed: i < s.reached, current: i === s.reached, isNew };
+    return { code: stop.code, name: stop.name, passed: i < s.reached, current: i === s.reached, isNew };
   });
 }
 

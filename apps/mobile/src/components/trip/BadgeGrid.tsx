@@ -8,9 +8,9 @@ import { BusIcon, Icon, RoadIcon, TrainIcon } from '../ui/Icons';
 import { Text } from '../ui/Text';
 
 /** Every badge, three to a row: yellow once earned. A tap says how to earn it. */
-export function BadgeGrid({ collection: c }: { collection: Collection }) {
+export function BadgeGrid({ collection: c, first }: { collection: Collection; /** The id of a badge to open at once. */ first?: string }) {
   const p = usePalette();
-  const [open, setOpen] = useState<Badge | null>(null);
+  const [open, setOpen] = useState<Badge | null>(() => BADGES.find((b) => b.id === first) ?? null);
   const close = useCallback(() => setOpen(null), []);
   return (
     <View style={styles.grid}>
@@ -63,15 +63,21 @@ function BadgeDrawer({ badge: b, collection: c, onClose }: { badge: Badge; colle
   );
 }
 
-function BadgeIcon({ id, earned, size }: { id: string; earned: boolean; size: number }) {
+/** A badge's round picture, yellow once earned. */
+export function BadgeIcon({ id, earned = false, plain, size }: {
+  id: string; earned?: boolean; size: number;
+  /** Dark on white, to stand on yellow. */
+  plain?: boolean;
+}) {
   const p = usePalette();
-  const color = earned ? theme.onAccent : p.mute;
+  const color = earned || plain ? theme.onAccent : p.mute;
   const drawn = { color, size: size * 0.42 };
   return (
     <View
       style={[
         styles.icon,
         { width: size, height: size, borderRadius: size / 2, borderColor: p.edge },
+        plain && { borderColor: theme.onAccent, backgroundColor: '#ffffff' },
         earned && { borderColor: theme.onAccent, backgroundColor: theme.accent },
       ]}
     >

@@ -26,6 +26,7 @@ import { Icon } from '../ui/Icons';
 import { LegPlate } from '../ui/Plate';
 import { Text } from '../ui/Text';
 import { Time } from '../ui/Time';
+import { BoardButton } from './BoardButton';
 import { LocationBanner } from './LocationBanner';
 import { StopTimeline } from './StopTimeline';
 import { Toast } from './Toast';
@@ -186,7 +187,7 @@ export function RideView() {
         <View style={styles.headerTop}>
           {leg.mode === 'walk'
             ? <Text style={[styles.towards, { color: p.mute }]}>{legLabel(leg)}</Text>
-            : <LegPlate leg={leg} />}
+            : <LegPlate leg={leg} size={leg.mode === 'mrt' ? 'medium' : 'big'} />}
           {leg.mode === 'walk' ? null : (
             <Text style={[styles.towards, { color: p.mute }]} numberOfLines={1}>to {leg.towards}</Text>
           )}
@@ -209,6 +210,7 @@ export function RideView() {
         {menu ? (
           <View style={[styles.menu, { backgroundColor: p.card, borderColor: p.line }]}>
             <MenuItem label="Bus times" onPress={() => { setMenu(false); router.push('/bus-times'); }} />
+            <MenuItem label="My Stops" onPress={() => { setMenu(false); router.push('/my-stops'); }} />
             <MenuItem label="Stats" onPress={() => { setMenu(false); router.push('/stats'); }} />
             {/* A ride with no destination has its own buttons to end it. */}
             {ride ? null : <MenuItem label="End trip here" onPress={() => { setMenu(false); endHere(); }} />}
@@ -251,10 +253,13 @@ export function RideView() {
           : null}
         {summary.boardText !== null ? (
           <>
-            <Button label={summary.boardText} disabled={!summary.boardEnabled} onPress={board} />
-            {!summary.boardEnabled && granted ? (
-              <Text style={[styles.hint, { color: p.mute }]}>{boardHint(leg)}</Text>
-            ) : null}
+            <BoardButton
+              key={trip.leg}
+              label={summary.boardText}
+              ready={summary.boardEnabled}
+              hint={!summary.boardEnabled && granted ? boardHint(leg) : null}
+              onPress={board}
+            />
             {ride ? <Button plain label="Cancel ride" onPress={endHere} /> : null}
           </>
         ) : null}
@@ -263,7 +268,7 @@ export function RideView() {
             {ride ? (
               <>
                 <Button label={finding ? 'Finding your stop…' : 'I got off'} disabled={finding} onPress={endHere} />
-                <Text style={[styles.hint, { color: p.mute }]}>You can lock your phone. Open the app when you get off.</Text>
+                <Text style={[styles.hint, styles.lock, { color: p.mute }]}>You can lock your phone. Open the app when you get off.</Text>
               </>
             ) : null}
             {buttons.showMyStop ? (
@@ -292,7 +297,7 @@ function BoardTime({ service, code }: { service: string; code: string }) {
   const now = useNow();
   const row = data && mergeServices(data.services, stopServices[code]).find((r) => r.service === service);
   const label = row?.operating ? row.next.map((b) => etaLabel(b.eta, now)).find((l) => l !== null) : undefined;
-  return label ? <Time strong label={label} old={timesGrey(now, lastSuccess, error)} /> : null;
+  return label ? <Time strong big label={label} old={timesGrey(now, lastSuccess, error)} /> : null;
 }
 
 function MenuItem({ label, onPress }: { label: string; onPress(): void }) {
@@ -309,11 +314,11 @@ const styles = StyleSheet.create({
   toastLayer: { height: 0, zIndex: 3, elevation: 3 },
   header: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 12, zIndex: 2 },
   headerTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 24 },
-  towards: { flex: 1, fontSize: 16 },
-  next: { marginTop: 2, fontSize: 28, lineHeight: 34, fontWeight: '700' },
-  nextLabel: { fontSize: 16 },
-  soFar: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 28 },
+  towards: { flex: 1, fontSize: 18 },
+  next: { marginTop: 2, fontSize: 32, lineHeight: 38, fontWeight: '700' },
+  nextLabel: { fontSize: 18 },
+  soFar: { fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
   menuButton: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   menu: {
     position: 'absolute', top: 50, right: 16, minWidth: 170, paddingVertical: 4, borderWidth: 1, borderRadius: theme.radius,
@@ -327,5 +332,6 @@ const styles = StyleSheet.create({
   timelineWithMap: { flex: 2 },
   actions: { paddingHorizontal: 20, paddingTop: 10 },
   hint: { marginTop: 8, textAlign: 'center', fontSize: 15 },
+  lock: { fontSize: 14 },
   noPoints: { marginTop: 0, marginBottom: 10 },
 });

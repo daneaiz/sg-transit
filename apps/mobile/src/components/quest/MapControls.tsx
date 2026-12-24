@@ -5,6 +5,7 @@ import { openSettings } from '../../lib/openSettings';
 import type { LocationState } from '../../lib/tripLocation';
 import { Icon } from '../ui/Icons';
 import { MapButton, MapButtons } from '../ui/MapButton';
+import { MapCredit } from '../ui/MapCredit';
 import { Text } from '../ui/Text';
 
 const NOTE_MS = 5000;
@@ -18,7 +19,7 @@ type Props = {
   onIsland(): void;
 };
 
-/** The map's buttons. With location off, "Near me" is greyed, and a tap asks to turn it on. */
+/** The map's buttons. With location off, "Near me" is greyed, and a bar below says how to turn it on. */
 export function MapControls({ me, location, onLocate, onNear, onIsland }: Props) {
   const [finding, setFinding] = useState(false);
   const [lost, setLost] = useState(false);
@@ -39,6 +40,7 @@ export function MapControls({ me, location, onLocate, onNear, onIsland }: Props)
 
   const near = async () => {
     if (me) return onNear(me);
+    if (location === 'denied') return openSettings();
     if (finding) return;
     setLost(false);
     setFinding(true);
@@ -49,43 +51,54 @@ export function MapControls({ me, location, onLocate, onNear, onIsland }: Props)
     else setLost(true);
   };
 
+  const note = off ? 'Turn on location to see where you are.' : lost && !me ? "Can't find you right now. Try again." : null;
+  const lift = note ? BAR : 0;
   return (
-    <View pointerEvents="box-none" style={styles.controls}>
-      {lost && !me ? (
-        <Pressable
-          onPress={() => {
-            if (off) openSettings();
-          }}
-          accessibilityRole="button"
-          accessibilityLiveRegion="polite"
-          style={styles.note}
-        >
-          <Text style={styles.noteText}>
-            {off ? 'Turn on location to see where you are.' : "Can't find you right now. Try again."}
-          </Text>
-          {off ? <Text style={styles.noteAction}>Open Settings</Text> : null}
-        </Pressable>
+    <>
+      <MapCredit bottom={SHEET + 6 + lift} />
+      <View pointerEvents="box-none" style={[styles.controls, { bottom: (note ? SHEET + 16 : SHEET + 12) + lift }]}>
+        <MapButtons>
+          <MapButton label={off ? 'Near me. Location is off' : 'Near me'} faint={off} onPress={() => void near()}>
+            {finding ? <ActivityIndicator color={theme.map.ink} /> : <Icon name="crosshair" color={theme.map.ink} />}
+          </MapButton>
+          <MapButton label="Whole island" under onPress={onIsland}>
+            <Icon name="maximize" size={20} color={theme.map.ink} />
+          </MapButton>
+        </MapButtons>
+      </View>
+      {note ? (
+        <View accessibilityLiveRegion="polite" style={styles.bar}>
+          <Text style={styles.note} numberOfLines={1} adjustsFontSizeToFit>{note}</Text>
+          {off ? (
+            <Pressable
+              onPress={() => void near()}
+              accessibilityRole="button"
+              style={styles.action}
+            >
+              <Text style={styles.actionText}>{location === 'ask' ? 'Allow' : 'Open Settings'}</Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
-      <MapButtons>
-        <MapButton label={off ? 'Near me. Location is off' : 'Near me'} faint={off} onPress={() => void near()}>
-          {finding ? <ActivityIndicator color={theme.map.ink} /> : <Icon name="crosshair" color={theme.map.ink} />}
-        </MapButton>
-        <MapButton label="Whole island" under onPress={onIsland}>
-          <Icon name="maximize" size={20} color={theme.map.ink} />
-        </MapButton>
-      </MapButtons>
-    </View>
+    </>
   );
 }
 
+/** How far the sheet below, with its rounded top, covers the map. */
+const SHEET = 16;
+/** What shows of the bar above the sheet. */
+const BAR = 48;
+
 const l = theme.light;
 const styles = StyleSheet.create({
-  // Clear of the sheet's rounded top, which covers the map's last few points.
-  controls: { position: 'absolute', right: 16, bottom: 28, flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  note: {
-    width: 236, gap: 10, paddingHorizontal: 14, paddingVertical: 12, borderRadius: theme.radius,
-    backgroundColor: l.bg, boxShadow: `0 1px 0 ${l.edge}`,
+  controls: { position: 'absolute', right: 16 },
+  // Edge to edge, and on behind the sheet's rounded top.
+  bar: {
+    position: 'absolute', left: 0, right: 0, bottom: 0, height: BAR + SHEET, paddingHorizontal: 16, paddingBottom: SHEET,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    borderTopLeftRadius: 16, borderTopRightRadius: 16, backgroundColor: l.mute,
   },
-  noteText: { color: l.ink, fontSize: 15, lineHeight: 20 },
-  noteAction: { alignSelf: 'flex-start', color: l.ink, fontSize: 15, fontWeight: '700', borderBottomWidth: 1.5, borderBottomColor: l.ink },
+  note: { flexShrink: 1, color: '#ffffff', fontSize: 15, lineHeight: 20 },
+  action: { minHeight: 44, justifyContent: 'center' },
+  actionText: { color: '#ffffff', fontSize: 15, fontWeight: '700' },
 });

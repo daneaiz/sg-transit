@@ -7,7 +7,6 @@ import { ISLAND, islandPadding, lineMapStyle, linesGeoJSON, litPairs, pointsGeoJ
 import { LINE_LOOK, LIT_STATION } from '../../lib/mapLayers';
 import { PAIRS } from '../../lib/network';
 import type { LocationState } from '../../lib/tripLocation';
-import { MapCredit } from '../ui/MapCredit';
 import { MapControls } from './MapControls';
 import { Stations, Streets } from './Network';
 
@@ -122,7 +121,6 @@ export default function QuestMap({ lit, stations, me, lastPlace, top, location, 
           </GeoJSONSource>
         </Map>
       ) : null}
-      <MapCredit bottom={22} />
       <MapControls me={me} location={location} onLocate={onLocate} onNear={nearMe} onIsland={wholeIsland} />
     </View>
   );

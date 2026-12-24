@@ -5,6 +5,7 @@ import { findStop, findRoute, mergeServices, stopServices, stops, theme, type Se
 import { AlertBanner } from '../../components/AlertBanner';
 import { ServiceRow } from '../../components/ServiceRow';
 import { BackLink } from '../../components/ui/Button';
+import { BookmarkIcon } from '../../components/ui/Icons';
 import { Note } from '../../components/ui/Note';
 import { Text } from '../../components/ui/Text';
 import { useArrivals } from '../../hooks/useArrivals';
@@ -68,9 +69,9 @@ function StopScreen({ code }: { code: string }) {
             accessibilityRole="button"
             accessibilityLabel={saved ? 'Remove from My Stops' : 'Save to My Stops'}
             hitSlop={6}
-            style={styles.star}
+            style={styles.bookmark}
           >
-            <Text style={{ fontSize: 28, lineHeight: 34, color: p.ink }}>{saved ? '★' : '☆'}</Text>
+            <BookmarkIcon size={26} color={p.ink} filled={saved} />
           </Pressable>
         </View>
         {stop ? <Text style={[styles.where, { color: p.mute }]}>{stop.road}, stop {code}</Text> : null}
@@ -119,7 +120,7 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: 20 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { flex: 1, fontSize: 29, lineHeight: 34, fontWeight: '700' },
-  star: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  bookmark: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   where: { marginTop: 2, fontSize: 17 },
   rule: { height: 1, marginTop: 14 },
   failed: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, paddingLeft: 14, borderRadius: theme.radius },

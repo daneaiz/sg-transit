@@ -53,7 +53,7 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
     const key = seenKey(leg, s);
     const isNew = i > 0 && !known.has(key);
     known.add(key);
-    return { name: s.name, passed: false, current: i === 0, isNew };
+    return { code: s.code, name: s.name, passed: false, current: i === 0, isNew };
   });
 
   const { points } = rideReward(plan, collection);

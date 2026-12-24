@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BusesPanel } from './BusesPanel';
+import { MyStopsPanel } from './MyStopsPanel';
 import { QuestHome } from './quest/QuestHome';
 import { StatsPanel } from './StatsPanel';
 import { TabBar, type Tab } from './TabBar';
@@ -20,6 +21,9 @@ export function HomeScreen() {
   const [waited, setWaited] = useState(false);
   const [tab, setTab] = useState<Tab>('quest');
   const [planning, setPlanning] = useState(false);
+  // Badges the last trip earned, shown over the map for a moment once back on it.
+  const [earned, setEarned] = useState<string[]>([]);
+  const [badge, setBadge] = useState<string>();
   const insets = useSafeAreaInsets();
 
   // Don't flash the quest while a saved trip may still be loading, but never wait forever.
@@ -45,6 +49,12 @@ export function HomeScreen() {
     return () => sub.remove();
   }, [planning]);
 
+  const choose = (next: Tab) => {
+    setTab(next);
+    setEarned([]);
+    setBadge(undefined);
+  };
+
   if (!ready && !waited) {
     return (
       <View style={[styles.center, { backgroundColor: p.bg }]}>
@@ -58,7 +68,11 @@ export function HomeScreen() {
     return (
       <TripResult
         result={lastResult}
-        onDone={dismissResult}
+        onDone={() => {
+          setEarned(lastResult.newBadges);
+          setTab('quest');
+          dismissResult();
+        }}
         onPlan={() => {
           setPlanning(true);
           dismissResult();
@@ -72,19 +86,35 @@ export function HomeScreen() {
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
       <View style={styles.fill}>
-        {tab === 'quest' ? <QuestHome collection={collection} onPlan={() => setPlanning(true)} /> : null}
+        {tab === 'quest' ? (
+          <QuestHome
+            collection={collection}
+            onPlan={() => setPlanning(true)}
+            earned={earned}
+            onEarned={() => {
+              choose('me');
+              setBadge(earned[0]);
+            }}
+            onEarnedGone={() => setEarned([])}
+          />
+        ) : null}
         {tab === 'buses' ? (
           <View style={[styles.fill, { paddingTop: insets.top + 12 }]}>
             <BusesPanel onSample={() => void startSample(Date.now())} />
           </View>
         ) : null}
+        {tab === 'saved' ? (
+          <View style={[styles.fill, { paddingTop: insets.top + 12 }]}>
+            <MyStopsPanel />
+          </View>
+        ) : null}
         {tab === 'me' ? (
           <View style={[styles.fill, { paddingTop: insets.top + 12 }]}>
-            <StatsPanel />
+            <StatsPanel badge={badge} />
           </View>
         ) : null}
       </View>
-      <TabBar tab={tab} onChange={setTab} />
+      <TabBar tab={tab} onChange={choose} />
     </View>
   );
 }

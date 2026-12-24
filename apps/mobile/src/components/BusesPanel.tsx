@@ -11,7 +11,7 @@ import { Field, StopResults } from './trip/Planner';
 import { Icon } from './ui/Icons';
 import { Text } from './ui/Text';
 
-/** Find a stop, or see the ones nearby, on the map and saved. */
+/** Find a stop, or see the ones nearby, and on the map. */
 export function BusesPanel({ onSample }: { /** Offers the sample trip. Left out during a trip. */ onSample?(): void }) {
   const p = usePalette();
   const { device, locate, state, request } = useDeviceLocation();

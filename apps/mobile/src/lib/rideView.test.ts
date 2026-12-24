@@ -105,14 +105,15 @@ describe('boardHint and advanceLabel', () => {
 
 describe('timelineStops', () => {
   it('dims passed stops and tags new ones, counting a repeated stop once', () => {
+    const codeOf = (name: string) => bus.stops.find((s) => s.name === name)!.code;
     const loop: TripLeg = { ...bus, stops: [...bus.stops.slice(0, 3), { ...bus.stops[1], km: 3 }] };
     const c: Collection = { ...emptyCollection(), seen: ['bus:02002'] };
     const t = run(start(c, loop), { type: 'board', at: T0, evidence: 'moving' }, { type: 'devAdvance' });
     expect(timelineStops(t, c)).toEqual([
-      { name: 'A', passed: true, current: false, isNew: false },
-      { name: 'B', passed: false, current: true, isNew: true },
-      { name: 'C', passed: false, current: false, isNew: false },
-      { name: 'B', passed: false, current: false, isNew: false },
+      { code: codeOf('A'), name: 'A', passed: true, current: false, isNew: false },
+      { code: codeOf('B'), name: 'B', passed: false, current: true, isNew: true },
+      { code: codeOf('C'), name: 'C', passed: false, current: false, isNew: false },
+      { code: codeOf('B'), name: 'B', passed: false, current: false, isNew: false },
     ]);
   });
 

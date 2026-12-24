@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { ComponentProps, ComponentType } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { distanceKm, findStop, inSingapore, nearestStops, stops, type Point } from '@transport/shared';
-import { useFavourites } from '../hooks/useFavourites';
+import { findStop, inSingapore, nearestStops, stops, type Point } from '@transport/shared';
 import { usePalette } from '../hooks/usePalette';
 import { inExpoGo } from '../lib/expoGo';
 import { openSettings } from '../lib/openSettings';
-import { savedEntries } from '../lib/saved';
 import { getStopsView, setStopsView, type StopsView } from '../lib/stopsView';
 import type { LocationState } from '../lib/tripLocation';
 import { StopCard } from './StopCard';
@@ -26,7 +24,6 @@ const NEAR_MANY = 10;
 const VIEWS: { key: StopsView; label: string }[] = [
   { key: 'nearby', label: 'Nearby' },
   { key: 'map', label: 'Map' },
-  { key: 'saved', label: 'My Stops' },
 ];
 
 type Props = {
@@ -39,7 +36,7 @@ type Props = {
   refreshToken: number;
 };
 
-/** Tabs of bus stops: Nearby, Map and My Stops. */
+/** Tabs of bus stops: Nearby and Map. */
 export function StopSections({ from, location, onAllow, refreshToken }: Props) {
   const p = usePalette();
   const [view, setShown] = useState(getStopsView);
@@ -67,26 +64,8 @@ export function StopSections({ from, location, onAllow, refreshToken }: Props) {
       {/* Only the chosen view is mounted, so the others stop polling. */}
       {view === 'nearby' ? <Nearby from={from} location={location} onAllow={onAllow} refreshToken={refreshToken} /> : null}
       {view === 'map' ? <MapView refreshToken={refreshToken} /> : null}
-      {view === 'saved' ? <Saved from={from} refreshToken={refreshToken} /> : null}
     </View>
   );
-}
-
-function Saved({ from, refreshToken }: { from: Point | null | undefined; refreshToken: number }) {
-  const { codes } = useFavourites();
-  const saved = useMemo(() => savedEntries(codes, stops), [codes]);
-  if (saved.length === 0) {
-    return <Note title="No stops saved yet" text="Open a stop and tap the star, or pin a bus, to keep it here." />;
-  }
-  return saved.map((e) => (
-    <StopCard
-      key={e.code}
-      code={e.code}
-      stop={e.stop}
-      km={from && e.stop && inSingapore(from) ? distanceKm(from, e.stop) : undefined}
-      refreshToken={refreshToken}
-    />
-  ));
 }
 
 function Nearby({ from, location, onAllow, refreshToken }: Props) {

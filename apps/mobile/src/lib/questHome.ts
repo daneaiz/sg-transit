@@ -1,7 +1,7 @@
 import { BADGES, levelOf, minutesUntil, stations, type Collection, type ServiceRow, type Station } from '@transport/shared';
 
-/** Reads as one line, "1 more trip to earn Regular": the lead, then the name in bold. */
-export type Goal = { lead: string; name: string };
+/** Reads as one line, "1 more trip to earn the Regular badge": the lead, the name in bold, then the rest. */
+export type Goal = { lead: string; name: string; rest?: string };
 
 const plural = (n: number, noun: string) => `${n} more ${noun}${n === 1 ? '' : 's'}`;
 // As for badges: trips that earned no points do not count.
@@ -14,7 +14,7 @@ export function nextGoal(c: Collection): Goal {
   const left = BADGES.filter((b) => !c.badges.includes(b.id));
   const goal = (id: string, todo?: string) => {
     const badge = BADGES.find((b) => b.id === id)!;
-    return { lead: `${todo ?? badge.how} to earn`, name: badge.name };
+    return { lead: `${todo ?? badge.how} to earn the`, name: badge.name, rest: 'badge' };
   };
   if (left.some((b) => b.id === 'first')) return goal('first');
   const counted = [
@@ -26,6 +26,23 @@ export function nextGoal(c: Collection): Goal {
   if (left.length > 0) return goal(left[0].id);
   const { level, toNext } = levelOf(c.points);
   return { lead: `${toNext} XP more to reach`, name: `Level ${level + 1}` };
+}
+
+const DID: Record<string, string> = {
+  first: 'You finished your first trip.',
+  explore: 'You collected 25 stops and stations.',
+  line: 'You rode an MRT line.',
+  both: 'You finished a trip using both a bus and the MRT.',
+  km50: 'You rode 50 km in total.',
+  regular: 'You finished 5 trips.',
+};
+
+/** What to say about badges just earned; null when there are none. */
+export function badgeNews(ids: string[]): { title: string; text: string } | null {
+  const earned = BADGES.filter((b) => ids.includes(b.id));
+  if (earned.length === 0) return null;
+  if (earned.length === 1) return { title: `${earned[0].name} badge earned`, text: DID[earned[0].id] ?? earned[0].how };
+  return { title: `${earned.length} badges earned`, text: earned.map((b) => b.name).join(', ') };
 }
 
 /** How far along a badge that takes counting is; null for one earned in a single step. */

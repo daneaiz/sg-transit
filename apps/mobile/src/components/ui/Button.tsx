@@ -1,7 +1,6 @@
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { theme } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import { Icon } from './Icons';
 import { Text } from './Text';
@@ -55,10 +54,10 @@ export function BackLink({ label, onPress }: { label: string; onPress(): void })
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 18, borderRadius: theme.radius },
+  button: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 18, borderRadius: 999 },
   plain: { minHeight: 48 },
   small: { minHeight: 44, alignSelf: 'flex-start' },
-  withIcon: { justifyContent: 'flex-start' },
+  withIcon: { justifyContent: 'flex-start', paddingHorizontal: 24 },
   label: { fontSize: 19, fontWeight: '600' },
   smallLabel: { fontSize: 17 },
   // The arrow's own margin lines it up with the text below.

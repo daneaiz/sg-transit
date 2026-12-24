@@ -9,7 +9,7 @@ import { Note } from './ui/Note';
 import { Text } from './ui/Text';
 
 /** Level, badges and trip log. */
-export function StatsPanel() {
+export function StatsPanel({ badge }: { /** The id of a badge to open at once. */ badge?: string }) {
   const p = usePalette();
   const { ready, collection: c } = useQuest();
   const insets = useSafeAreaInsets();
@@ -54,7 +54,7 @@ export function StatsPanel() {
           </View>
 
           <Text accessibilityRole="header" style={[styles.heading, styles.badges, { color: p.ink }]}>Badges</Text>
-          <BadgeGrid collection={c} />
+          <BadgeGrid collection={c} first={badge} />
           <Text accessibilityRole="header" style={[styles.heading, styles.log, { color: p.ink }]}>Trip log</Text>
         </View>
       }

@@ -1,23 +1,34 @@
-import { emptyCollection, type Collection, type ServiceRow, type TripLogEntry } from '@transport/shared';
-import { badgeProgress, litStations, litStops, nextGoal, sideQuests, type NearStop } from './questHome';
+import { BADGES, emptyCollection, type Collection, type ServiceRow, type TripLogEntry } from '@transport/shared';
+import { badgeNews, badgeProgress, litStations, litStops, nextGoal, sideQuests, type NearStop } from './questHome';
 
 const trip = (finished = true): TripLogEntry => ({ at: 0, to: '', legs: [], km: 1, points: 1, finished, noPoints: false });
 const some = (over: Partial<Collection>): Collection => ({ ...emptyCollection(), badges: ['first'], ...over });
 
 describe('nextGoal', () => {
   it('starts with a first trip', () =>
-    expect(nextGoal(emptyCollection())).toEqual({ lead: 'Finish a trip to earn', name: 'First trip' }));
+    expect(nextGoal(emptyCollection())).toEqual({ lead: 'Finish a trip to earn the', name: 'First trip', rest: 'badge' }));
   it('picks the badge that is closest', () => {
     const seen = Array.from({ length: 18 }, (_, i) => `bus:${i}`);
-    expect(nextGoal(some({ seen, km: 5, trips: [trip()] }))).toEqual({ lead: '7 more stops to earn', name: 'Explorer' });
+    expect(nextGoal(some({ seen, km: 5, trips: [trip()] }))).toEqual({ lead: '7 more stops to earn the', name: 'Explorer', rest: 'badge' });
     expect(nextGoal(some({ seen, trips: [trip(), trip(), trip(), trip()] })))
-      .toEqual({ lead: '1 more trip to earn', name: 'Regular' });
+      .toEqual({ lead: '1 more trip to earn the', name: 'Regular', rest: 'badge' });
   });
   it('skips earned badges, then turns to levels', () => {
     expect(nextGoal(some({ badges: ['first', 'explore', 'km50', 'regular', 'line'] })).name).toBe('Bus and train');
     expect(nextGoal(some({ badges: ['first', 'explore', 'km50', 'regular', 'line', 'both'], points: 460 })))
       .toEqual({ lead: '140 XP more to reach', name: 'Level 3' });
   });
+});
+
+describe('badgeNews', () => {
+  it('names one badge and what earned it', () =>
+    expect(badgeNews(['regular'])).toEqual({ title: 'Regular badge earned', text: 'You finished 5 trips.' }));
+  it('lists several', () =>
+    expect(badgeNews(['line', 'first'])).toEqual({ title: '2 badges earned', text: 'First trip, Line rider' }));
+  it('has words of its own for every badge', () => {
+    for (const b of BADGES) expect(badgeNews([b.id])!.text).toMatch(/^You /);
+  });
+  it('says nothing without one', () => expect(badgeNews([])).toBeNull());
 });
 
 describe('badgeProgress', () => {

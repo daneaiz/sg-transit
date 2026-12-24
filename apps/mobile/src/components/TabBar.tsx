@@ -4,11 +4,12 @@ import { usePalette } from '../hooks/usePalette';
 import { BusIcon, Icon } from './ui/Icons';
 import { Text } from './ui/Text';
 
-export type Tab = 'quest' | 'buses' | 'me';
+export type Tab = 'quest' | 'buses' | 'saved' | 'me';
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'quest', label: 'Quest' },
   { key: 'buses', label: 'Buses' },
+  { key: 'saved', label: 'My Stops' },
   { key: 'me', label: 'Me' },
 ];
 
@@ -32,6 +33,7 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange(tab: Tab): void }
           >
             {key === 'quest' ? <Icon name="flag" color={color} /> : null}
             {key === 'buses' ? <BusIcon color={color} /> : null}
+            {key === 'saved' ? <Icon name="bookmark" color={color} /> : null}
             {key === 'me' ? <Icon name="user" color={color} /> : null}
             <Text style={[styles.label, { color, fontWeight: key === tab ? '700' : '500' }]}>{label}</Text>
           </Pressable>
