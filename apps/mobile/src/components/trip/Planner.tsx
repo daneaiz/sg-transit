@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatKm, inSingapore, nearestStops, planReward, stops, theme } from '@transport/shared';
 import type { BusStop, Collection, PlaceResult, Point, TripPlan } from '@transport/shared';
 import { api } from '../../api';
@@ -13,7 +14,7 @@ import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
 import { AlertBanner } from '../AlertBanner';
 import { NoticeBanner } from '../NoticeBanner';
 import { Appear, Reveal } from '../ui/Appear';
-import { BackLink, Button } from '../ui/Button';
+import { Button } from '../ui/Button';
 import { Fold } from '../ui/Fold';
 import { BusIcon, Icon } from '../ui/Icons';
 import { Note } from '../ui/Note';
@@ -49,6 +50,7 @@ const placeName = (pl: PlaceResult) => calmCase(pl.building || pl.address);
 
 export function Planner({ collection, onStart, onClose }: Props) {
   const p = usePalette();
+  const insets = useSafeAreaInsets();
   const { device, state, request } = useDeviceLocation();
   const address = useAddress(device);
   // Where to start, when it is not where the phone is.
@@ -206,7 +208,17 @@ export function Planner({ collection, onStart, onClose }: Props) {
         {cards ? <View style={[styles.fill, { backgroundColor: p.page }]} /> : null}
       </Reveal>
       <View style={{ paddingHorizontal: edge }}>
-        <BackLink label="Quest" onPress={onClose} />
+        <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
+          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Start a quest</Text>
+          <Press
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            style={[styles.close, { backgroundColor: cards ? p.card : p.panel }]}
+          >
+            <Icon name="x" size={22} color={p.ink} />
+          </Press>
+        </View>
         <View style={[styles.box, cards ? { backgroundColor: p.card, boxShadow: `0 1px 0 ${p.edge}` } : { backgroundColor: p.panel }]}>
           <WayArrow length={(startHeight + endHeight) / 2 + RULE - DOT - 2 * ARROW_GAP} top={BOX_PAD + (startHeight + DOT) / 2 + ARROW_GAP} />
           <View style={styles.line} onLayout={(e) => setStartHeight(e.nativeEvent.layout.height)}>
@@ -483,6 +495,9 @@ function PlaceResults({ query, onPick }: { query: string; onPick(pl: PlaceResult
 }
 
 const styles = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 12 },
+  title: { flexShrink: 1, fontSize: 32, lineHeight: 38, fontWeight: '700' },
+  close: { width: 44, height: 44, marginVertical: -3, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   fill: { flex: 1 },
   box: { marginTop: 4, paddingHorizontal: 16, paddingVertical: BOX_PAD, borderRadius: 10 },
   line: { flexDirection: 'row', alignItems: 'center', minHeight: LINE, gap: 14 },

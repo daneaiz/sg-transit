@@ -18,8 +18,7 @@ export type HomeStage = 'loading' | 'home' | 'planner' | 'ride' | 'result';
 
 export function homeMove(from: HomeStage, to: HomeStage): Move {
   if (from === 'loading') return 'fade';
-  if (to === 'planner') return 'push';
-  if (to === 'home') return from === 'planner' ? 'pop' : 'sink';
-  if (to === 'ride') return 'rise';
+  if (to === 'home') return 'sink';
+  if (to === 'planner' || to === 'ride') return 'rise';
   return 'fade';
 }
