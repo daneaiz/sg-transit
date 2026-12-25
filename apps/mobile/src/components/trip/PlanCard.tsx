@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { planReward, type Collection, type TripPlan } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import { boardAt, legLabel, newOnTheWay } from '../../lib/tripPlanner';
+import { Icon } from '../ui/Icons';
 import { LegPlate } from '../ui/Plate';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
@@ -30,9 +31,14 @@ export function PlanCard({ plan, collection, onPress }: Props) {
       {fresh ? <Text style={[styles.soft, { color: p.mute }]}>{fresh}</Text> : null}
       {board ? <Text style={[styles.board, { color: p.ink }]}>{board}</Text> : null}
       <View style={styles.legs}>
-        {plan.legs.map((leg, i) => (leg.mode === 'walk'
-          ? <Text key={i} style={[styles.soft, { color: p.mute }]}>{legLabel(leg)}</Text>
-          : <LegPlate key={i} leg={leg} size="small" />
+        {plan.legs.map((leg, i) => (
+          // The arrow stays with the step before it, so no row starts with one.
+          <View key={i} style={styles.leg}>
+            {leg.mode === 'walk'
+              ? <Text style={[styles.soft, { color: p.mute }]}>{legLabel(leg)}</Text>
+              : <LegPlate leg={leg} size="small" />}
+            {i < plan.legs.length - 1 ? <Icon name="chevron-right" size={16} color={p.mute} /> : null}
+          </View>
         ))}
       </View>
     </Press>
@@ -46,5 +52,6 @@ const styles = StyleSheet.create({
   xp: { fontSize: 18, fontWeight: '700' },
   soft: { fontSize: 15 },
   board: { marginTop: 10, fontSize: 15, fontWeight: '600' },
-  legs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 8, marginTop: 8 },
+  legs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 8, marginTop: 8 },
+  leg: { flexDirection: 'row', alignItems: 'center', gap: 6 },
 });
