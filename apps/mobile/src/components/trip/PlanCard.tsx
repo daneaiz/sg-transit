@@ -37,7 +37,9 @@ export function PlanCard({ plan, collection, onPress }: Props) {
             {leg.mode === 'walk'
               ? <Text style={[styles.soft, { color: p.mute }]}>{legLabel(leg)}</Text>
               : <LegPlate leg={leg} size="small" />}
-            {i < plan.legs.length - 1 ? <Icon name="chevron-right" size={16} color={p.mute} /> : null}
+            {i < plan.legs.length - 1 ? (
+              <View style={styles.arrow}><Icon name="chevron-right" size={12} color={p.mute} /></View>
+            ) : null}
           </View>
         ))}
       </View>
@@ -54,4 +56,5 @@ const styles = StyleSheet.create({
   board: { marginTop: 10, fontSize: 15, fontWeight: '600' },
   legs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 8, marginTop: 8 },
   leg: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  arrow: { opacity: 0.6 },
 });
