@@ -26,6 +26,7 @@ import { Press } from '../ui/Press';
 import { LevelBar } from '../ui/Progress';
 import { Text } from '../ui/Text';
 import { EarnedNews } from './EarnedNews';
+import { Liner } from './Liner';
 import { SideQuests } from './SideQuests';
 import type { QuestMapProps } from './QuestMap';
 
@@ -125,7 +126,7 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
       <View style={[styles.sheet, { backgroundColor: p.bg }]}>
         <AlertBanner />
         <NoticeBanner />
-        <Button label="Where to?" icon="search" onPress={onPlan} />
+        <Button label="Where to?" icon="search" onPress={onPlan} after={<Liner />} />
         <Press
           onPress={() => setDrawer(true)}
           accessibilityRole="button"

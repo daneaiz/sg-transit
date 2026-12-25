@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@transport/shared';
@@ -17,9 +17,11 @@ type Props = {
   small?: boolean;
   /** Puts the label on the left, after this icon, in a squarer button that looks like a search field. */
   icon?: ComponentProps<typeof Icon>['name'];
+  /** Decoration after the label. Not read out. */
+  after?: ReactNode;
 };
 
-export function Button({ label, onPress, disabled, plain, small, icon }: Props) {
+export function Button({ label, onPress, disabled, plain, small, icon, after }: Props) {
   const p = usePalette();
   const ink = disabled ? p.mute : plain ? p.ink : p.onButton;
   return (
@@ -28,6 +30,7 @@ export function Button({ label, onPress, disabled, plain, small, icon }: Props) 
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       style={[
         styles.button,
@@ -38,6 +41,7 @@ export function Button({ label, onPress, disabled, plain, small, icon }: Props) 
     >
       {icon ? <Icon name={icon} color={ink} /> : null}
       <Text style={[styles.label, (plain || small) && styles.smallLabel, { color: ink }]}>{label}</Text>
+      {after}
     </Press>
   );
 }
