@@ -169,7 +169,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
       );
     }
     if (!place && toQuery.trim()) return <PlaceResults query={toQuery} onPick={pickPlace} />;
-    if (!place) return <Note text="Where are we off to? 👀 Type a place or bus stop." />;
+    if (!place) return <Note text="Light up stops and stations along the way. How many can you get? ✨" />;
     if (choosingStart) return <Note text="Choose where to start from." />;
     if (search.status === 'error') {
       return (
