@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/onemap/trip/route";
-import { decodePolyline, parseTripPlans, tripPlans } from "@/lib/onemap";
+import { decodePolyline, parseTripPlans, planTrips } from "@/lib/onemap";
 import fixture from "./fixtures/onemap-trip.json";
 
 const copy = () => structuredClone(fixture) as any;
@@ -146,7 +146,7 @@ describe("OneMap trip requests", () => {
   it("asks for 3 itineraries leaving now, in Singapore time", async () => {
     const f = vi.fn().mockResolvedValue(json(fixture));
     vi.stubGlobal("fetch", f);
-    await tripPlans({ lat: 1.31, lng: 103.9 }, { lat: 1.35, lng: 103.94 }, new Date("2026-12-31T17:05:09Z"));
+    await planTrips({ lat: 1.31, lng: 103.9 }, { lat: 1.35, lng: 103.94 }, new Date("2026-12-31T17:05:09Z"));
     const q = new URL(f.mock.calls[0][0]).searchParams;
     expect(Object.fromEntries(q)).toEqual({
       start: "1.31,103.9",
@@ -170,7 +170,7 @@ describe("OneMap trip requests", () => {
   });
 
   it("returns plans with cache headers", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(fixture)));
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => json(fixture)));
     const r = await GET(req(OK));
     expect(r.status).toBe(200);
     expect(r.headers.get("cache-control")).toBe("public, s-maxage=60, stale-while-revalidate=60");

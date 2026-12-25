@@ -71,24 +71,32 @@ function morningCommute() {
   return { date: oneMapDate(sg), time: "08:30:00" };
 }
 
-/** Fetches OneMap public transport itineraries leaving at the given Singapore date and time. */
-async function itineraries(from, to, { date, time }, count) {
+/** Asks OneMap's routing service for a way between two points. */
+async function routing(from, to, params, signal) {
   const token = await getToken();
   const url = new URL(`${BASE}/public/routingsvc/route`);
   url.search = new URLSearchParams({
     start: `${from.lat},${from.lng}`,
     end: `${to.lat},${to.lng}`,
+    ...params,
+  }).toString();
+  const res = await fetch(url, { headers: { Authorization: token }, signal });
+  if (res.status === 401 || res.status === 403) cached = null;
+  if (!res.ok) throw new Error(`OneMap route failed (${res.status})`);
+  return res.json();
+}
+
+/** Fetches OneMap public transport itineraries leaving at the given Singapore date and time. OneMap gives 3 at most. */
+async function itineraries(from, to, { date, time }, count, { mode = "TRANSIT", signal } = {}) {
+  const json = await routing(from, to, {
     routeType: "pt",
     date,
     time,
-    mode: "TRANSIT",
+    mode,
     maxWalkDistance: "1000",
     numItineraries: String(count),
-  }).toString();
-  const res = await fetch(url, { headers: { Authorization: token } });
-  if (res.status === 401 || res.status === 403) cached = null;
-  if (!res.ok) throw new Error(`OneMap route failed (${res.status})`);
-  return (await res.json()).plan?.itineraries ?? [];
+  }, signal);
+  return json.plan?.itineraries ?? [];
 }
 
 // "MACPHERSON MRT STATION" → "MacPherson"; bus stop names are kept as given, in title case.
@@ -256,16 +264,45 @@ export function parseTripPlans(json) {
 }
 
 /**
- * Up to 3 ways to make a trip by public transport, leaving now.
+ * Up to 3 ways to make a trip by public transport, leaving at the given time.
  * @param {{ lat: number, lng: number }} from
  * @param {{ lat: number, lng: number }} to
- * @param {Date} [now]
+ * @param {Date} when
+ * @param {{ mode?: "TRANSIT" | "BUS", signal?: AbortSignal }} [options]
  */
-export async function tripPlans(from, to, now = new Date()) {
-  const sg = toSingapore(now.getTime());
+export async function planTrips(from, to, when, options) {
+  const sg = toSingapore(when.getTime());
   const time = `${pad(sg.getUTCHours())}:${pad(sg.getUTCMinutes())}:${pad(sg.getUTCSeconds())}`;
-  const found = await itineraries(from, to, { date: oneMapDate(sg), time }, 3);
+  const found = await itineraries(from, to, { date: oneMapDate(sg), time }, 3, options);
   return parseTripPlans({ plan: { itineraries: found } });
+}
+
+// The pace OneMap's own trip plans walk at. Its walking routes go faster.
+const WALK_METRES_PER_SECOND = 1.2;
+
+/**
+ * The way on foot between two named places, as a leg of a trip.
+ * @param {{ name: string, code?: string, lat: number, lng: number }} from
+ * @param {{ name: string, code?: string, lat: number, lng: number }} to
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<import("@transport/shared").TripLeg>}
+ */
+export async function walkingLeg(from, to, signal) {
+  const json = await routing(from, to, { routeType: "walk" }, signal);
+  const distance = json.route_summary?.total_distance;
+  const line = decodePolyline(json.route_geometry ?? "");
+  if (!Number.isFinite(distance) || line.length < 2) throw new Error("OneMap found no way to walk");
+  const km = distance / 1000;
+  const stop = (p, along) => ({ code: p.code ?? "", name: p.name, lat: p.lat, lng: p.lng, km: along });
+  return {
+    mode: "walk",
+    service: "",
+    towards: to.name,
+    minutes: wholeMinutes(distance / WALK_METRES_PER_SECOND),
+    km,
+    line,
+    stops: [stop(from, 0), stop(to, km)],
+  };
 }
 
 const KEEP = new Set(["MRT", "LRT", "NUS", "SMU", "ITE", "CBD", "HDB", "PLQ", "MBFC", "OUE", "SGH", "NTU"]);

@@ -54,9 +54,9 @@ describe('offerablePlans', () => {
     expect(offerablePlans([plan(leg('walk', '')), bus, plan(), mrt])).toEqual([bus, mrt]);
   });
 
-  it('keeps at most three, counted after dropping', () => {
+  it('keeps at most eight, counted after dropping', () => {
     const p = plan(leg('bus', '1'));
-    expect(offerablePlans([plan(leg('walk', '')), p, p, p, p])).toHaveLength(3);
+    expect(offerablePlans([plan(leg('walk', '')), ...Array(9).fill(p)])).toHaveLength(8);
   });
 });
 

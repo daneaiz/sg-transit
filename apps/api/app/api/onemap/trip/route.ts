@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { tripPlans } from "@/lib/onemap";
+import { tripPlans } from "@/lib/trips";
 
 // Public transport trip plans leaving now, with every stop and the route lines.
 //   GET /api/onemap/trip?from=1.3145,103.9100&to=1.3540,103.9430

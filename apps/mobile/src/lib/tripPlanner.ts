@@ -2,7 +2,7 @@ import { distanceKm, type Point, type TripLeg, type TripPlan } from '@transport/
 
 export { lineColor } from '@transport/shared';
 
-const MAX_PLANS = 3;
+const MAX_PLANS = 8;
 
 export function legLabel(leg: TripLeg): string {
   if (leg.mode === 'bus') return `Bus ${leg.service}`;
