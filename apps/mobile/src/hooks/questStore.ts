@@ -1,5 +1,5 @@
 import {
-  applyLeg, closeTrip, emptyCollection, levelOf, startTrip, tripStep,
+  applyLeg, catchUp, closeTrip, emptyCollection, levelOf, startTrip, tripStep,
   type ActiveTrip, type Collection, type TripEffect, type TripEvent, type TripLogEntry, type TripPlan,
 } from '@transport/shared';
 import { resultFacts, riddenParts, type ResultFacts } from '../lib/rideView';
@@ -15,7 +15,7 @@ const BACKUP_KEYS: Record<string, string> = {
 };
 
 /**
- * What the trip just closed earned. newBadges: ids of the badges this close earned.
+ * What the trip just closed earned. newBadges: the keys of the badge levels this close earned.
  * ridden: the parts of the trip ridden, for the map. level: the new level, when this trip reached one.
  * sample: a sample trip, whose earnings were shown but never saved.
  */
@@ -53,7 +53,7 @@ export function createQuestStore(storage: KeyValueStorage) {
       ([rawCollection, rawTrip]) => {
         const c = parse<Collection>(rawCollection);
         trip = parse<ActiveTrip>(rawTrip);
-        collection = c ?? emptyCollection();
+        collection = c ? catchUp(c) : emptyCollection();
         // Something is saved but this version cannot read it (corrupt, or another version): keep a copy.
         if (!c && rawCollection !== null && rawCollection !== 'null') backups.set(COLLECTION_KEY, rawCollection);
         if (!trip && rawTrip !== null && rawTrip !== 'null') backups.set(TRIP_KEY, rawTrip);

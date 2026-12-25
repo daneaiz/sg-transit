@@ -48,7 +48,7 @@ export function BusesPanel({ onSample }: { /** Starts the sample trip. */ onSamp
             <StopSections from={device} location={state} onAllow={() => void request()} refreshToken={token} />
             <Press onPress={onSample} accessibilityRole="button" style={styles.sample}>
               <Text style={[styles.sampleText, { color: p.ink }]}>Try a sample trip</Text>
-              <Text style={{ color: p.mute, fontSize: 15 }}>A pretend 2-minute ride. Saves no XP.</Text>
+              <Text style={{ color: p.mute, fontSize: 15 }}>A pretend 2-minute ride. No XP, no traffic jams.</Text>
             </Press>
           </>
         )}

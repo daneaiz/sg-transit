@@ -317,12 +317,12 @@ describe('noXpNote', () => {
   const entry = { at: 1, to: 'Home', legs: ['bus:154'], km: 3, points: 50, finished: true, noPoints: false };
   it('says why XP was not saved', () => {
     expect(noXpNote(entry)).toBeNull();
-    expect(noXpNote(entry, true)).toContain('sample trip');
+    expect(noXpNote(entry, true)).toContain('pretend ride');
     expect(noXpNote({ ...entry, noPoints: true, points: 0 })).toBe('Location was off, so this trip earned no XP.');
     expect(noXpNote({ ...entry, noPoints: true })).toContain('part of the trip');
   });
   it('reassures a rider who ended early', () =>
-    expect(noXpNote({ ...entry, finished: false })).toBe('You keep the XP for the part you rode.'));
+    expect(noXpNote({ ...entry, finished: false })).toBe('Changed your mind? It happens. You keep the XP for the part you rode.'));
 });
 
 describe('passedLines', () => {

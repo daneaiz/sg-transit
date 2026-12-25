@@ -28,7 +28,7 @@ export function MyStopsPanel() {
       <ScrollView style={styles.fill} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
         {saved.length === 0 ? (
           <View style={styles.empty}>
-            <Note boxed title="No stops saved yet" text="Open a stop and tap the bookmark, or pin a bus, to keep it here." />
+            <Note boxed title="No stops saved yet" text="So much space, so few stops. Open a stop and tap the bookmark, or pin a bus, to keep it here." />
           </View>
         ) : saved.map((e) => (
           <StopCard

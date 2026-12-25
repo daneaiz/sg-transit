@@ -1,8 +1,9 @@
-import { BADGES, emptyCollection, type Collection, type ServiceRow, type TripLogEntry } from '@transport/shared';
-import { badgeNews, badgeProgress, earnedNews, litStations, litStops, nextGoal, shortCount, sideQuests, type NearStop, sideQuestNotes } from './questHome';
+import { BADGES, badgeKey, catchUp, emptyCollection, type Collection, type ServiceRow, type TripLogEntry } from '@transport/shared';
+import { badgeNews, earnedNews, litStations, litStops, nextGoal, shortCount, sideQuests, type NearStop, sideQuestNotes } from './questHome';
 
 const trip = (finished = true): TripLogEntry => ({ at: 0, to: '', legs: [], km: 1, points: 1, finished, noPoints: false });
-const some = (over: Partial<Collection>): Collection => ({ ...emptyCollection(), badges: ['first'], ...over });
+const some = (over: Partial<Collection>): Collection =>
+  catchUp({ ...emptyCollection(), badges: ['first'], ...over, totals: undefined });
 
 describe('nextGoal', () => {
   it('starts with a first trip', () =>
@@ -13,21 +14,23 @@ describe('nextGoal', () => {
     expect(nextGoal(some({ seen, trips: [trip(), trip(), trip(), trip()] })))
       .toEqual({ lead: '1 more trip to earn the', name: 'Regular', rest: 'badge' });
   });
-  it('skips earned badges, then turns to levels', () => {
-    expect(nextGoal(some({ badges: ['first', 'explore', 'km50', 'regular', 'line'] })).name).toBe('Bus and train');
-    expect(nextGoal(some({ badges: ['first', 'explore', 'km50', 'regular', 'line', 'both'], points: 460 })))
-      .toEqual({ lead: '140 XP more to reach', name: 'Level 3' });
+  it('names the level once a badge has been earned', () => {
+    const seen = Array.from({ length: 90 }, (_, i) => `bus:${i}`);
+    expect(nextGoal(some({ seen }))).toEqual({ lead: '10 more stops to reach', name: 'Explorer', rest: 'level 2' });
+  });
+  it('turns to XP levels once every badge is earned', () => {
+    const badges = BADGES.flatMap((b) => b.levels.map((_, i) => badgeKey(b.id, i + 1)));
+    expect(nextGoal(some({ badges, points: 460 }))).toEqual({ lead: '140 XP more to reach', name: 'Level 3' });
   });
 });
 
 describe('badgeNews', () => {
-  it('names one badge and what earned it', () =>
-    expect(badgeNews(['regular'])).toEqual({ title: 'Regular badge earned', text: 'You finished 5 trips.' }));
+  it('names one badge and cheers', () =>
+    expect(badgeNews(['regular'])).toEqual({ title: 'Regular badge earned', text: '5 trips! Bus uncles know you now 😎' }));
+  it('gives the highest level only', () =>
+    expect(badgeNews(['line', 'line:2'])?.title).toBe('Line rider level 2 earned'));
   it('lists several', () =>
     expect(badgeNews(['line', 'first'])).toEqual({ title: '2 badges earned', text: 'First trip, Line rider' }));
-  it('has words of its own for every badge', () => {
-    for (const b of BADGES) expect(badgeNews([b.id])!.text).toMatch(/^You /);
-  });
   it('says nothing without one', () => expect(badgeNews([])).toBeNull());
 });
 
@@ -41,14 +44,6 @@ describe('earnedNews', () => {
   it('is the badge message without a new level', () =>
     expect(earnedNews({ badges: ['regular'] }, 90)).toEqual(badgeNews(['regular'])));
   it('says nothing without either', () => expect(earnedNews({ badges: [] }, 90)).toBeNull());
-});
-
-describe('badgeProgress', () => {
-  it('counts towards a badge', () =>
-    expect(badgeProgress('km50', some({ km: 31.4 }))).toEqual({ share: 31.4 / 50, text: '31.4 km done, 18.6 km to go' }));
-  it('leaves out trips that earned nothing', () =>
-    expect(badgeProgress('regular', some({ trips: [trip(), trip(false)] }))?.text).toBe('1 done, 4 to go'));
-  it('has none for a badge earned in one step', () => expect(badgeProgress('line', some({}))).toBeNull());
 });
 
 it('litStops keeps bus stops only', () => {
@@ -86,7 +81,7 @@ describe('sideQuestNotes', () => {
   it('tells no new buses from not knowing', () => {
     expect(sideQuestNotes(base).side).toBe('None nearby');
     expect(sideQuestNotes({ ...base, unavailable: true })).toEqual({
-      side: "Can't check buses right now", empty: "Can't check buses right now. Try again in a few minutes.",
+      side: "Can't check buses right now", empty: "Can't check buses right now. It's not you, it's us. Try again in a few minutes.",
     });
   });
   it('counts, looks and asks for location as before', () => {

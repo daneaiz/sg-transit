@@ -29,7 +29,7 @@ export function SideQuests({ quests, onClose, emptyNote }: Props) {
         <>
           <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Side quests</Text>
           <Text style={[styles.soft, { color: p.mute }]}>
-            Buses nearby you&apos;ve never taken. Ride one and get off anywhere.
+            Bored and nothing better to do? 🥱 Ride buses you&apos;ve never taken and get off anywhere.
           </Text>
         </>
       }

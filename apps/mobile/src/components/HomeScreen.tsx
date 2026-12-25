@@ -12,6 +12,7 @@ import { TripResult } from './trip/TripResult';
 import { Stage } from './ui/Stage';
 import { usePalette } from '../hooks/usePalette';
 import { useQuest } from '../hooks/useQuest';
+import { earnedBadges } from '../lib/badges';
 import { homeMove, type HomeStage } from '../lib/motion';
 import type { Earned } from '../lib/questHome';
 
@@ -76,7 +77,7 @@ export function HomeScreen() {
           onEarned={() => {
             choose('me');
             // A new level is at the top of Me, so no badge is opened over it.
-            if (earned?.level === undefined) setBadge(earned?.badges[0]);
+            if (earned?.level === undefined) setBadge(earnedBadges(earned?.badges ?? [])[0]?.badge.id);
           }}
           onEarnedGone={() => setEarned(null)}
         />

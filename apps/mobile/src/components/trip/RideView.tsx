@@ -304,7 +304,7 @@ export function RideView() {
             {ride ? (
               <>
                 <Button label={finding ? 'Finding your stop…' : 'I got off'} disabled={finding} onPress={endHere} />
-                <Text style={[styles.hint, styles.lock, { color: p.mute }]}>You can lock your phone. Open the app when you get off.</Text>
+                <Text style={[styles.hint, styles.lock, { color: p.mute }]}>Lock your phone, enjoy the view, tap when you get off.</Text>
               </>
             ) : null}
             {buttons.showMyStop ? (

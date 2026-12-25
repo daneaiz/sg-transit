@@ -218,7 +218,7 @@ describe('questStore', () => {
     expect(result.facts.firstRides).toEqual(['bus:155', 'bus:7']);
     expect(result.ridden).toHaveLength(2);
     expect(result.level).toBeUndefined();
-    expect(result.newBadges).toEqual(['first']);
+    expect(result.newBadges).toEqual(['first', 'quick']);
 
     const restarted = createQuestStore(s);
     await restarted.load();
@@ -229,6 +229,17 @@ describe('questStore', () => {
     store.dismissResult();
     expect(store.getLastResult()).toBeNull();
     expect(listener).toHaveBeenCalled();
+  });
+
+  it('brings a collection saved before badges had levels up to date, without calling its badges new', async () => {
+    const { totals: _, ...old } = emptyCollection();
+    const past = { at: T0, to: 'Home', legs: ['bus:1'], km: 12, points: 1, finished: true, noPoints: false };
+    const s = fakeStorage({ [COLLECTION]: JSON.stringify({ ...old, points: 42, badges: ['first'], trips: Array(6).fill(past) }) });
+    const store = await riding(s, ONE);
+    expect(store.getCollection()).toMatchObject({ points: 42, badges: expect.arrayContaining(['first', 'regular', 'haul']) });
+    await store.dispatch({ type: 'myStop', now: LATER });
+    expect(store.getCollection().totals.finished).toBe(7);
+    expect(store.getLastResult()!.newBadges).not.toContain('regular');
   });
 
   it('says when a trip reached a new level', async () => {

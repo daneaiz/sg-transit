@@ -80,7 +80,7 @@ export function StatsPanel({ badge }: { /** The id of a badge to open at once. *
         </View>
       }
       ListEmptyComponent={
-        <Text style={[styles.empty, { color: p.mute }]}>No trips yet. Finished trips show here, kept on this phone only.</Text>
+        <Text style={[styles.empty, { color: p.mute }]}>No trips yet. The bus is waiting 🚌 Finished trips show here, kept on this phone only.</Text>
       }
       ListFooterComponent={
         c.trips.length > 0 ? <Text style={[styles.footer, { color: p.mute }]}>Kept on this phone only.</Text> : undefined

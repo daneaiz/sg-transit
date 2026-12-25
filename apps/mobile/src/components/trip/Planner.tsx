@@ -137,12 +137,12 @@ export function Planner({ collection, onStart, onClose }: Props) {
           ) : null}
           {fromQuery.trim() ? <PlaceResults query={fromQuery} onPick={pickStart} />
             : device && inSingapore(device) ? <NearbyStarts from={device} onPick={pickStart} />
-              : <Note text="Type the place or bus stop you're starting from." />}
+              : <Note text="Starting from where? Type a place or bus stop." />}
         </>
       );
     }
     if (!place && toQuery.trim()) return <PlaceResults query={toQuery} onPick={pickPlace} />;
-    if (!place) return <Note text="Type a place or a bus stop to see the trips you can take." />;
+    if (!place) return <Note text="Where are we off to? 👀 Type a place or bus stop." />;
     if (choosingStart) return <Note text="Choose where to start from." />;
     if (search.status === 'error') {
       return (
@@ -152,7 +152,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
       );
     }
     if (search.status !== 'done') return search.status === 'searching' ? <Note text="Finding trips…" /> : null;
-    if (search.plans.length === 0) return <Note boxed title="No trips found" text="Try a nearby place." />;
+    if (search.plans.length === 0) return <Note boxed title="No trips found" text="That one's got us stumped 🤔 Try a nearby place." />;
     return (
       <View style={styles.cards}>
         {search.plans.map((plan, i) => (

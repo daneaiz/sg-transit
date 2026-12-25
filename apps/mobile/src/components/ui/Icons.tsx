@@ -42,22 +42,6 @@ export function TrainIcon({ size = 22, color }: Drawn) {
   );
 }
 
-/** A road going off into the distance. */
-export function RoadIcon({ size = 22, color }: Drawn) {
-  const u = size / 24;
-  const edge = { position: 'absolute' as const, top: 3 * u, width: 2 * u, height: 18 * u, borderRadius: u, backgroundColor: color };
-  const dash = { position: 'absolute' as const, left: 11 * u, width: 2 * u, height: 3.5 * u, backgroundColor: color };
-  return (
-    <View style={{ width: size, height: size }}>
-      <View style={[edge, { left: 6.5 * u, transform: [{ rotate: '9deg' }] }]} />
-      <View style={[edge, { right: 6.5 * u, transform: [{ rotate: '-9deg' }] }]} />
-      <View style={[dash, { top: 4 * u }]} />
-      <View style={[dash, { top: 10.2 * u }]} />
-      <View style={[dash, { top: 16.5 * u }]} />
-    </View>
-  );
-}
-
 /** A bus from the side: one deck or two; a bendy bus is longer, with a joint. */
 export function DeckIcon({ type, color }: { type: NextBus['type']; color: string }) {
   const line = { height: 1.5, backgroundColor: color };

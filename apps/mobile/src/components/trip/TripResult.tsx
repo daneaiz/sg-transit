@@ -2,10 +2,10 @@ import type { ComponentType, ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { BADGES } from '@transport/shared';
 import type { TripResultData } from '../../hooks/questStore';
 import { useCountUp } from '../../hooks/useCountUp';
 import { usePalette } from '../../hooks/usePalette';
+import { badgeTitle, earnedBadges } from '../../lib/badges';
 import { inExpoGo } from '../../lib/expoGo';
 import { noXpNote, resultHeadline, rideLabels } from '../../lib/rideView';
 import { Appear } from '../ui/Appear';
@@ -13,6 +13,7 @@ import { Button } from '../ui/Button';
 import { LineTag, Plate } from '../ui/Plate';
 import { Text } from '../ui/Text';
 import type { ResultMapProps } from './ResultMap';
+import { Sticker } from './Sticker';
 
 const ResultMap: ComponentType<ResultMapProps> | null = inExpoGo
   ? null
@@ -28,7 +29,6 @@ export function TripResult({ result, onDone, onPlan }: Props) {
   const { entry, facts, ridden, newBadges, level, sample } = result;
   const xp = useCountUp(entry.points, newBadges.length > 0 || level !== undefined);
   const note = noXpNote(entry, sample);
-  const badges = BADGES.filter((b) => newBadges.includes(b.id)).map((b) => b.name);
   const map = ResultMap && ridden.length > 0;
   const early = !entry.finished && !entry.ride && !sample;
   return (
@@ -60,9 +60,9 @@ export function TripResult({ result, onDone, onPlan }: Props) {
               </View>
             </Fact>
           ) : null}
-          {badges.length > 0 ? (
-            <Fact label={badges.length === 1 ? 'Badge earned' : 'Badges earned'}><Value>{badges.join(', ')}</Value></Fact>
-          ) : null}
+          {earnedBadges(newBadges).map(({ badge, level: at }) => (
+            <Fact key={badge.id} label={badgeTitle(badge, at)}><Sticker id={badge.id} level={at} size={64} /></Fact>
+          ))}
           {level ? <Fact label="Level"><Value>{level.from} to {level.to}</Value></Fact> : null}
           {facts.km > 0 ? <Fact label="Distance"><Value>{facts.km.toFixed(1)} km</Value></Fact> : null}
         </Appear>
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   note: { marginTop: 10, fontSize: 16, lineHeight: 21 },
   facts: { marginTop: 18, borderTopWidth: 1 },
   fact: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, minHeight: 49, paddingVertical: 10, borderBottomWidth: 1 },
-  label: { fontSize: 17 },
+  label: { flexShrink: 1, fontSize: 17 },
   value: { flexShrink: 1, fontSize: 17, fontWeight: '700', textAlign: 'right' },
   plates: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 },
   actions: { paddingHorizontal: 20, paddingTop: 8 },

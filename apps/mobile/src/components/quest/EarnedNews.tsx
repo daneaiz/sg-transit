@@ -4,7 +4,8 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { theme } from '@transport/shared';
 import { MOVE_MS, SETTLE } from '../../lib/motion';
 import { earnedNews, type Earned } from '../../lib/questHome';
-import { BadgeIcon } from '../trip/BadgeGrid';
+import { earnedBadges } from '../../lib/badges';
+import { Sticker } from '../trip/Sticker';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 
@@ -33,11 +34,12 @@ export function EarnedNews({ earned, points, onPress, onGone }: Props) {
 
   const news = earnedNews(earned, points);
   if (!news) return null;
+  const [top] = earnedBadges(earned.badges);
   const drop = shown.interpolate({ inputRange: [0, 1], outputRange: [still ? 0 : -24, 0] });
   return (
     <Animated.View style={{ opacity: shown, transform: [{ translateY: drop }] }}>
       <Press sinks onPress={onPress} accessibilityRole="button" accessibilityLiveRegion="polite" style={styles.news}>
-        {earned.level === undefined ? <BadgeIcon id={earned.badges[0]} size={46} plain /> : (
+        {earned.level === undefined ? <Sticker id={top.badge.id} level={top.level} size={60} /> : (
           <View style={styles.level}><Text style={styles.levelText}>{earned.level}</Text></View>
         )}
         <View style={styles.words}>

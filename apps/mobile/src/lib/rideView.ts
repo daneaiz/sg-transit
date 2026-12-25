@@ -141,7 +141,7 @@ export function wayNotice(
 
 export const advanceLabel = (leg: TripLeg) => `I'm at the next ${leg.mode === 'bus' ? 'stop' : 'station'}`;
 
-export const UNDERGROUND_NOTE = 'Underground, so your position is a guess based on time since you boarded.';
+export const UNDERGROUND_NOTE = "No GPS down here, so we're guessing where you are from the time you boarded.";
 
 /** Which ride buttons apply now: the same rules the trip machine uses. */
 export function rideButtons(t: ActiveTrip, now: number): { canNext: boolean; showMyStop: boolean; riding: boolean } {
@@ -292,8 +292,8 @@ export function riddenParts(plan: TripPlan, effects: TripEffect[]): { line: Poin
 
 /** Why a trip's XP was not saved, or null when it was. */
 export function noXpNote(e: TripLogEntry, sample = false): string | null {
-  if (sample) return 'This was a sample trip, so no XP was saved.';
+  if (sample) return 'Just a pretend ride, so no XP was saved. The real ones count 😉';
   // Legs ridden before location went off keep their XP.
   if (e.noPoints) return e.points > 0 ? 'Location went off, so part of the trip earned no XP.' : 'Location was off, so this trip earned no XP.';
-  return !e.finished && !e.ride && e.points > 0 ? 'You keep the XP for the part you rode.' : null;
+  return !e.finished && !e.ride && e.points > 0 ? 'Changed your mind? It happens. You keep the XP for the part you rode.' : null;
 }
