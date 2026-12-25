@@ -7,6 +7,7 @@ type Stops = [zoom: number, value: number][];
 const byZoom = (...stops: Stops) => ['interpolate', ['linear'], ['zoom'], ...stops.flat()] as unknown as number;
 
 const round = { lineCap: 'round', lineJoin: 'round' } as const;
+const light = { circleColor: theme.accent, circleBlur: 1, circleOpacity: 0.75 } as const;
 
 export const lineLook = (m: MapColors) => ({
   /** Our bus lines, straight from stop to stop, until the real streets come in. */
@@ -21,6 +22,10 @@ export const lineLook = (m: MapColors) => ({
     circleColor: '#ffffff', circleStrokeColor: m.edge,
     circleRadius: byZoom([10.8, 0], [12, 2.8], [15, 5]), circleStrokeWidth: byZoom([10.8, 0], [12, 1.8], [15, 3]),
   },
+  /** Light around what is lit. Goes under its dots, and spills together where they are close. */
+  glow: { ...light, circleRadius: byZoom([10, 5], [12, 13], [14, 22], [16, 32]) },
+  /** The same for bigger things: stations, and stops on the thick line of a trip. */
+  bigGlow: { ...light, circleRadius: byZoom([10, 9], [12, 22], [14, 32], [16, 44]) },
   /** A stop collected, on the home map. */
   litDot: {
     circleColor: theme.accent, circleRadius: byZoom([10, 1.7], [12, 3.5], [14, 5.5], [16, 8]),

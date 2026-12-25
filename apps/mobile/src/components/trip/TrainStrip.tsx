@@ -4,6 +4,7 @@ import { theme, type TripLeg } from '@transport/shared';
 import { useMapLook } from '../../hooks/useMapLook';
 import { lineColor } from '../../lib/tripPlanner';
 import { stripWindow } from '../../lib/rideView';
+import { Glow } from '../ui/Glow';
 import { Text } from '../ui/Text';
 
 /** The stations around the train on a straight line, as above a train's doors. Stands in for the map underground. */
@@ -23,7 +24,10 @@ export function TrainStrip({ leg, km, reached }: { leg: TripLeg; km: number; rea
         <View style={[styles.line, { backgroundColor: lineColor(leg.service) }]} />
         {shown.map((s, i) => (
           <View key={from + i} style={styles.station}>
-            <View style={[styles.dot, { borderColor: theme.map.edge }, from + i <= reached && { backgroundColor: theme.accent }]} />
+            <View>
+              {from + i <= reached ? <Glow size={DOT} /> : null}
+              <View style={[styles.dot, { borderColor: theme.map.edge }, from + i <= reached && { backgroundColor: theme.accent }]} />
+            </View>
             <Text style={[styles.name, { color: colors.ink }, from + i === reached && styles.current]} numberOfLines={2}>{s.name}</Text>
           </View>
         ))}

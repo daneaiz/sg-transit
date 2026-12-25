@@ -4,6 +4,7 @@ import { theme } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import type { TimelineStop } from '../../lib/rideView';
 import { Appear, Pop } from '../ui/Appear';
+import { Glow } from '../ui/Glow';
 import { Icon } from '../ui/Icons';
 import { Text } from '../ui/Text';
 
@@ -47,6 +48,7 @@ export function StopTimeline({ stops, color, riding = false, earning = true }: P
               {i > 0 ? <View style={[styles.above, { backgroundColor: reached ? color : p.line }]} /> : null}
               {i < stops.length - 1 ? <View style={[styles.below, { backgroundColor: riding && s.passed ? color : p.line }]} /> : null}
               <Pop on={lit} by={1.7}>
+                {lit ? <Glow size={DOT} /> : null}
                 <View
                   style={[
                     styles.dot,
@@ -75,6 +77,7 @@ export function StopTimeline({ stops, color, riding = false, earning = true }: P
 }
 
 const ROW = 38;
+const DOT = 15;
 
 const styles = StyleSheet.create({
   list: { flex: 1 },
@@ -83,7 +86,7 @@ const styles = StyleSheet.create({
   rail: { width: 16, height: ROW, alignItems: 'center', justifyContent: 'center' },
   above: { position: 'absolute', top: 0, height: ROW / 2, width: 3 },
   below: { position: 'absolute', bottom: 0, height: ROW / 2, width: 3 },
-  dot: { width: 15, height: 15, borderRadius: 7.5, borderWidth: 3 },
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 3 },
   name: { flex: 1, fontSize: 17 },
   lit: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   label: { fontSize: 15, fontWeight: '500', fontVariant: ['tabular-nums'] },

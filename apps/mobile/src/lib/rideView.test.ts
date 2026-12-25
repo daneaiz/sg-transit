@@ -4,7 +4,7 @@ import {
 } from '@transport/shared';
 import { findingStop, resultHeadline,
   advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, followBearing, legBounds, noFixFallback,
-  noXpNote, passedLines, resultFacts, riddenParts, rideSummary, stripWindow, timelineStops, rideLabels, tripLinesGeoJSON, walkOver, wayNotice,
+  noXpNote, passedLines, resultFacts, riddenParts, rideSummary, stripWindow, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
 
 // Stops 1 km apart heading north from (1.30, 103.80).
@@ -332,6 +332,20 @@ describe('passedLines', () => {
     const [line] = passedLines(t, 1.5);
     expect(line).toHaveLength(3);
     expect(line[2].lat).toBeCloseTo(1.3 + 1.5 * KM_LAT);
+  });
+});
+
+describe('tripLit', () => {
+  const names = (t: ActiveTrip) => tripLit(t).map((s) => (s as TripStop).name);
+  it('has nothing before boarding, then each stop reached', () => {
+    const t = start(emptyCollection(), bus);
+    expect(names(t)).toEqual([]);
+    const on = run(t, { type: 'board', at: T0, evidence: 'moving' });
+    expect(names(on)).toEqual(['A']);
+    expect(names(run(on, { type: 'devAdvance' }))).toEqual(['A', 'B']);
+  });
+  it('lights nothing when location was off', () => {
+    expect(names(run(start(emptyCollection(), bus), { type: 'board', at: T0, evidence: 'none' }))).toEqual([]);
   });
 });
 

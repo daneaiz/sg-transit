@@ -18,7 +18,7 @@ import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
   advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, findingStop, followBearing, passedLines, rideButtons, rideSummary,
-  timelineStops, UNDERGROUND_NOTE, walkOver, wayNotice,
+  timelineStops, tripLit, UNDERGROUND_NOTE, walkOver, wayNotice,
 } from '../../lib/rideView';
 import { timesGrey } from '../../lib/stopView';
 import { legLabel } from '../../lib/tripPlanner';
@@ -168,6 +168,7 @@ export function RideView() {
   const riding = leg.mode !== 'walk' && status === 'riding';
   const waitingFor = leg.mode === 'bus' && status === 'waiting' && !sample ? leg.stops[0].code : undefined;
   const passed = passedLines(trip, km);
+  const lit = tripLit(trip);
 
   const other = way.leg === leg && (way.s.wrongSide || way.s.wrongWay) ? otherWay(leg) : null;
   const notice = other && wayNotice(leg, other.legs[0], way.s);
@@ -272,6 +273,7 @@ export function RideView() {
             marker={marker}
             bearing={followBearing(leg, km, fix, now)}
             passed={passed}
+            lit={lit}
             labels={labels}
           />
         </View>

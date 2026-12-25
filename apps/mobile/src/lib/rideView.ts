@@ -231,6 +231,15 @@ export function passedLines(t: ActiveTrip, km: number): Point[][] {
   });
 }
 
+/** The stops lit so far. A leg ridden without location lights none. */
+export function tripLit(t: ActiveTrip): Point[] {
+  return t.plan.legs.slice(0, t.leg + 1).flatMap((leg, i) => {
+    const s = t.legs[i];
+    const earns = s.award !== undefined || (s.status === 'riding' && !t.noPoints);
+    return isVehicle(leg) && earns ? leg.stops.slice(0, s.reached + 1) : [];
+  });
+}
+
 export function tripStopsGeoJSON(plan: TripPlan): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
     type: 'FeatureCollection',

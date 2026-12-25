@@ -109,7 +109,11 @@ function Board({ lit, stations, me, lastPlace, top, location, onLocate, map }: Q
             }
           />
           <Streets look={look} alone={ready && !finished} />
+          <GeoJSONSource id="station-light" data={trains}>
+            <Layer id="station-glow" type="circle" style={look.bigGlow} />
+          </GeoJSONSource>
           <GeoJSONSource id="lit-stops" data={collected}>
+            <Layer id="stop-glow" type="circle" style={look.glow} />
             <Layer id="lit-stop" type="circle" style={look.litDot} />
           </GeoJSONSource>
           <Stations look={look} />

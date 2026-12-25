@@ -7,7 +7,7 @@ import { useGlide } from '../../hooks/useGlide';
 import { useMapLoaded } from '../../hooks/useMapLoaded';
 import { useMapLook } from '../../hooks/useMapLook';
 import { usePalette } from '../../hooks/usePalette';
-import { linesGeoJSON } from '../../lib/mapData';
+import { linesGeoJSON, pointsGeoJSON } from '../../lib/mapData';
 import { legBounds, tripLinesGeoJSON, tripStopsGeoJSON } from '../../lib/rideView';
 import { Stations } from '../quest/Network';
 import { Icon } from '../ui/Icons';
@@ -26,6 +26,8 @@ export type TripMapProps = {
   bearing: number;
   /** What has been ridden so far. */
   passed: Point[][];
+  /** The stops lit so far. */
+  lit: Point[];
   labels: TripMapLabel[];
 };
 
@@ -43,7 +45,7 @@ export default function TripMap(props: TripMapProps) {
   return <Route key={map.mode} {...props} map={map} />;
 }
 
-function Route({ plan, legIndex, marker, bearing, passed, labels, map }: TripMapProps & { map: ReturnType<typeof useMapLook> }) {
+function Route({ plan, legIndex, marker, bearing, passed, lit, labels, map }: TripMapProps & { map: ReturnType<typeof useMapLook> }) {
   const p = usePalette();
   const { look, colors } = map;
   const camera = useRef<CameraRef>(null);
@@ -54,6 +56,7 @@ function Route({ plan, legIndex, marker, bearing, passed, labels, map }: TripMap
   const lines = useMemo(() => tripLinesGeoJSON(plan, colors), [plan, colors]);
   const dots = useMemo(() => tripStopsGeoJSON(plan), [plan]);
   const done = useMemo(() => linesGeoJSON(passed), [passed]);
+  const glow = useMemo(() => pointsGeoJSON(lit), [lit]);
   const leg = plan.legs[legIndex];
   const bounds = useMemo(() => legBounds(leg), [leg]);
 
@@ -98,6 +101,9 @@ function Route({ plan, legIndex, marker, bearing, passed, labels, map }: TripMap
       >
         <Camera ref={camera} initialViewState={{ bounds }} />
         <Stations look={look} />
+        <GeoJSONSource id="trip-glow" data={glow}>
+          <Layer id="glow" type="circle" style={look.glow} />
+        </GeoJSONSource>
         <GeoJSONSource id="trip-lines" data={lines}>
           <Layer
             id="trip-ride"
