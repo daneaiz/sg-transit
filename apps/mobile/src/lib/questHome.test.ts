@@ -36,9 +36,9 @@ describe('badgeNews', () => {
 
 describe('earnedNews', () => {
   it('says how far the next level is', () =>
-    expect(earnedNews({ badges: [], level: 5 }, 1215)).toEqual({ title: 'Level 5 reached', text: '285 XP to level 6.' }));
+    expect(earnedNews({ badges: [], level: 5 }, 1215)).toEqual({ title: 'Level 5 reached 🥳', text: '285 XP to level 6!' }));
   it('puts badges below a new level', () => {
-    expect(earnedNews({ badges: ['regular'], level: 5 }, 1215)).toEqual({ title: 'Level 5 reached', text: 'Regular sticker earned' });
+    expect(earnedNews({ badges: ['regular'], level: 5 }, 1215)).toEqual({ title: 'Level 5 reached 🥳', text: 'Regular sticker earned' });
     expect(earnedNews({ badges: ['line', 'first'], level: 2 }, 310)?.text).toBe('2 stickers earned');
   });
   it('is the badge message without a new level', () =>

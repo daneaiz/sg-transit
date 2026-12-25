@@ -8,13 +8,14 @@ import { earnedBadges } from '../../lib/badges';
 import { Sticker } from '../trip/Sticker';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
+import { Confetti } from './Confetti';
 
 /** Long enough to read, then it leaves by itself. */
 const STAY_MS = 7000;
 
 type Props = { earned: Earned; /** The XP held now. */ points: number; onPress(): void; onGone(): void };
 
-/** Says what level and badges the last trip earned, over the map. */
+/** Says what level and badges the last trip earned, over the map. A new level gets confetti. */
 export function EarnedNews({ earned, points, onPress, onGone }: Props) {
   const still = useReducedMotion();
   const [shown] = useState(() => new Animated.Value(0));
@@ -37,17 +38,20 @@ export function EarnedNews({ earned, points, onPress, onGone }: Props) {
   const [top] = earnedBadges(earned.badges);
   const drop = shown.interpolate({ inputRange: [0, 1], outputRange: [still ? 0 : -24, 0] });
   return (
-    <Animated.View style={{ opacity: shown, transform: [{ translateY: drop }] }}>
-      <Press sinks onPress={onPress} accessibilityRole="button" accessibilityLiveRegion="polite" style={styles.news}>
-        {earned.level === undefined ? <Sticker id={top.badge.id} level={top.level} size={60} /> : (
-          <View style={styles.level}><Text style={styles.levelText}>{earned.level}</Text></View>
-        )}
-        <View style={styles.words}>
-          <Text style={styles.title}>{news.title}</Text>
-          <Text style={styles.text}>{news.text}</Text>
-        </View>
-      </Press>
-    </Animated.View>
+    <View>
+      {earned.level !== undefined && !still ? <Confetti /> : null}
+      <Animated.View style={{ opacity: shown, transform: [{ translateY: drop }] }}>
+        <Press sinks onPress={onPress} accessibilityRole="button" accessibilityLiveRegion="polite" style={styles.news}>
+          {earned.level === undefined ? <Sticker id={top.badge.id} level={top.level} size={60} /> : (
+            <View style={styles.level}><Text style={styles.levelText}>{earned.level}</Text></View>
+          )}
+          <View style={styles.words}>
+            <Text style={styles.title}>{news.title}</Text>
+            <Text style={styles.text}>{news.text}</Text>
+          </View>
+        </Press>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -57,10 +61,9 @@ const styles = StyleSheet.create({
     borderRadius: 10, backgroundColor: theme.accent, boxShadow: `0 1px 0 ${theme.light.edge}`,
   },
   level: {
-    width: 46, height: 46, borderRadius: 23, borderWidth: 3, borderColor: theme.onAccent, backgroundColor: '#ffffff',
-    alignItems: 'center', justifyContent: 'center',
+    width: 46, height: 46, borderRadius: 23, backgroundColor: theme.onAccent, alignItems: 'center', justifyContent: 'center',
   },
-  levelText: { color: theme.onAccent, fontSize: 22, lineHeight: 26, fontWeight: '700' },
+  levelText: { color: '#ffffff', fontSize: 22, lineHeight: 26, fontWeight: '700' },
   words: { flex: 1, gap: 1 },
   title: { color: theme.onAccent, fontSize: 19, lineHeight: 23, fontWeight: '700' },
   text: { color: theme.onAccent, fontSize: 15, lineHeight: 20 },

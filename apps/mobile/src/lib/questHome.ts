@@ -38,8 +38,8 @@ export function earnedNews({ badges, level }: Earned, points: number): { title: 
   const badge = badgeNews(badges);
   if (level === undefined) return badge;
   return {
-    title: `Level ${level} reached`,
-    text: badge?.title ?? `${levelOf(points).toNext} XP to level ${level + 1}.`,
+    title: `Level ${level} reached 🥳`,
+    text: badge?.title ?? `${levelOf(points).toNext} XP to level ${level + 1}!`,
   };
 }
 
