@@ -15,7 +15,7 @@ const TABS = [
   { key: 'quest', name: 'Quest', icon: 'flag' },
   { key: 'explore', name: 'Explore', icon: 'compass' },
   { key: 'saved', name: 'My Stops', icon: 'bookmark' },
-  { key: 'badges', name: 'Badges', icon: 'ribbon' },
+  { key: 'badges', name: 'Badges', icon: 'trophy' },
   { key: 'me', name: 'Me', icon: 'person' },
 ] as const satisfies { key: Tab; name: string; icon: string }[];
 
