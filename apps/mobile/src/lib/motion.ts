@@ -14,10 +14,11 @@ export const SETTLE = Easing.bezier(0.2, 0.8, 0.2, 1);
  */
 export type Move = 'push' | 'pop' | 'rise' | 'sink' | 'fade';
 
-export type HomeStage = 'loading' | 'home' | 'planner' | 'ride' | 'result';
+export type HomeStage = 'loading' | 'home' | 'planner' | 'ride' | 'result' | 'pack';
 
 export function homeMove(from: HomeStage, to: HomeStage): Move {
-  if (from === 'loading') return 'fade';
+  // The pack comes and goes on its own, and its sticker carries over to the others.
+  if (from === 'loading' || from === 'pack') return 'fade';
   if (to === 'home') return 'sink';
   if (to === 'planner' || to === 'ride') return 'rise';
   return 'fade';

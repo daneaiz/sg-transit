@@ -10,18 +10,18 @@ const WAIT_MS = 300;
 /** Yellow for what was earned, and the colours of the train lines. */
 const COLORS = [theme.accent, ...LINES.map((l) => l.color)];
 
-/** One burst of confetti from behind the card it is placed in, over whatever is around. Not for Reduce Motion. */
-export function Confetti() {
+/** One burst of confetti from the middle of what it is placed in, over whatever is around. Not for Reduce Motion. */
+export function Confetti({ wait = WAIT_MS }: { /** Before it bursts, in milliseconds. */ wait?: number }) {
   const { width } = useWindowDimensions();
   const [pieces] = useState(() => burst(COUNT, width - 32, COLORS));
   const [time] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const run = Animated.timing(time, {
-      toValue: 1, delay: WAIT_MS, duration: BURST_MS, easing: Easing.linear, useNativeDriver: true,
+      toValue: 1, delay: wait, duration: BURST_MS, easing: Easing.linear, useNativeDriver: true,
     });
     run.start();
     return () => run.stop();
-  }, [time]);
+  }, [time, wait]);
 
   const opacity = time.interpolate({ inputRange: [0, 0.02, 0.7, 1], outputRange: [0, 1, 1, 0] });
   return (

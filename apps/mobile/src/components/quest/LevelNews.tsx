@@ -3,9 +3,7 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { theme } from '@transport/shared';
 import { MOVE_MS, SETTLE } from '../../lib/motion';
-import { earnedNews, type Earned } from '../../lib/questHome';
-import { earnedBadges } from '../../lib/badges';
-import { Sticker } from '../trip/Sticker';
+import { levelNews } from '../../lib/questHome';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 import { Confetti } from './Confetti';
@@ -13,10 +11,10 @@ import { Confetti } from './Confetti';
 /** Long enough to read, then it leaves by itself. */
 const STAY_MS = 7000;
 
-type Props = { earned: Earned; /** The XP held now. */ points: number; onPress(): void; onGone(): void };
+type Props = { /** The level just reached. */ level: number; /** The XP held now. */ points: number; onPress(): void; onGone(): void };
 
-/** Says what level and badges the last trip earned, over the map. A new level gets confetti. */
-export function EarnedNews({ earned, points, onPress, onGone }: Props) {
+/** Says what level the last trip reached, over the map, with confetti. */
+export function LevelNews({ level, points, onPress, onGone }: Props) {
   const still = useReducedMotion();
   const [shown] = useState(() => new Animated.Value(0));
   const gone = useRef(onGone);
@@ -33,18 +31,14 @@ export function EarnedNews({ earned, points, onPress, onGone }: Props) {
     return () => run.stop();
   }, [shown]);
 
-  const news = earnedNews(earned, points);
-  if (!news) return null;
-  const [top] = earnedBadges(earned.badges);
+  const news = levelNews(level, points);
   const drop = shown.interpolate({ inputRange: [0, 1], outputRange: [still ? 0 : -24, 0] });
   return (
     <View>
-      {earned.level !== undefined && !still ? <Confetti /> : null}
+      {!still ? <Confetti /> : null}
       <Animated.View style={{ opacity: shown, transform: [{ translateY: drop }] }}>
         <Press sinks onPress={onPress} accessibilityRole="button" accessibilityLiveRegion="polite" style={styles.news}>
-          {earned.level === undefined ? <Sticker id={top.badge.id} level={top.level} size={60} /> : (
-            <View style={styles.level}><Text style={styles.levelText}>{earned.level}</Text></View>
-          )}
+          <View style={styles.level}><Text style={styles.levelText}>{level}</Text></View>
           <View style={styles.words}>
             <Text style={styles.title}>{news.title}</Text>
             <Text style={styles.text}>{news.text}</Text>
@@ -57,8 +51,8 @@ export function EarnedNews({ earned, points, onPress, onGone }: Props) {
 
 const styles = StyleSheet.create({
   news: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingLeft: 12, paddingRight: 16,
-    borderRadius: 10, backgroundColor: theme.accent, boxShadow: `0 1px 0 ${theme.light.edge}`,
+    flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 8, paddingLeft: 8, paddingRight: 12,
+    borderWidth: 4, borderColor: theme.accentPale, borderRadius: 10, backgroundColor: theme.accent, boxShadow: `0 1px 0 ${theme.light.edge}`,
   },
   level: {
     width: 46, height: 46, borderRadius: 23, backgroundColor: theme.onAccent, alignItems: 'center', justifyContent: 'center',

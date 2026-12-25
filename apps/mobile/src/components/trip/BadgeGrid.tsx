@@ -1,22 +1,41 @@
-import { StyleSheet, View } from 'react-native';
-import { BADGES, badgeLevel, type Badge, type Collection } from '@transport/shared';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { BADGES, badgeLevel, theme, type Badge, type Collection } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
-import { amount, badgeProgress, barShare, nextLevel } from '../../lib/badges';
+import { amount, badgeProgress, barShare, nextLevel, type EarnedSticker } from '../../lib/badges';
+import { tick } from '../../lib/haptics';
+import { MOVE_MS, SETTLE } from '../../lib/motion';
 import { Drawer } from '../ui/Drawer';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 import { Sticker } from './Sticker';
 
+const SIZE = 80;
+const COLUMNS = 3;
+/** Lets the page come in first. */
+const LAND_WAIT_MS = 120;
+const LAND_MS = 560;
+/** Between one landing and the next. */
+const TURN_MS = 260;
+
 /** Every badge, three to a row: its highest sticker, or an empty outline, and how far along the next is. */
-export function BadgeGrid({ collection: c, onOpen }: { collection: Collection; onOpen(badge: Badge): void }) {
+export function BadgeGrid({ collection: c, onOpen, landing, onPlaced }: {
+  collection: Collection; onOpen(badge: Badge): void;
+  /** Stickers to land in their places, one after another. */
+  landing: EarnedSticker[];
+  /** How far down the grid the first of those is. */
+  onPlaced(y: number): void;
+}) {
   const p = usePalette();
   return (
     <View style={styles.grid}>
-      {BADGES.map((b) => {
+      {BADGES.map((b, i) => {
         const level = badgeLevel(b, c.badges);
         const next = nextLevel(b, c);
         const share = barShare(b, c);
         const progress = badgeProgress(b, c)?.text;
+        const turn = landing.findIndex((l) => l.badge.id === b.id);
         const state = level === 0 ? 'not earned yet' : b.levels.length > 1 ? `level ${level} of ${b.levels.length}` : 'earned';
         return (
           <Press
@@ -25,9 +44,11 @@ export function BadgeGrid({ collection: c, onOpen }: { collection: Collection; o
             onPress={() => onOpen(b)}
             accessibilityRole="button"
             accessibilityLabel={`${b.name}, ${state}.${next ? ` Next: ${next.how}` : ''}${progress ? `. ${progress}` : ''}`}
-            style={styles.badge}
+            onLayout={turn === 0 ? (e) => onPlaced(e.nativeEvent.layout.y) : undefined}
+            // Over its neighbours as it lands.
+            style={[styles.badge, turn >= 0 && { zIndex: landing.length - turn }]}
           >
-            <Sticker id={b.id} level={level} size={80} />
+            {turn >= 0 ? <Landing id={b.id} level={level} turn={turn} spot={i} /> : <Sticker id={b.id} level={level} size={SIZE} />}
             <Text style={[styles.name, { color: level > 0 ? p.ink : p.mute }]}>{b.name}</Text>
             {share === null ? null : (
               <View style={[styles.under, { backgroundColor: p.line }]}>
@@ -37,6 +58,54 @@ export function BadgeGrid({ collection: c, onOpen }: { collection: Collection; o
           </Press>
         );
       })}
+    </View>
+  );
+}
+
+/** A sticker coming down into its place, big at first, and lighting up once there. With Reduce Motion on it only fades in. */
+function Landing({ id, level, turn, spot }: { id: string; level: number; turn: number; /** Its number in the grid, from 0. */ spot: number }) {
+  const still = useReducedMotion();
+  const [down] = useState(() => new Animated.Value(0));
+  const [lit] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const wait = LAND_WAIT_MS + turn * TURN_MS;
+    const land = still ? MOVE_MS : LAND_MS;
+    const run = Animated.parallel([
+      Animated.timing(down, { toValue: 1, delay: wait, duration: land, easing: still ? SETTLE : Easing.inOut(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(lit, { toValue: 1, delay: wait + land - 60, duration: MOVE_MS, easing: SETTLE, useNativeDriver: true }),
+    ]);
+    run.start();
+    const landed = setTimeout(tick, wait + land - 40);
+    return () => {
+      run.stop();
+      clearTimeout(landed);
+    };
+  }, [down, lit, still, turn]);
+
+  // It comes from about the middle of the screen, where the pack left it.
+  const fromX = (1 - (spot % COLUMNS)) * 115;
+  const fromY = (2 - Math.floor(spot / COLUMNS)) * 105;
+  const over = (outputRange: number[], inputRange = [0, 1]) => down.interpolate({ inputRange, outputRange });
+  return (
+    <View style={styles.place}>
+      <Animated.View style={[styles.glow, { opacity: lit, transform: [{ scale: still ? 1 : lit.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
+        <View style={[styles.ring, styles.outer]} />
+        <View style={[styles.ring, styles.inner]} />
+      </Animated.View>
+      <Animated.View
+        style={{
+          // The first carries straight on from the pack; the others come in from nothing.
+          opacity: turn === 0 && !still ? 1 : over([0, 1, 1], [0, 0.25, 1]),
+          transform: still ? [] : [
+            { translateX: over([fromX, 0]) },
+            { translateY: over([fromY, 0]) },
+            { scale: over([2.6, 0.88, 1], [0, 0.85, 1]) },
+            { rotate: down.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '0deg'] }) },
+          ],
+        }}
+      >
+        <Sticker id={id} level={level} size={SIZE} />
+      </Animated.View>
     </View>
   );
 }
@@ -90,6 +159,11 @@ export function BadgeDrawer({ badge: b, collection: c, onClose }: { badge: Badge
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 },
   badge: { width: '33.33%', alignItems: 'center', gap: 6 },
+  place: { width: SIZE, height: SIZE },
+  glow: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  ring: { position: 'absolute', backgroundColor: theme.accent },
+  outer: { width: 100, height: 100, borderRadius: 50, opacity: 0.28 },
+  inner: { width: 88, height: 88, borderRadius: 44, opacity: 0.4 },
   name: { fontSize: 15, fontWeight: '600', textAlign: 'center' },
   under: { width: 64, height: 5, borderRadius: 3, overflow: 'hidden' },
   detail: { alignItems: 'center', paddingTop: 4, paddingBottom: 20 },

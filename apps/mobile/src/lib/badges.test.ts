@@ -1,5 +1,5 @@
 import { BADGES, catchUp, emptyCollection, type Collection, type TripLogEntry } from '@transport/shared';
-import { amount, badgeProgress, barShare, CHEERS, earnedBadges, stickerCount, todo } from './badges';
+import { amount, badgeProgress, barShare, CHEERS, earnedBadges, packWords, stickerCount, todo } from './badges';
 import { STICKERS } from './stickers';
 
 const trip = (over: Partial<TripLogEntry> = {}): TripLogEntry =>
@@ -53,5 +53,22 @@ describe('barShare', () => {
     expect(barShare(badge('owl'), some({}))).toBeNull();
     expect(barShare(badge('haul'), c)).toBeNull();
     expect(barShare(badge('fly'), c)).toBeNull();
+  });
+});
+
+describe('packWords', () => {
+  it('keeps what is inside a surprise', () => {
+    expect(packWords(earnedBadges(['regular']), null)).toMatchObject({ title: 'Ooh, a sticker pack!', text: 'You earned it on that trip' });
+    expect(packWords(earnedBadges(['regular', 'line']), null).text).toBe('2 stickers inside. What a trip!');
+  });
+  it('names a lone sticker and leads to the others', () =>
+    expect(packWords(earnedBadges(['regular']), 0)).toEqual({
+      title: 'Regular', text: '5 trips! Bus uncles know you now 😎', hint: 'Tap to add it to your stickers',
+      label: 'Regular sticker. Open Stickers',
+    }));
+  it('counts down through several, with their levels', () => {
+    const stickers = earnedBadges(['first', 'line', 'line:2']);
+    expect(packWords(stickers, 0)).toMatchObject({ hint: '1 more to go. Tap for the next one', label: 'First trip sticker. Show the next one' });
+    expect(packWords(stickers, 1)).toMatchObject({ title: 'Line rider, level 2', hint: 'Tap to add them to your stickers' });
   });
 });

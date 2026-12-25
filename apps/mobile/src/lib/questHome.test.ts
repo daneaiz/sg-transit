@@ -1,5 +1,5 @@
 import { BADGES, badgeKey, catchUp, emptyCollection, type Collection, type ServiceRow, type TripLogEntry } from '@transport/shared';
-import { badgeNews, earnedNews, litStations, litStops, nextGoal, shortCount, sideQuests, type NearStop, sideQuestNotes } from './questHome';
+import { levelNews, litStations, litStops, nextGoal, shortCount, sideQuests, type NearStop, sideQuestNotes } from './questHome';
 
 const trip = (finished = true): TripLogEntry => ({ at: 0, to: '', legs: [], km: 1, points: 1, finished, noPoints: false });
 const some = (over: Partial<Collection>): Collection =>
@@ -24,27 +24,8 @@ describe('nextGoal', () => {
   });
 });
 
-describe('badgeNews', () => {
-  it('names one badge and cheers', () =>
-    expect(badgeNews(['regular'])).toEqual({ title: 'Regular sticker earned', text: '5 trips! Bus uncles know you now 😎' }));
-  it('gives the highest level only', () =>
-    expect(badgeNews(['line', 'line:2'])?.title).toBe('Line rider level 2 earned'));
-  it('lists several', () =>
-    expect(badgeNews(['line', 'first'])).toEqual({ title: '2 stickers earned', text: 'First trip, Line rider' }));
-  it('says nothing without one', () => expect(badgeNews([])).toBeNull());
-});
-
-describe('earnedNews', () => {
-  it('says how far the next level is', () =>
-    expect(earnedNews({ badges: [], level: 5 }, 1215)).toEqual({ title: 'Level 5 reached 🥳', text: '285 XP to level 6!' }));
-  it('puts badges below a new level', () => {
-    expect(earnedNews({ badges: ['regular'], level: 5 }, 1215)).toEqual({ title: 'Level 5 reached 🥳', text: 'Regular sticker earned' });
-    expect(earnedNews({ badges: ['line', 'first'], level: 2 }, 310)?.text).toBe('2 stickers earned');
-  });
-  it('is the badge message without a new level', () =>
-    expect(earnedNews({ badges: ['regular'] }, 90)).toEqual(badgeNews(['regular'])));
-  it('says nothing without either', () => expect(earnedNews({ badges: [] }, 90)).toBeNull());
-});
+it('levelNews says how far the next level is', () =>
+  expect(levelNews(5, 1215)).toEqual({ title: 'Level 5 reached 🥳', text: '285 XP to level 6!' }));
 
 it('litStops keeps bus stops only', () => {
   expect([...litStops(some({ seen: ['bus:01012', 'mrt:Bugis'] }))]).toEqual(['01012']);

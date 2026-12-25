@@ -6,6 +6,7 @@ import { BadgesPanel } from './BadgesPanel';
 import { ExplorePanel } from './ExplorePanel';
 import { MyStopsPanel } from './MyStopsPanel';
 import { QuestHome } from './quest/QuestHome';
+import { StickerPack } from './quest/StickerPack';
 import { StatsPanel } from './StatsPanel';
 import { TabBar, type Tab } from './TabBar';
 import { Planner } from './trip/Planner';
@@ -13,10 +14,10 @@ import { RideView } from './trip/RideView';
 import { TripResult } from './trip/TripResult';
 import { Stage } from './ui/Stage';
 import { usePalette } from '../hooks/usePalette';
+import type { TripResultData } from '../hooks/questStore';
 import { useQuest } from '../hooks/useQuest';
-import { earnedBadges } from '../lib/badges';
+import { earnedBadges, type EarnedSticker } from '../lib/badges';
 import { homeMove, type HomeStage } from '../lib/motion';
-import type { Earned } from '../lib/questHome';
 
 /** How long to wait for the saved trip before showing the quest anyway. */
 const LOAD_WAIT_MS = 2000;
@@ -27,9 +28,11 @@ export function HomeScreen() {
   const [waited, setWaited] = useState(false);
   const [tab, setTab] = useState<Tab>('quest');
   const [planning, setPlanning] = useState(false);
-  // What the last trip earned, shown over the map for a moment once back on it.
-  const [earned, setEarned] = useState<Earned | null>(null);
-  const [badge, setBadge] = useState<string>();
+  // The level the last trip reached, shown over the map for a moment once back on it.
+  const [newLevel, setNewLevel] = useState<number | null>(null);
+  // The stickers the last trip earned: in a pack to open, then landing among the others.
+  const [stickers, setStickers] = useState<EarnedSticker[]>([]);
+  const [packed, setPacked] = useState(false);
   const insets = useSafeAreaInsets();
 
   // Don't flash the quest while a saved trip may still be loading, but never wait forever.
@@ -60,13 +63,25 @@ export function HomeScreen() {
   }, [planning]);
 
   const choose = (next: Tab) => {
+    // A new level waits for the map, which comes after the stickers.
+    if (tab === 'quest') setNewLevel(null);
     setTab(next);
-    setEarned(null);
-    setBadge(undefined);
+    setStickers([]);
+  };
+
+  const closeResult = (closed: TripResultData) => {
+    const got = earnedBadges(closed.newBadges);
+    setNewLevel(closed.level?.to ?? null);
+    setStickers(got);
+    setPacked(got.length > 0);
+    // Under the pack already, for when it is done with.
+    setTab(got.length > 0 ? 'badges' : 'quest');
+    dismissResult();
+    return got.length > 0;
   };
 
   // A trip, from planning to its result, has the screen to itself.
-  const stage: HomeStage = !ready && !waited ? 'loading' : lastResult ? 'result' : trip ? 'ride' : planning ? 'planner' : 'home';
+  const stage: HomeStage = !ready && !waited ? 'loading' : lastResult ? 'result' : packed ? 'pack' : trip ? 'ride' : planning ? 'planner' : 'home';
 
   const panel = (shown: Tab) => {
     if (shown === 'quest') {
@@ -75,14 +90,10 @@ export function HomeScreen() {
           collection={collection}
           onPlan={() => setPlanning(true)}
           onProfile={() => choose('me')}
-          earned={earned}
-          onEarned={() => {
-            // A new level is at the top of Me; a badge opens among the others.
-            if (earned?.level !== undefined) return choose('me');
-            choose('badges');
-            setBadge(earnedBadges(earned?.badges ?? [])[0]?.badge.id);
-          }}
-          onEarnedGone={() => setEarned(null)}
+          newLevel={newLevel}
+          // Its place is at the top of Me.
+          onNewLevel={() => choose('me')}
+          onNewLevelGone={() => setNewLevel(null)}
         />
       );
     }
@@ -90,7 +101,7 @@ export function HomeScreen() {
       <View style={[styles.fill, { paddingTop: insets.top + 12, backgroundColor: p.bg }]}>
         {shown === 'explore' ? <ExplorePanel onSample={() => void startSample(Date.now())} /> : null}
         {shown === 'saved' ? <MyStopsPanel /> : null}
-        {shown === 'badges' ? <BadgesPanel first={badge} /> : null}
+        {shown === 'badges' ? <BadgesPanel landing={stickers} /> : null}
         {shown === 'me' ? <StatsPanel onSettings={() => router.push('/settings')} /> : null}
       </View>
     );
@@ -108,17 +119,15 @@ export function HomeScreen() {
         return result ? (
           <TripResult
             result={result}
-            onDone={() => {
-              setEarned({ badges: result.newBadges, level: result.level?.to });
-              setTab('quest');
-              dismissResult();
-            }}
+            onDone={() => closeResult(result)}
             onPlan={() => {
-              setPlanning(true);
-              dismissResult();
+              // A pack comes first, and leads to the stickers.
+              if (!closeResult(result)) setPlanning(true);
             }}
           />
         ) : null;
+      case 'pack':
+        return <StickerPack stickers={stickers} onDone={() => setPacked(false)} />;
       case 'ride':
         return <RideView />;
       case 'planner':

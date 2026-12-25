@@ -15,7 +15,7 @@ import { useMapLook } from '../../hooks/useMapLook';
 import { usePalette } from '../../hooks/usePalette';
 import { lastDevicePlace } from '../../lib/deviceLocation';
 import { inExpoGo } from '../../lib/expoGo';
-import { litStations, litStops, nextGoal, shortCount, sideQuestNotes, sideQuests, type Earned, type SideQuest } from '../../lib/questHome';
+import { litStations, litStops, nextGoal, shortCount, sideQuestNotes, sideQuests, type SideQuest } from '../../lib/questHome';
 import { timesGrey, timesMissing } from '../../lib/stopView';
 import { AlertBanner } from '../AlertBanner';
 import { NoticeBanner } from '../NoticeBanner';
@@ -26,7 +26,7 @@ import { BusIcon, Icon, TrainIcon } from '../ui/Icons';
 import { Press } from '../ui/Press';
 import { LevelBar } from '../ui/Progress';
 import { Text } from '../ui/Text';
-import { EarnedNews } from './EarnedNews';
+import { LevelNews } from './LevelNews';
 import { Liner } from './Liner';
 import { SideQuests } from './SideQuests';
 import type { QuestMapProps } from './QuestMap';
@@ -41,16 +41,16 @@ type Props = {
   onPlan(): void;
   /** The level was tapped. */
   onProfile(): void;
-  /** What the last trip earned, to say so; null once said. */
-  earned: Earned | null;
+  /** The level the last trip reached, to say so; null once said. */
+  newLevel: number | null;
   /** That message was tapped. */
-  onEarned(): void;
+  onNewLevel(): void;
   /** It has been read. */
-  onEarnedGone(): void;
+  onNewLevelGone(): void;
 };
 
 /** The game board: Singapore lit up by the stops collected, what to aim for, and where to start. */
-export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, onEarnedGone }: Props) {
+export function QuestHome({ collection: c, onPlan, onProfile, newLevel, onNewLevel, onNewLevelGone }: Props) {
   const p = usePalette();
   const { colors } = useMapLook();
   const insets = useSafeAreaInsets();
@@ -117,9 +117,9 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
             </View>
           ) : null}</Reveal>
         </View>
-        {earned ? (
+        {newLevel !== null ? (
           <View style={[styles.news, { top: insets.top + 8 + BAR_HEIGHT + 10 }]}>
-            <EarnedNews earned={earned} points={c.points} onPress={onEarned} onGone={onEarnedGone} />
+            <LevelNews level={newLevel} points={c.points} onPress={onNewLevel} onGone={onNewLevelGone} />
           </View>
         ) : null}
       </View>

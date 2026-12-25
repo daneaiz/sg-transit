@@ -4,7 +4,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { TripResultData } from '../../hooks/questStore';
 import { useCountUp } from '../../hooks/useCountUp';
 import { usePalette } from '../../hooks/usePalette';
-import { badgeTitle, earnedBadges } from '../../lib/badges';
 import { inExpoGo } from '../../lib/expoGo';
 import { noXpNote, resultHeadline, rideLabels } from '../../lib/rideView';
 import { Appear } from '../ui/Appear';
@@ -12,7 +11,6 @@ import { Button } from '../ui/Button';
 import { LineTag, Plate } from '../ui/Plate';
 import { Text } from '../ui/Text';
 import type { ResultMapProps } from './ResultMap';
-import { Sticker } from './Sticker';
 
 const ResultMap: ComponentType<ResultMapProps> | null = inExpoGo
   ? null
@@ -21,12 +19,12 @@ const ResultMap: ComponentType<ResultMapProps> | null = inExpoGo
 
 type Props = { result: TripResultData; onDone(): void; /** Leads on to planning the next trip. */ onPlan(): void };
 
-/** What a trip came to: where it went, the XP, and what is new. */
+/** What a trip came to: where it went, the XP, and what is new. Any stickers stay a surprise, for the pack that follows. */
 export function TripResult({ result, onDone, onPlan }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { entry, facts, ridden, newBadges, level, sample } = result;
-  const xp = useCountUp(entry.points, newBadges.length > 0 || level !== undefined);
+  const { entry, facts, ridden, level, sample } = result;
+  const xp = useCountUp(entry.points, level !== undefined);
   const note = noXpNote(entry, sample);
   const map = ResultMap && ridden.length > 0;
   const early = !entry.finished && !entry.ride && !sample;
@@ -58,9 +56,6 @@ export function TripResult({ result, onDone, onPlan }: Props) {
               </View>
             </Fact>
           ) : null}
-          {earnedBadges(newBadges).map(({ badge, level: at }) => (
-            <Fact key={badge.id} label={badgeTitle(badge, at)}><Sticker id={badge.id} level={at} size={64} /></Fact>
-          ))}
           {level ? <Fact label="Level"><Value>{level.from} to {level.to}</Value></Fact> : null}
           {facts.km > 0 ? <Fact label="Distance"><Value>{facts.km.toFixed(1)} km</Value></Fact> : null}
         </Appear>

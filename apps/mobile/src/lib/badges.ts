@@ -67,12 +67,33 @@ export function barShare(b: Badge, c: Collection): number | null {
   return progress?.text && progress.share > 0 ? progress.share : null;
 }
 
+/** A badge as a sticker to give out, at the level it reached. */
+export type EarnedSticker = { badge: Badge; level: number };
+
 /** The badges among keys just earned, each once, at its highest level. */
-export const earnedBadges = (keys: string[]): { badge: Badge; level: number }[] =>
+export const earnedBadges = (keys: string[]): EarnedSticker[] =>
   BADGES.map((badge) => ({ badge, level: badgeLevel(badge, keys) })).filter((e) => e.level > 0);
 
-export const badgeTitle = (b: Badge, level: number) =>
-  (level > 1 ? `${b.name} level ${level} earned` : `${b.name} sticker earned`);
+/**
+ * What to say around a sticker pack. index: the sticker shown, or null while the pack is closed. label: what a tap
+ * on that sticker does, for screen readers.
+ */
+export function packWords(stickers: EarnedSticker[], index: number | null): { title: string; text: string; hint: string; label: string } {
+  const count = stickers.length;
+  if (index === null) {
+    const text = count > 1 ? `${count} stickers inside. What a trip!` : 'You earned it on that trip';
+    return { title: 'Ooh, a sticker pack!', text, hint: 'Tap to tear it open', label: '' };
+  }
+  const { badge, level } = stickers[index];
+  const more = count - 1 - index;
+  const name = level > 1 ? `${badge.name}, level ${level}` : badge.name;
+  return {
+    title: name,
+    text: CHEERS[badge.id][level - 1],
+    hint: more > 0 ? `${more} more to go. Tap for the next one` : `Tap to add ${count > 1 ? 'them' : 'it'} to your stickers`,
+    label: `${name} sticker. ${more > 0 ? 'Show the next one' : 'Open Stickers'}`,
+  };
+}
 
 /** What to say when each level is earned. */
 export const CHEERS: Record<string, string[]> = {

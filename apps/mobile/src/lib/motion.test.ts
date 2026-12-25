@@ -13,6 +13,10 @@ describe('homeMove', () => {
     expect(homeMove('ride', 'home')).toBe('sink');
   });
   it('leads from a result to the next plan', () => expect(homeMove('result', 'planner')).toBe('rise'));
+  it('fades to the sticker pack, and from it to the stickers', () => {
+    expect(homeMove('result', 'pack')).toBe('fade');
+    expect(homeMove('pack', 'home')).toBe('fade');
+  });
   it('only fades in once loaded', () => {
     expect(homeMove('loading', 'home')).toBe('fade');
     expect(homeMove('loading', 'ride')).toBe('fade');

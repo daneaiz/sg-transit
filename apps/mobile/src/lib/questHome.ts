@@ -1,5 +1,5 @@
 import { BADGES, badgeLevel, levelOf, minutesUntil, stations, type Collection, type ServiceRow, type Station } from '@transport/shared';
-import { badgeProgress, badgeTitle, CHEERS, earnedBadges, todo } from './badges';
+import { badgeProgress, todo } from './badges';
 
 /** Reads as one line, "1 more trip to earn the Regular sticker": the lead, the name in bold, then the rest. */
 export type Goal = { lead: string; name: string; rest?: string };
@@ -21,27 +21,11 @@ export function nextGoal(c: Collection): Goal {
   return { lead: `${toNext} XP more to reach`, name: `Level ${level + 1}` };
 }
 
-/** What to say about badges just earned; null when there are none. */
-export function badgeNews(keys: string[]): { title: string; text: string } | null {
-  const earned = earnedBadges(keys);
-  if (earned.length === 0) return null;
-  if (earned.length > 1) return { title: `${earned.length} stickers earned`, text: earned.map((e) => e.badge.name).join(', ') };
-  const [{ badge, level }] = earned;
-  return { title: badgeTitle(badge, level), text: CHEERS[badge.id][level - 1] };
-}
-
-/** What the last trip earned that is worth a message: the keys of its badges, and the level it reached, if a new one. */
-export type Earned = { badges: string[]; level?: number };
-
-/** What to say about it: a new level first, with any badges below. points: the XP held now. Null for nothing. */
-export function earnedNews({ badges, level }: Earned, points: number): { title: string; text: string } | null {
-  const badge = badgeNews(badges);
-  if (level === undefined) return badge;
-  return {
-    title: `Level ${level} reached 🥳`,
-    text: badge?.title ?? `${levelOf(points).toNext} XP to level ${level + 1}!`,
-  };
-}
+/** What to say about a new level. points: the XP held now. */
+export const levelNews = (level: number, points: number): { title: string; text: string } => ({
+  title: `Level ${level} reached 🥳`,
+  text: `${levelOf(points).toNext} XP to level ${level + 1}!`,
+});
 
 /** Codes of the bus stops collected. */
 export function litStops(c: Collection): Set<string> {
