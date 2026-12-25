@@ -15,7 +15,7 @@ import { Text } from '../ui/Text';
 import { Field, StopResults } from './Planner';
 
 /**
- * Stops nearby or found by name, looked up during a trip. The trip's header stays in sight above it, and a stop
+ * Stops nearby or found by name, looked up during a trip. The trip's header shows dimmed above it, and a stop
  * opened from it comes back to it. Mounted only while open.
  */
 export function OtherBuses({ below, closing, onClose, onClosed }: {

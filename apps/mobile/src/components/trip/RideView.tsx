@@ -70,7 +70,7 @@ export function RideView() {
   const { now: clockNow } = useTripClock(trip);
   const [now, setNow] = useState(clockNow);
   const [menu, setMenu] = useState(false);
-  // The drawer of other stops and buses, which starts where the header ends.
+  // The drawer of other stops and buses, over everything here. It rises to where the header ends.
   const [buses, setBuses] = useState<'closed' | 'open' | 'closing'>('closed');
   const [headerEnd, setHeaderEnd] = useState(0);
   const [wasUrgent, setWasUrgent] = useState(false);
@@ -218,7 +218,7 @@ export function RideView() {
             <Text style={[styles.towards, { color: p.mute }]} numberOfLines={1}>to {leg.towards}</Text>
           )}
           <Press
-            onPress={() => { setMenu(false); setBuses(buses === 'open' ? 'closing' : 'open'); }}
+            onPress={() => { setMenu(false); setBuses('open'); }}
             accessibilityRole="button"
             accessibilityLabel="Other buses"
             accessibilityState={{ expanded: buses === 'open' }}
@@ -255,7 +255,7 @@ export function RideView() {
 
       {waitingFor ? <NoticeBanner style={styles.maintenance} /> : null}
 
-      {/* Below the header, over the top of the map: the header sits above everything else (zIndex 2). */}
+      {/* Below the header, over the top of the map: the header sits above all but the drawer (zIndex 2). */}
       <View style={styles.toastLayer} pointerEvents="none">
         <Toast toast={lastToast} onGone={clearToast} />
       </View>

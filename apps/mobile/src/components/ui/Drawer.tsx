@@ -9,7 +9,7 @@ import { SCREEN_MS, SETTLE } from '../../lib/motion';
 const CLOSE_PX = 80;
 const FLICK = 0.8;
 
-/** How much of what is behind shows above a drawer that starts `below` something. */
+/** The gap left under what a drawer starts `below`. */
 const PEEK = 24;
 
 /** Slides up over the screen. Mounted only while open. Dragging on `top`, or tapping outside, closes it. */
@@ -19,8 +19,8 @@ export function Drawer({ name, top, children, below, closing: asked, onClose }: 
   top: ReactNode;
   children?: ReactNode;
   /**
-   * Covers its parent from this far down, leaving what is above in sight and in use. It is then part of the screen,
-   * so a screen opened from it lies over it and comes back to it.
+   * Rises to just under this far down its parent, which is dimmed all over like behind any other drawer. It is then
+   * part of the screen, so a screen opened from it lies over it and comes back to it.
    */
   below?: number;
   /** Set to have it slide away. */
@@ -84,7 +84,7 @@ export function Drawer({ name, top, children, below, closing: asked, onClose }: 
         accessibilityViewIsModal
         style={[
           styles.drawer,
-          inPlace ? { top: PEEK } : { maxHeight: height * 0.75 },
+          inPlace ? { top: below + PEEK } : { maxHeight: height * 0.75 },
           { paddingBottom: inPlace ? 0 : insets.bottom + 12, backgroundColor: p.bg, transform: [{ translateY: y }] },
         ]}
       >
@@ -96,7 +96,7 @@ export function Drawer({ name, top, children, below, closing: asked, onClose }: 
       </Animated.View>
     </>
   );
-  if (inPlace) return <View style={[styles.inPlace, { top: below }]}>{layers}</View>;
+  if (inPlace) return <View style={styles.inPlace}>{layers}</View>;
   return (
     <Modal transparent visible animationType="none" onRequestClose={close} statusBarTranslucent>
       <View style={styles.fill}>{layers}</View>
@@ -106,7 +106,8 @@ export function Drawer({ name, top, children, below, closing: asked, onClose }: 
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  inPlace: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 1, overflow: 'hidden' },
+  // Over everything else its parent holds, whatever their own layers.
+  inPlace: { ...StyleSheet.absoluteFill, zIndex: 10, elevation: 10, overflow: 'hidden' },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: '#152238a6' },
   drawer: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 18, borderTopRightRadius: 18 },
   // Not selectable, so that dragging on the words moves the drawer.
