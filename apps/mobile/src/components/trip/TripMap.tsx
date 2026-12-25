@@ -89,7 +89,7 @@ function Route({ plan, legIndex, marker, bearing, passed, labels, map }: TripMap
       <Map
         style={styles.fill}
         mapStyle={map.style}
-        attribution
+        attribution={false}
         logo={false}
         onDidFinishLoadingMap={onFinished}
         onRegionWillChange={(e) => {

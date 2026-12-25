@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useCallback, useEffect, useState } from 'react';
-import { Animated, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Animated, Linking, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePalette } from '../hooks/usePalette';
@@ -197,10 +197,18 @@ function Erase({ onClose }: { onClose(): void }) {
   );
 }
 
-const CREDITS = [
-  ['Home and trip maps', 'OpenFreeMap, OpenMapTiles and OpenStreetMap contributors'],
-  ['Stop maps, places and trip planning', 'OneMap, Singapore Land Authority'],
-  ['Bus times, bus stops and train alerts', 'LTA DataMall, Land Transport Authority'],
+/** Whose data it is, each name leading to its own page: the maps only have room for the names. */
+const CREDITS: { what: string; who: [name: string, url: string][] }[] = [
+  {
+    what: 'Home and trip maps',
+    who: [
+      ['OpenFreeMap', 'https://openfreemap.org'],
+      ['OpenMapTiles', 'https://openmaptiles.org'],
+      ['OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'],
+    ],
+  },
+  { what: 'Stop maps, places and trip planning', who: [['OneMap, Singapore Land Authority', 'https://www.onemap.gov.sg']] },
+  { what: 'Bus times, bus stops and train alerts', who: [['LTA DataMall, Land Transport Authority', 'https://datamall.lta.gov.sg']] },
 ];
 
 function Credits({ onClose }: { onClose(): void }) {
@@ -212,10 +220,14 @@ function Credits({ onClose }: { onClose(): void }) {
       top={
         <View style={styles.credits}>
           <Text accessibilityRole="header" style={[styles.ask, { color: p.ink }]}>Map and bus data</Text>
-          {CREDITS.map(([what, who]) => (
-            <View key={what} accessible>
+          {CREDITS.map(({ what, who }) => (
+            <View key={what}>
               <Text style={[styles.name, { color: p.ink }]}>{what}</Text>
-              <Text style={[styles.value, { color: p.mute }]}>{who}</Text>
+              {who.map(([name, url]) => (
+                <Press key={url} onPress={() => void Linking.openURL(url)} accessibilityRole="link" style={styles.link}>
+                  <Text style={[styles.value, styles.linkText, { color: p.mute }]}>{name}</Text>
+                </Press>
+              ))}
             </View>
           ))}
         </View>
@@ -247,5 +259,7 @@ const styles = StyleSheet.create({
   failed: { fontWeight: '600' },
   actions: { paddingHorizontal: 20, paddingTop: 6 },
   erase: { minHeight: 52, marginTop: 6, alignItems: 'center', justifyContent: 'center' },
-  credits: { gap: 14, paddingBottom: 10 },
+  credits: { gap: 12, paddingBottom: 6 },
+  link: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
+  linkText: { textDecorationLine: 'underline' },
 });

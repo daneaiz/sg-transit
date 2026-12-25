@@ -93,7 +93,7 @@ function Board({ lit, stations, me, lastPlace, top, location, onLocate, map }: Q
         <Map
           style={styles.fill}
           mapStyle={map.style}
-          attribution
+          attribution={false}
           logo={false}
           onDidFinishLoadingMap={onFinished}
           onRegionWillChange={(e) => {

@@ -69,7 +69,7 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
       <Map
         style={styles.fill}
         mapStyle={mapStyle}
-        attribution
+        attribution={false}
         logo={false}
         onDidFinishLoadingMap={onFinished}
         onPress={() => {

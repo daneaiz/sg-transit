@@ -23,7 +23,7 @@ export default function ResultMap({ ridden, top }: ResultMapProps) {
   const bounds = useMemo(() => boundsOf(ridden.flatMap((r) => r.line)), [ridden]);
   return (
     <View style={[styles.fill, { backgroundColor: colors.ground }]} pointerEvents="none">
-      <Map key={mode} style={styles.fill} mapStyle={style} attribution logo={false} onDidFinishLoadingMap={onFinished}>
+      <Map key={mode} style={styles.fill} mapStyle={style} attribution={false} logo={false} onDidFinishLoadingMap={onFinished}>
         <Camera initialViewState={{ bounds, padding: { top: top + EDGE, right: EDGE, bottom: EDGE, left: EDGE } }} />
         <Streets look={look} alone={ready && !finished} />
         <Stations look={look} />
