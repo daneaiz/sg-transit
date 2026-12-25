@@ -67,7 +67,7 @@ export function TripResult({ result, onDone, onPlan }: Props) {
       </ScrollView>
       <View style={[styles.actions, { paddingBottom: insets.bottom + 12 }]}>
         {early ? <Button label="Plan another trip" onPress={onPlan} /> : null}
-        <Button label="Back to the map" plain={early} onPress={onDone} />
+        <Button label={entry.finished || entry.ride ? 'Awesome! ✌️' : 'Back to the map'} plain={early} onPress={onDone} />
       </View>
     </View>
   );
