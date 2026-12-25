@@ -10,19 +10,16 @@ import { AlertBanner } from '../AlertBanner';
 import { NearbyStops } from '../StopSections';
 import { Drawer } from '../ui/Drawer';
 import { Icon } from '../ui/Icons';
-import { Press } from '../ui/Press';
-import { Text } from '../ui/Text';
 import { Field, StopResults } from './Planner';
 
 /**
  * Stops nearby or found by name, looked up during a trip. The trip's header shows dimmed above it, and a stop
  * opened from it comes back to it. Mounted only while open.
  */
-export function OtherBuses({ below, closing, onClose, onClosed }: {
+export function OtherBuses({ below, closing, onClosed }: {
   /** How far down the screen the trip's header ends. */
   below: number;
   closing: boolean;
-  onClose(): void;
   onClosed(): void;
 }) {
   const p = usePalette();
@@ -41,18 +38,12 @@ export function OtherBuses({ below, closing, onClose, onClosed }: {
       closing={closing}
       onClose={onClosed}
       top={
-        <View style={styles.head}>
-          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Other buses</Text>
-          <Press onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
-            <Icon name="x" size={24} color={p.ink} />
-          </Press>
+        <View style={[styles.search, { backgroundColor: p.panel }]}>
+          <Icon name="search" size={20} color={p.mute} />
+          <Field label="Find a bus stop" value={query} onChange={setQuery} />
         </View>
       }
     >
-      <View style={[styles.search, { backgroundColor: p.panel }]}>
-        <Icon name="search" size={20} color={p.mute} />
-        <Field label="Find a bus stop" value={query} onChange={setQuery} />
-      </View>
       <ScrollView
         style={styles.fill}
         contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}
@@ -74,13 +65,6 @@ export function OtherBuses({ below, closing, onClose, onClosed }: {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  // The close button is taller than the words, so the row is pulled in around it.
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: -12, marginBottom: -8 },
-  title: { fontSize: 26, lineHeight: 32, fontWeight: '700' },
-  close: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
-  search: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, marginBottom: 6, paddingLeft: 16,
-    borderRadius: theme.radius,
-  },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, borderRadius: theme.radius },
   alert: { marginHorizontal: 20, marginTop: 10 },
 });

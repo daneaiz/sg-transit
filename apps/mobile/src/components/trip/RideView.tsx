@@ -342,7 +342,6 @@ export function RideView() {
         <OtherBuses
           below={headerEnd}
           closing={buses === 'closing'}
-          onClose={() => setBuses('closing')}
           onClosed={onBusesClosed}
         />
       )}

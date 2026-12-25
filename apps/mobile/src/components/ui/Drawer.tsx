@@ -82,6 +82,7 @@ export function Drawer({ name, top, children, below, closing: asked, onClose }: 
       </Animated.View>
       <Animated.View
         accessibilityViewIsModal
+        onAccessibilityEscape={close}
         style={[
           styles.drawer,
           inPlace ? { top: below + PEEK } : { maxHeight: height * 0.75 },
@@ -89,7 +90,14 @@ export function Drawer({ name, top, children, below, closing: asked, onClose }: 
         ]}
       >
         <View {...pan.panHandlers} style={styles.top}>
-          <View style={[styles.handle, { backgroundColor: p.mute }]} />
+          {/* A screen reader cannot drag, nor reach what is outside. */}
+          <View
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={`Close ${name}`}
+            onAccessibilityTap={close}
+            style={[styles.handle, { backgroundColor: p.mute }]}
+          />
           {top}
         </View>
         {children}
