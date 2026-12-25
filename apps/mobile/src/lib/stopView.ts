@@ -1,4 +1,6 @@
-import { minutesUntil, type BusStop, type Load, type NextBus, type ServiceRow } from '@transport/shared';
+import { minutesUntil, type ArrivalsResponse, type BusStop, type Load, type NextBus, type ServiceRow } from '@transport/shared';
+import { ServerError } from '../api';
+import { hourInSingapore } from './notice';
 
 export const STALE_MS = 120_000;
 
@@ -33,6 +35,24 @@ export function nextBusesText(row: ServiceRow, now: number): { first: string; re
     first: first <= 1 ? 'Arriving now' : `In ${first} min`,
     rest: rest.length > 0 ? `, then ${rest.join(' and ')}` : '',
   };
+}
+
+export const NO_TIMES = "Bus times aren't available right now";
+
+/** Runs all day, so far as its number tells: not a short trip (12A), an express (12e), or a peak-hour city service (6xx). */
+const allDay = (service: string) => /^\d+[GW]?$/.test(service) && !/^[56]\d\d/.test(service);
+
+/**
+ * Whether bus times are missing, rather than no bus being due: LTA could not be asked, or answered with no buses at
+ * all at an hour when some must be running. Late at night no buses is the truth, unless maintenance is on.
+ */
+export function timesMissing(
+  { data, error }: { data?: ArrivalsResponse; error?: Error }, scheduled: string[] | undefined, now: number, maintenance: boolean,
+): boolean {
+  if (!data) return error instanceof ServerError;
+  if (data.services.some((s) => s.next.length > 0)) return false;
+  const hour = hourInSingapore(now);
+  return (scheduled ?? []).some(allDay) && (maintenance || (hour >= 6 && hour < 23));
 }
 
 /** Grey out times that may no longer be live. */

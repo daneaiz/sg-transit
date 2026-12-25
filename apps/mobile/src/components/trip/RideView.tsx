@@ -9,6 +9,7 @@ import {
 } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useAppActive } from '../../hooks/useAppActive';
+import { useNotice } from '../../hooks/useNotice';
 import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
 import { questStore, useQuest } from '../../hooks/useQuest';
@@ -21,6 +22,7 @@ import {
 } from '../../lib/rideView';
 import { timesGrey } from '../../lib/stopView';
 import { legLabel } from '../../lib/tripPlanner';
+import { NoticeBanner } from '../NoticeBanner';
 import { Appear, Reveal } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { Fold } from '../ui/Fold';
@@ -250,6 +252,8 @@ export function RideView() {
         ) : null}</Reveal>
       </View>
 
+      {waitingFor ? <NoticeBanner style={styles.maintenance} /> : null}
+
       {/* Below the header, over the top of the map: the header sits above everything else (zIndex 2). */}
       <View style={styles.toastLayer} pointerEvents="none">
         <Toast toast={lastToast} onGone={clearToast} />
@@ -332,13 +336,19 @@ export function RideView() {
   );
 }
 
-/** When the bus to board comes. Nothing while unknown. */
+/** When the bus to board comes, or that this is not known. Nothing until asked. */
 function BoardTime({ service, code }: { service: string; code: string }) {
+  const p = usePalette();
   const { data, error, lastSuccess } = useArrivals(code);
   const now = useNow();
   const row = data && mergeServices(data.services, stopServices[code]).find((r) => r.service === service);
   const label = row?.operating ? row.next.map((b) => etaLabel(b.eta, now)).find((l) => l !== null) : undefined;
-  return label ? <Time strong big label={label} old={timesGrey(now, lastSuccess, error)} /> : null;
+  const notice = useNotice(now);
+  if (label) return <Time strong big label={label} old={timesGrey(now, lastSuccess, error)} />;
+  if (!data && !error) return null;
+  // The banner about maintenance already says that trips still work.
+  const said = notice?.on && !notice.hidden;
+  return <Text style={[styles.noTime, { color: p.mute }]}>{said ? 'No live time' : 'No live time. Your trip still works.'}</Text>;
 }
 
 function MenuItem({ label, onPress }: { label: string; onPress(): void }) {
@@ -352,6 +362,7 @@ function MenuItem({ label, onPress }: { label: string; onPress(): void }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  maintenance: { marginHorizontal: 20 },
   toastLayer: { height: 0, zIndex: 3, elevation: 3 },
   header: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 12, zIndex: 2 },
   headerTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -359,6 +370,7 @@ const styles = StyleSheet.create({
   towards: { flex: 1, fontSize: 18 },
   next: { marginTop: 2, fontSize: 32, lineHeight: 38, fontWeight: '700' },
   nextLabel: { fontSize: 18 },
+  noTime: { flexShrink: 1, fontSize: 16, textAlign: 'right' },
   soFar: { fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
   search: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   menuButton: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },

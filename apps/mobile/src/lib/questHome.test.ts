@@ -1,5 +1,5 @@
 import { BADGES, emptyCollection, type Collection, type ServiceRow, type TripLogEntry } from '@transport/shared';
-import { badgeNews, badgeProgress, earnedNews, litStations, litStops, nextGoal, shortCount, sideQuests, type NearStop } from './questHome';
+import { badgeNews, badgeProgress, earnedNews, litStations, litStops, nextGoal, shortCount, sideQuests, type NearStop, sideQuestNotes } from './questHome';
 
 const trip = (finished = true): TripLogEntry => ({ at: 0, to: '', legs: [], km: 1, points: 1, finished, noPoints: false });
 const some = (over: Partial<Collection>): Collection => ({ ...emptyCollection(), badges: ['first'], ...over });
@@ -80,3 +80,18 @@ describe('sideQuests', () => {
 
 it('shortCount shortens thousands without rounding up', () =>
   expect([0, 999, 1000, 1999, 5212].map(shortCount)).toEqual(['0', '999', '1K', '1.9K', '5.2K']));
+
+describe('sideQuestNotes', () => {
+  const base = { count: 0, looking: false, located: true, unavailable: false };
+  it('tells no new buses from not knowing', () => {
+    expect(sideQuestNotes(base).side).toBe('None nearby');
+    expect(sideQuestNotes({ ...base, unavailable: true })).toEqual({
+      side: "Can't check buses right now", empty: "Can't check buses right now. Try again in a few minutes.",
+    });
+  });
+  it('counts, looks and asks for location as before', () => {
+    expect(sideQuestNotes({ ...base, count: 8 }).side).toBe('8 nearby');
+    expect(sideQuestNotes({ ...base, looking: true, located: false }).side).toBe('Looking…');
+    expect(sideQuestNotes({ ...base, located: false }).side).toBe('Needs location');
+  });
+});

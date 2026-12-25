@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { planReward, theme } from '@transport/shared';
+import { formatKm, inSingapore, nearestStops, planReward, stops, theme } from '@transport/shared';
 import type { BusStop, Collection, PlaceResult, Point, TripPlan } from '@transport/shared';
 import { api } from '../../api';
 import { useAddress } from '../../hooks/useAddress';
@@ -11,11 +11,13 @@ import { questStore } from '../../hooks/useQuest';
 import { calmCase, createRequestGate, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
 import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
 import { AlertBanner } from '../AlertBanner';
+import { NoticeBanner } from '../NoticeBanner';
 import { Appear, Reveal } from '../ui/Appear';
 import { BackLink, Button } from '../ui/Button';
 import { BusIcon, Icon } from '../ui/Icons';
 import { Note } from '../ui/Note';
 import { Press } from '../ui/Press';
+import { PulseDot } from '../ui/PulseDot';
 import { Stage } from '../ui/Stage';
 import { Text, TextInput } from '../ui/Text';
 import { PlanCard } from './PlanCard';
@@ -134,7 +136,8 @@ export function Planner({ collection, onStart, onClose }: Props) {
             <Result title="Your location" detail={address ?? 'Where your phone is now'} onPress={() => pickStart(null)} />
           ) : null}
           {fromQuery.trim() ? <PlaceResults query={fromQuery} onPick={pickStart} />
-            : <Note text="Type the place or bus stop you're starting from." />}
+            : device && inSingapore(device) ? <NearbyStarts from={device} onPick={pickStart} />
+              : <Note text="Type the place or bus stop you're starting from." />}
         </>
       );
     }
@@ -183,7 +186,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
           <View style={styles.line}>
             <View style={[styles.dot, { borderColor: p.mute }]} />
             {choosingStart ? (
-              <Field label="Where from?" value={fromQuery} onChange={setFromQuery} autoFocus={changingStart} />
+              <Field label="Where from?" placeholder="Stop name, number or place" value={fromQuery} onChange={setFromQuery} autoFocus={changingStart} />
             ) : (
               <Start
                 name={start ? placeName(start) : device ? 'Your location' : 'Finding your location…'}
@@ -221,6 +224,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
         automaticallyAdjustKeyboardInsets
       >
         <AlertBanner style={{ marginHorizontal: edge }} />
+        <NoticeBanner onPage={cards} style={{ marginHorizontal: edge }} />
         {body()}
       </ScrollView>
     </View>
@@ -269,8 +273,8 @@ function Picked({ label, name, onClear }: { label: string; name: string; onClear
   );
 }
 
-export function Field({ label, value, autoFocus, onChange, onFocus }: {
-  label: string; value: string; autoFocus?: boolean; onChange(q: string): void; onFocus?(): void;
+export function Field({ label, placeholder = label, value, autoFocus, onChange, onFocus }: {
+  label: string; placeholder?: string; value: string; autoFocus?: boolean; onChange(q: string): void; onFocus?(): void;
 }) {
   const p = usePalette();
   return (
@@ -278,7 +282,7 @@ export function Field({ label, value, autoFocus, onChange, onFocus }: {
       value={value}
       onChangeText={onChange}
       onFocus={onFocus}
-      placeholder={label}
+      placeholder={placeholder}
       autoFocus={autoFocus}
       placeholderTextColor={p.mute}
       autoCorrect={false}
@@ -323,6 +327,48 @@ export function StopResults({ query, onPick }: { query: string; onPick(s: BusSto
   return results.map((s) => (
     <Result key={s.code} title={s.name} detail={`Stop ${s.code}, ${s.road}`} onPress={() => onPick(s)} />
   ));
+}
+
+const NEAR_STARTS = 5;
+
+/** The stops closest to the phone, to start from one of them. The nearest stands out. */
+function NearbyStarts({ from, onPick }: { from: Point; onPick(pl: PlaceResult): void }) {
+  const p = usePalette();
+  const { lat, lng } = from;
+  const near = useMemo(() => nearestStops(stops, { lat, lng }, NEAR_STARTS), [lat, lng]);
+  return (
+    <Appear>
+      <View style={styles.nearHeading}>
+        <PulseDot />
+        <Text accessibilityRole="header" style={[styles.nearTitle, { color: p.ink }]}>Stops near you</Text>
+      </View>
+      {near.map((s, i) => {
+        const nearest = i === 0;
+        return (
+          <Press
+            key={s.code}
+            onPress={() => onPick(stopAsPlace(s))}
+            accessibilityRole="button"
+            accessibilityLabel={`${nearest ? 'Nearest: ' : ''}${s.name}, stop ${s.code}, ${s.road}, ${formatKm(s.km)} away`}
+            style={[styles.near, nearest ? [styles.nearest, { backgroundColor: p.panel }] : { borderBottomColor: p.line }]}
+          >
+            <View style={styles.nearMain}>
+              <Text style={[styles.rowTitle, nearest && styles.nearestName, { color: p.ink }]}>{s.name}</Text>
+              <Text style={{ color: p.mute, fontSize: 15 }}>Stop {s.code}, {s.road}</Text>
+            </View>
+            <View style={styles.nearEnd}>
+              {nearest ? (
+                <View style={[styles.tag, { backgroundColor: p.ink }]}>
+                  <Text style={[styles.tagText, { color: p.bg }]}>Nearest</Text>
+                </View>
+              ) : null}
+              <Text style={{ color: p.mute, fontSize: 15 }}>{formatKm(s.km)}</Text>
+            </View>
+          </Press>
+        );
+      })}
+    </Appear>
+  );
 }
 
 /** Places and bus stops matching what was typed. */
@@ -405,5 +451,15 @@ const styles = StyleSheet.create({
   buses: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingLeft: 12 },
   busesText: { fontSize: 15, fontWeight: '600' },
   heading: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 2, fontSize: 19, fontWeight: '700' },
+  nearHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 10 },
+  nearTitle: { fontSize: 19, fontWeight: '700' },
+  near: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, marginHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1 },
+  // Reaches out past the others, so the names still line up.
+  nearest: { marginHorizontal: 6, paddingHorizontal: 14, borderRadius: 10, borderBottomWidth: 0 },
+  nearMain: { flex: 1, gap: 1 },
+  nearestName: { fontWeight: '700' },
+  nearEnd: { alignItems: 'flex-end', gap: 4 },
+  tag: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999 },
+  tagText: { fontSize: 13, fontWeight: '600' },
   message: { marginHorizontal: 20, marginVertical: 12, fontSize: 16 },
 });

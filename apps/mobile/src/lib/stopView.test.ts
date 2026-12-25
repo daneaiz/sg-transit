@@ -1,4 +1,5 @@
-import { couldntUpdateLabel, isStale, nextBusesText, staleTimesLabel, timesGrey, busesNote, crowdLabel, deckLabel, lineCodeFromDataMall, stopTitle, updatedLabel, rowLabels } from './stopView';
+import { couldntUpdateLabel, isStale, nextBusesText, staleTimesLabel, timesGrey, busesNote, crowdLabel, deckLabel, lineCodeFromDataMall, stopTitle, updatedLabel, rowLabels, timesMissing } from './stopView';
+import { ServerError } from '../api';
 
 const stop = { code: '83139', name: 'Blk 1', road: 'Some Rd', lat: 1, lng: 1 };
 
@@ -113,5 +114,35 @@ describe('rowLabels', () => {
     const out = rowLabels([row('155'), row('155')], stopsList);
     expect(out[0].key).not.toBe(out[1].key);
     expect(out.map((o) => o.to)).toEqual([undefined, undefined]);
+  });
+});
+
+describe('timesMissing', () => {
+  const noon = Date.parse('2027-01-10T12:00:00+08:00');
+  const night = Date.parse('2027-01-10T02:00:00+08:00');
+  const answer = (...services: { service: string; operator: string; next: never[] }[]) => ({ data: { stop: '1', fetchedAt: '', services } });
+  const bus = { eta: '2027-01-10T12:05:00+08:00', load: 'SEA' as const, wheelchair: true, type: 'SD' as const };
+
+  it('when LTA answers with no buses at all in the daytime', () => {
+    expect(timesMissing(answer(), ['40'], noon, false)).toBe(true);
+    expect(timesMissing(answer({ service: '40', operator: '', next: [] }), ['40'], noon, false)).toBe(true);
+    expect(timesMissing(answer(), ['225G'], noon, false)).toBe(true);
+  });
+  it('not when any bus has a time', () => {
+    const data = { stop: '1', fetchedAt: '', services: [{ service: '61', operator: '', next: [bus] }] };
+    expect(timesMissing({ data }, ['40', '61'], noon, true)).toBe(false);
+  });
+  it('not at night, when no buses is the truth, unless maintenance is on', () => {
+    expect(timesMissing(answer(), ['40'], night, false)).toBe(false);
+    expect(timesMissing(answer(), ['40'], night, true)).toBe(true);
+  });
+  it('not at a stop with only peak-hour or short services, or none', () => {
+    expect(timesMissing(answer(), ['12e', '41A', '651'], noon, false)).toBe(false);
+    expect(timesMissing(answer(), undefined, noon, true)).toBe(false);
+  });
+  it('when the server could not get them, but not when the phone is offline or still loading', () => {
+    expect(timesMissing({ error: new ServerError('x') }, ['40'], night, false)).toBe(true);
+    expect(timesMissing({ error: new Error('offline') }, ['40'], noon, false)).toBe(false);
+    expect(timesMissing({}, ['40'], noon, false)).toBe(false);
   });
 });

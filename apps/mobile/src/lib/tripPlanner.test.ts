@@ -1,5 +1,5 @@
 import { type TripLeg, type TripMode, type TripPlan } from '@transport/shared';
-import { chipText, legLabel, legStops, lineColor, newOnTheWay, offerablePlans, planSummary, shouldReplan } from './tripPlanner';
+import { chipText, legLabel, legStops, lineColor, newOnTheWay, offerablePlans, planSummary, shouldReplan, boardAt } from './tripPlanner';
 
 const leg = (mode: TripMode, service: string, minutes = 5): TripLeg => ({
   mode, service, minutes, towards: 'X', km: 1, line: [], stops: [],
@@ -72,4 +72,16 @@ describe('shouldReplan', () => {
     expect(shouldReplan(home, north(50))).toBe(false);
     expect(shouldReplan(home, north(400))).toBe(true);
   });
+});
+
+describe('boardAt', () => {
+  const at = (name: string) => ({ code: '1', name, lat: 1, lng: 1, km: 0 });
+  const leg = (mode: 'walk' | 'bus', ...names: string[]) => (
+    { mode, service: '', towards: '', minutes: 1, km: 1, line: [], stops: names.map(at) }
+  );
+  const plan = (...legs: ReturnType<typeof leg>[]) => ({ minutes: 1, walkMinutes: 0, changes: 0, legs });
+  it('names where the first ride starts, not where the walk does', () => {
+    expect(boardAt(plan(leg('walk', 'Home', 'Exit B'), leg('bus', 'Exit B', 'Paya Lebar')))).toBe('Board at Exit B');
+  });
+  it('says nothing for a walk', () => expect(boardAt(plan(leg('walk', 'Home', 'Shop')))).toBeNull());
 });

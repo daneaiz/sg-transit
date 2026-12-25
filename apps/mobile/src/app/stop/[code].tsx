@@ -12,6 +12,7 @@ import { Press } from '../../components/ui/Press';
 import { Text } from '../../components/ui/Text';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useFavourites } from '../../hooks/useFavourites';
+import { useNotice } from '../../hooks/useNotice';
 import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
 import { useQuest } from '../../hooks/useQuest';
@@ -19,7 +20,7 @@ import { usePins } from '../../hooks/usePins';
 import { goBack } from '../../lib/goBack';
 import { openRide } from '../../lib/openRide';
 import { pinnedFirst } from '../../lib/pins';
-import { busesNote, isStale, rowLabels, staleTimesLabel, stopTitle, updatedLabel } from '../../lib/stopView';
+import { NO_TIMES, busesNote, isStale, rowLabels, staleTimesLabel, stopTitle, timesMissing, updatedLabel } from '../../lib/stopView';
 
 export default function StopRoute() {
   const { code } = useLocalSearchParams<{ code: string }>();
@@ -37,7 +38,9 @@ function StopScreen({ code }: { code: string }) {
   const stop = findStop(stops, code);
   const saved = isSaved(code);
   const stale = isStale(now, lastSuccess);
-  const rows = data ? mergeServices(data.services, stopServices[code]) : [];
+  // The buses are still listed without their times, as they can be ridden all the same.
+  const missing = timesMissing({ data, error }, stopServices[code], now, useNotice(now)?.on ?? false);
+  const rows = data || missing ? mergeServices(data?.services ?? [], stopServices[code]) : [];
   const labels = rowLabels(rows, stops);
   const { pinned, togglePin } = usePins(code, rows);
   const listed = pinnedFirst(rows.map((row, i) => ({ row, ...labels[i], pinned: pinned(row) })), (x) => x.pinned);
@@ -58,7 +61,7 @@ function StopScreen({ code }: { code: string }) {
   };
 
   const failed = data !== undefined && error !== undefined;
-  const footer = [failed ? '' : updatedLabel(now, lastSuccess, error), busesNote(rows)].filter(Boolean).join('\n');
+  const footer = [failed || missing ? '' : updatedLabel(now, lastSuccess, error), busesNote(rows)].filter(Boolean).join('\n');
 
   return (
     <View style={[styles.flex, { backgroundColor: p.bg }]}>
@@ -77,9 +80,9 @@ function StopScreen({ code }: { code: string }) {
           </Press>
         </View>
         {stop ? <Text style={[styles.where, { color: p.mute }]}>{stop.road}, stop {code}</Text> : null}
-        {failed ? (
+        {failed || missing ? (
           <View style={[styles.failed, { backgroundColor: p.panel }]}>
-            <Text style={[styles.failedText, { color: p.ink }]}>{staleTimesLabel(now, lastSuccess)}</Text>
+            <Text style={[styles.failedText, { color: p.ink }]}>{missing ? NO_TIMES : staleTimesLabel(now, lastSuccess)}</Text>
             <Press onPress={() => void onRefresh()} accessibilityRole="button" style={styles.again}>
               <Text style={[styles.againText, { color: p.ink }]}>Try again</Text>
             </Press>
@@ -94,6 +97,7 @@ function StopScreen({ code }: { code: string }) {
             row={item.row}
             now={now}
             stale={stale}
+            noTimes={missing}
             to={item.to}
             ride={
               // One trip at a time.
@@ -106,7 +110,8 @@ function StopScreen({ code }: { code: string }) {
         )}
         ListHeaderComponent={<AlertBanner style={styles.alert} />}
         ListEmptyComponent={
-          data ? <Note text="No buses due right now." />
+          missing ? undefined
+            : data ? <Note text="No buses due right now." />
             : error ? <Note title="Couldn't load bus times" text="Check your connection, then pull down to try again." />
               : <Note text="Loading…" />
         }

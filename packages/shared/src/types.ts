@@ -15,6 +15,9 @@ export type AlertsResponse = {
   message: string;
   fetchedAt: string;
 };
+/** Planned maintenance by LTA, when bus times may be missing. ISO times. */
+export type MaintenanceNotice = { from: string; until: string };
+export type NoticesResponse = { notices: MaintenanceNotice[] };
 export type PlaceResult = { building: string; address: string; postcode: string; lat: number; lng: number };
 export type ServiceRow = ServiceArrivals & { operating: boolean };
 export type TripMode = "bus" | "mrt" | "walk";

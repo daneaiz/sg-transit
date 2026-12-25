@@ -4,12 +4,13 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { formatKm, mergeServices, stopServices, stops } from '@transport/shared';
 import type { BusStop } from '@transport/shared';
 import { useArrivals } from '../hooks/useArrivals';
+import { useNotice } from '../hooks/useNotice';
 import { useNow } from '../hooks/useNow';
 import { usePalette } from '../hooks/usePalette';
 import { usePins } from '../hooks/usePins';
 import { nextPerService } from '../lib/nextPerService';
 import { pinnedFirst } from '../lib/pins';
-import { couldntUpdateLabel, rowLabels, stopTitle, timesGrey } from '../lib/stopView';
+import { NO_TIMES, couldntUpdateLabel, rowLabels, stopTitle, timesGrey, timesMissing } from '../lib/stopView';
 import { Appear } from './ui/Appear';
 import { PinIcon } from './ui/Icons';
 import { Plate } from './ui/Plate';
@@ -48,7 +49,8 @@ export function StopCard({
   );
   const spoken = next.map((n) => `${n.pinned ? 'pinned ' : ''}${n.service} ${n.label === 'Arr' ? 'arriving' : n.label}`).join(', ');
   const side = km !== undefined ? formatKm(km) : stop?.road;
-  const message = data ? 'No buses due right now' : error ? "Couldn't load arrivals." : 'Loading…';
+  const missing = timesMissing({ data, error }, stopServices[code], now, useNotice(now)?.on ?? false);
+  const message = missing ? NO_TIMES : data ? 'No buses due right now' : error ? "Couldn't load arrivals." : 'Loading…';
 
   return (
     <Press
@@ -80,7 +82,7 @@ export function StopCard({
       ) : (
         <Text style={[styles.message, { color: p.mute }]}>{message}</Text>
       )}
-      {data && error ? (
+      {data && error && !missing ? (
         <Text style={{ color: p.mute, fontSize: 14 }}>{couldntUpdateLabel(now, lastSuccess)}</Text>
       ) : null}
       <View style={[styles.rule, { backgroundColor: p.line }]} />

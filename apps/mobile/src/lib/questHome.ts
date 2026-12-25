@@ -109,5 +109,21 @@ export function sideQuests(near: NearStop[], rode: string[], now: number): SideQ
   }).slice(0, MAX_QUESTS);
 }
 
+/** What to say beside Side quests, and in its drawer when it is empty. */
+export function sideQuestNotes({ count, looking, located, unavailable }: {
+  count: number; looking: boolean;
+  /** The phone's position is known. */
+  located: boolean;
+  /** Bus times could not be had at any stop nearby. */
+  unavailable: boolean;
+}): { side: string; empty: string } {
+  const empty = !located ? 'Turn on location to find buses near you.'
+    : unavailable ? "Can't check buses right now. Try again in a few minutes."
+      : 'No new buses nearby right now. Check back in a few minutes.';
+  const side = looking ? 'Looking…' : !located ? 'Needs location' : count > 0 ? `${count} nearby`
+    : unavailable ? "Can't check buses right now" : 'None nearby';
+  return { side, empty };
+}
+
 /** A count for a tight space: 5,212 is 5.2K. Cut short rather than rounded up, so it never says more than is there. */
 export const shortCount = (n: number) => (n < 1000 ? String(n) : `${Math.floor(n / 100) / 10}K`);

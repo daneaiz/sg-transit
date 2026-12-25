@@ -6,6 +6,7 @@ import { useDeviceLocation } from '../hooks/useDeviceLocation';
 import { usePalette } from '../hooks/usePalette';
 import { usePullRefresh } from '../hooks/usePullRefresh';
 import { AlertBanner } from './AlertBanner';
+import { NoticeBanner } from './NoticeBanner';
 import { StopSections } from './StopSections';
 import { Field, StopResults } from './trip/Planner';
 import { Icon } from './ui/Icons';
@@ -39,6 +40,7 @@ export function BusesPanel({ onSample }: { /** Starts the sample trip. */ onSamp
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <AlertBanner style={styles.alert} />
+        <NoticeBanner style={styles.alert} />
         {query.trim() ? (
           <StopResults query={query} onPick={(s) => router.push(`/stop/${s.code}`)} />
         ) : (

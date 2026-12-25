@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { planReward, type Collection, type TripPlan } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
-import { legLabel, newOnTheWay } from '../../lib/tripPlanner';
+import { boardAt, legLabel, newOnTheWay } from '../../lib/tripPlanner';
 import { LegPlate } from '../ui/Plate';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
@@ -13,13 +13,14 @@ export function PlanCard({ plan, collection, onPress }: Props) {
   const p = usePalette();
   const reward = planReward(plan, collection);
   const fresh = newOnTheWay(reward);
+  const board = boardAt(plan);
   const spoken = [`${reward.points} XP`, fresh, `${plan.minutes} minutes`].filter(Boolean).join(', ');
   return (
     <Press
       sinks
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Earn ${spoken}: ${plan.legs.map(legLabel).join(', ')}`}
+      accessibilityLabel={`Earn ${spoken}: ${plan.legs.map(legLabel).join(', ')}${board ? `. ${board}` : ''}`}
       style={[styles.card, { backgroundColor: p.card, boxShadow: `0 1px 0 ${p.edge}` }]}
     >
       <View style={styles.top}>
@@ -27,6 +28,7 @@ export function PlanCard({ plan, collection, onPress }: Props) {
         <Text style={[styles.xp, { color: p.ink }]}>{reward.points} XP</Text>
       </View>
       {fresh ? <Text style={[styles.soft, { color: p.mute }]}>{fresh}</Text> : null}
+      {board ? <Text style={[styles.board, { color: p.ink }]}>{board}</Text> : null}
       <View style={styles.legs}>
         {plan.legs.map((leg, i) => (leg.mode === 'walk'
           ? <Text key={i} style={[styles.soft, { color: p.mute }]}>{legLabel(leg)}</Text>
@@ -43,5 +45,6 @@ const styles = StyleSheet.create({
   minutes: { fontSize: 23, lineHeight: 28, fontWeight: '700' },
   xp: { fontSize: 18, fontWeight: '700' },
   soft: { fontSize: 15 },
-  legs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 8, marginTop: 12 },
+  board: { marginTop: 10, fontSize: 15, fontWeight: '600' },
+  legs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: 8, marginTop: 8 },
 });

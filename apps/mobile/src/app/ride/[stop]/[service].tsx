@@ -11,11 +11,12 @@ import { BackLink, Button } from '../../../components/ui/Button';
 import { Plate } from '../../../components/ui/Plate';
 import { Text } from '../../../components/ui/Text';
 import { useArrivals } from '../../../hooks/useArrivals';
+import { useNotice } from '../../../hooks/useNotice';
 import { useNow } from '../../../hooks/useNow';
 import { usePalette } from '../../../hooks/usePalette';
 import { questStore, useQuest } from '../../../hooks/useQuest';
 import { goBack } from '../../../lib/goBack';
-import { timesGrey } from '../../../lib/stopView';
+import { NO_TIMES, timesGrey, timesMissing } from '../../../lib/stopView';
 
 export default function RideRoute() {
   const p = usePalette();
@@ -85,10 +86,12 @@ function NextBuses({ stop, service, destination }: { stop: string; service: stri
   const { data, error, lastSuccess } = useArrivals(stop);
   const now = useNow();
   const rows = data ? mergeServices(data.services, stopServices[stop]).filter((r) => r.service === service) : [];
+  const missing = timesMissing({ data, error }, stopServices[stop], now, useNotice(now)?.on ?? false);
   const row = rows.find((r) => r.destination === destination) ?? rows[0];
   return (
     <View style={[styles.times, { borderColor: p.line }]}>
-      {row ? <BusTimes wide row={row} now={now} stale={timesGrey(now, lastSuccess, error)} />
+      {missing ? <Text style={{ color: p.mute, fontSize: 16 }}>{NO_TIMES}</Text>
+        : row ? <BusTimes wide row={row} now={now} stale={timesGrey(now, lastSuccess, error)} />
         : <Text style={{ color: p.mute, fontSize: 16 }}>{error ? "Couldn't load bus times." : data ? 'No times for this bus.' : 'Loading bus times…'}</Text>}
     </View>
   );

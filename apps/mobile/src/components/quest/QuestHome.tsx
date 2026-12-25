@@ -9,13 +9,15 @@ import {
 import { useArrivals } from '../../hooks/useArrivals';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
 import { useEmoji } from '../../hooks/useEmoji';
+import { useNotice } from '../../hooks/useNotice';
 import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
 import { lastDevicePlace } from '../../lib/deviceLocation';
 import { inExpoGo } from '../../lib/expoGo';
-import { litStations, litStops, nextGoal, shortCount, sideQuests, type Earned, type SideQuest } from '../../lib/questHome';
-import { timesGrey } from '../../lib/stopView';
+import { litStations, litStops, nextGoal, shortCount, sideQuestNotes, sideQuests, type Earned, type SideQuest } from '../../lib/questHome';
+import { timesGrey, timesMissing } from '../../lib/stopView';
 import { AlertBanner } from '../AlertBanner';
+import { NoticeBanner } from '../NoticeBanner';
 import { Reveal } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { Emoji } from '../ui/Emoji';
@@ -59,9 +61,10 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
   const tip = useTip();
   const goal = nextGoal(c);
   const here = device && inSingapore(device) ? device : null;
-  const { quests, looking } = useSideQuests(here, c.rode);
-  const sideNote = looking || (device === undefined && state !== 'ask') ? 'Looking…' : !device ? 'Needs location'
-    : quests.length > 0 ? `${quests.length} nearby` : 'None nearby';
+  const { quests, looking, unavailable } = useSideQuests(here, c.rode);
+  const notes = sideQuestNotes({
+    count: quests.length, looking: looking || (device === undefined && state !== 'ask'), located: !!device, unavailable,
+  });
   const lastPlace = useLastPlace();
   const [drawer, setDrawer] = useState(false);
   const closeDrawer = useCallback(() => setDrawer(false), []);
@@ -122,16 +125,17 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
 
       <View style={[styles.sheet, { backgroundColor: p.bg }]}>
         <AlertBanner />
+        <NoticeBanner />
         <Button label="Where to?" icon="search" onPress={onPlan} />
         <Press
           onPress={() => setDrawer(true)}
           accessibilityRole="button"
-          accessibilityLabel={`Side quests, ${sideNote}`}
+          accessibilityLabel={`Side quests, ${notes.side}`}
           style={styles.side}
         >
           <Text style={[styles.sideText, { color: p.ink }]}>Side quests</Text>
           <View style={styles.sideEnd}>
-            <Text style={[styles.sideCount, { color: p.mute }]}>{sideNote}</Text>
+            <Text style={[styles.sideCount, { color: p.mute }]}>{notes.side}</Text>
             <View style={styles.sideArrow}><Icon name="chevron-right" size={16} color={p.mute} /></View>
           </View>
         </Press>
@@ -147,10 +151,7 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
         <SideQuests
           quests={quests}
           onClose={closeDrawer}
-          emptyNote={
-            here ? 'No new buses nearby right now. Check back in a few minutes.'
-              : 'Turn on location to find buses near you.'
-          }
+          emptyNote={notes.empty}
         />
       ) : null}
     </View>
@@ -236,7 +237,9 @@ function CountStat({ count, total, noun, tip, narrow, icon }: {
 }
 
 /** Never-ridden buses at the three closest stops. Times that may be out of date are left out. */
-function useSideQuests(from: { lat: number; lng: number } | null, rode: string[]): { quests: SideQuest[]; looking: boolean } {
+function useSideQuests(from: { lat: number; lng: number } | null, rode: string[]): {
+  quests: SideQuest[]; looking: boolean; /** No stop nearby has times. */ unavailable: boolean;
+} {
   const lat = from?.lat;
   const lng = from?.lng;
   const near = useMemo(
@@ -246,13 +249,17 @@ function useSideQuests(from: { lat: number; lng: number } | null, rode: string[]
   // One hook per stop, always three, so the order of hooks never changes.
   const arrivals = [useArrivals(near[0]?.code), useArrivals(near[1]?.code), useArrivals(near[2]?.code)];
   const now = useNow();
+  const maintenance = useNotice(now)?.on ?? false;
   const listed = near.map((s, i) => {
     const { data, error, lastSuccess } = arrivals[i];
     const live = data && !timesGrey(now, lastSuccess, error);
     return { code: s.code, name: s.name, km: s.km, rows: live ? mergeServices(data.services, stopServices[s.code]) : [] };
   });
   const looking = near.length > 0 && arrivals.every((a) => !a.data && !a.error);
-  return { quests: sideQuests(listed, rode, now), looking };
+  const unavailable = near.length > 0 && !looking && near.every((s, i) => (
+    !!arrivals[i].error || timesMissing(arrivals[i], stopServices[s.code], now, maintenance)
+  ));
+  return { quests: sideQuests(listed, rode, now), looking, unavailable };
 }
 
 const BAR_HEIGHT = 60;
@@ -285,10 +292,10 @@ const styles = StyleSheet.create({
   tipText: { color: '#fff', fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
   // Its rounded top overlaps the map.
   sheet: { marginTop: -16, paddingHorizontal: EDGE, paddingTop: 20, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
-  side: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 50, marginVertical: 8 },
+  side: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 50, marginVertical: 8 },
   sideText: { fontSize: 17, fontWeight: '600' },
-  sideCount: { fontSize: 17, fontWeight: '500', fontVariant: ['tabular-nums'] },
-  sideEnd: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: -4 },
+  sideCount: { flexShrink: 1, fontSize: 17, textAlign: 'right', fontWeight: '500', fontVariant: ['tabular-nums'] },
+  sideEnd: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: -4 },
   sideArrow: { opacity: 0.55 },
   goal: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 14, paddingBottom: 16, borderTopWidth: 1 },
   goalText: { flex: 1, fontSize: 16, lineHeight: 21 },

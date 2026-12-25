@@ -10,6 +10,12 @@ export function legLabel(leg: TripLeg): string {
   return `Walk ${leg.minutes} min`;
 }
 
+/** Where the first bus or train is boarded, by name: the nearest stop can be the one for the other direction. */
+export function boardAt(plan: TripPlan): string | null {
+  const name = plan.legs.find((l) => l.mode !== 'walk')?.stops[0]?.name;
+  return name ? `Board at ${name}` : null;
+}
+
 /** How far a ride goes: "12 stops" or "1 station", the one to get off at included. */
 export function legStops(leg: TripLeg): string {
   const count = leg.stops.length - 1;

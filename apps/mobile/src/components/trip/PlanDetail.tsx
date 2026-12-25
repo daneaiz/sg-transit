@@ -3,9 +3,10 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { mergeServices, stopServices, stops, type planReward, type TripPlan } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
+import { useNotice } from '../../hooks/useNotice';
 import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
-import { couldntUpdateLabel, nextBusesText, rowLabels } from '../../lib/stopView';
+import { NO_TIMES, couldntUpdateLabel, nextBusesText, rowLabels, timesMissing } from '../../lib/stopView';
 import { newOnTheWay, planSummary } from '../../lib/tripPlanner';
 import type { LocationState } from '../../lib/tripLocation';
 import { AlertBanner } from '../AlertBanner';
@@ -33,6 +34,8 @@ type Props = {
 function NextBuses({ service, code }: { service: string; code: string }) {
   const { data, error, lastSuccess } = useArrivals(code);
   const now = useNow();
+  const maintenance = useNotice(now)?.on ?? false;
+  if (timesMissing({ data, error }, stopServices[code], now, maintenance)) return <Soft>{NO_TIMES}</Soft>;
   if (!data) return <Soft>{error ? "Couldn't load bus times." : 'Loading bus times…'}</Soft>;
   const rows = mergeServices(data.services, stopServices[code]).filter((r) => r.service === service);
   if (rows.length === 0) return <Soft>No times for bus {service}.</Soft>;
