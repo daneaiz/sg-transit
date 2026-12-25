@@ -14,6 +14,7 @@ import { AlertBanner } from '../AlertBanner';
 import { NoticeBanner } from '../NoticeBanner';
 import { Appear, Reveal } from '../ui/Appear';
 import { BackLink, Button } from '../ui/Button';
+import { Fold } from '../ui/Fold';
 import { BusIcon, Icon } from '../ui/Icons';
 import { Note } from '../ui/Note';
 import { Press } from '../ui/Press';
@@ -24,6 +25,17 @@ import { PlanCard } from './PlanCard';
 import { PlanDetail } from './PlanDetail';
 
 const DEBOUNCE_MS = 300;
+/** A stop further than this is not worth naming as the one nearby. */
+const NEAR_KM = 1;
+
+// The box with the start and the destination.
+const BOX_PAD = 2;
+const LINE = 54;
+const RULE = 1;
+const DOT = 14;
+const ARROW_GAP = 5;
+const ARROW_DOT = 2;
+const ARROW_PITCH = 6;
 
 type Search = { status: 'idle' | 'searching' | 'error' } | { status: 'done'; plans: TripPlan[] };
 
@@ -51,6 +63,9 @@ export function Planner({ collection, onStart, onClose }: Props) {
   const [chosen, setChosen] = useState<TripPlan | null>(null);
   const [retry, setRetry] = useState(0);
   const [startFailed, setStartFailed] = useState(false);
+  // Of the two lines in the box, for the arrow between their circles.
+  const [startHeight, setStartHeight] = useState(LINE);
+  const [endHeight, setEndHeight] = useState(LINE);
   const gate = useRef(createRequestGate()).current;
 
   // A picked start wins over the device position.
@@ -59,6 +74,16 @@ export function Planner({ collection, onStart, onClose }: Props) {
   fromRef.current = from;
   // Search again when the start changes kind; moves of the device position are checked below.
   const fromKey = start ? `${start.lat},${start.lng}` : device ? 'device' : null;
+
+  // An approximate position can be nearest to the wrong stop.
+  const near = !start && device && inSingapore(device) && state !== 'imprecise' ? device : null;
+  const nearLat = near?.lat;
+  const nearLng = near?.lng;
+  const nearStop = useMemo(() => {
+    if (nearLat === undefined || nearLng === undefined) return null;
+    const [s] = nearestStops(stops, { lat: nearLat, lng: nearLng }, 1);
+    return s && s.km <= NEAR_KM ? s : null;
+  }, [nearLat, nearLng]);
 
   const searchedFrom = useRef<Point | null>(null);
 
@@ -183,7 +208,8 @@ export function Planner({ collection, onStart, onClose }: Props) {
       <View style={{ paddingHorizontal: edge }}>
         <BackLink label="Quest" onPress={onClose} />
         <View style={[styles.box, cards ? { backgroundColor: p.card, boxShadow: `0 1px 0 ${p.edge}` } : { backgroundColor: p.panel }]}>
-          <View style={styles.line}>
+          <WayArrow length={(startHeight + endHeight) / 2 + RULE - DOT - 2 * ARROW_GAP} top={BOX_PAD + (startHeight + DOT) / 2 + ARROW_GAP} />
+          <View style={styles.line} onLayout={(e) => setStartHeight(e.nativeEvent.layout.height)}>
             <View style={[styles.dot, { borderColor: p.mute }]} />
             {choosingStart ? (
               <Field label="Where from?" placeholder="Stop name, number or place" value={fromQuery} onChange={setFromQuery} autoFocus={changingStart} />
@@ -191,12 +217,13 @@ export function Planner({ collection, onStart, onClose }: Props) {
               <Start
                 name={start ? placeName(start) : device ? 'Your location' : 'Finding your location…'}
                 detail={start || !device ? null : state === 'imprecise' ? 'Not exact: Precise Location is off' : address}
+                stop={nearStop}
                 onChange={() => setChangingStart(true)}
               />
             )}
           </View>
           <View style={[styles.rule, { backgroundColor: p.line }]} />
-          <View style={styles.line}>
+          <View style={styles.line} onLayout={(e) => setEndHeight(e.nativeEvent.layout.height)}>
             <View style={[styles.dot, styles.endDot]} />
             {place ? (
               <Picked label="To" name={placeName(place)} onClear={() => setPlace(null)} />
@@ -239,19 +266,44 @@ export function Planner({ collection, onStart, onClose }: Props) {
   );
 }
 
-/** Where the trip starts. A tap changes it. */
-function Start({ name, detail, onChange }: { name: string; detail: string | null; onChange(): void }) {
+/** The dotted arrow from the start's circle down to the destination's. */
+function WayArrow({ length, top }: { length: number; top: number }) {
+  const p = usePalette();
+  const dots = Math.max(1, Math.floor((length - 6) / ARROW_PITCH));
+  return (
+    <View pointerEvents="none" style={[styles.way, { top, height: length }]}>
+      <View style={styles.wayDots}>
+        {Array.from({ length: dots }, (_, i) => <View key={i} style={[styles.wayDot, { backgroundColor: p.mute }]} />)}
+      </View>
+      <View style={[styles.wayHead, { borderColor: p.mute }]} />
+    </View>
+  );
+}
+
+/** Where the trip starts, with the bus stop closest to it when that is the phone's position. A tap changes it. */
+function Start({ name, detail, stop, onChange }: {
+  name: string; detail: string | null; stop: (BusStop & { km: number }) | null; onChange(): void;
+}) {
   const p = usePalette();
   return (
     <Press
       onPress={onChange}
       accessibilityRole="button"
-      accessibilityLabel={`From: ${name}${detail ? `, ${detail}` : ''}. Change`}
+      accessibilityLabel={`From: ${name}${detail ? `, ${detail}` : ''}${stop ? `, nearest stop ${stop.name}, ${formatKm(stop.km)} away` : ''}. Change`}
       style={styles.picked}
     >
       <View style={styles.here}>
         <Text style={[styles.lineText, { color: p.ink }]} numberOfLines={1}>{name}</Text>
-        {detail ? <Text style={{ color: p.mute, fontSize: 15 }} numberOfLines={1}>{detail}</Text> : null}
+        <Fold>{detail ? <Text style={{ color: p.mute, fontSize: 15 }} numberOfLines={1}>{detail}</Text> : null}</Fold>
+        <Fold>
+          {stop ? (
+            <View style={styles.hereStop}>
+              <BusIcon size={18} color={p.ink} />
+              <Text style={[styles.hereStopName, { color: p.ink }]} numberOfLines={1}>{stop.name}</Text>
+              <Text style={{ color: p.mute, fontSize: 15 }}>{formatKm(stop.km)}</Text>
+            </View>
+          ) : null}
+        </Fold>
       </View>
       <Text style={[styles.change, { color: p.mute }]}>Change</Text>
     </Press>
@@ -432,12 +484,19 @@ function PlaceResults({ query, onPick }: { query: string; onPick(pl: PlaceResult
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  box: { marginTop: 4, paddingHorizontal: 16, paddingVertical: 2, borderRadius: 10 },
-  line: { flexDirection: 'row', alignItems: 'center', minHeight: 54, gap: 14 },
-  rule: { height: 1, marginLeft: 28 },
-  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 4 },
+  box: { marginTop: 4, paddingHorizontal: 16, paddingVertical: BOX_PAD, borderRadius: 10 },
+  line: { flexDirection: 'row', alignItems: 'center', minHeight: LINE, gap: 14 },
+  way: { position: 'absolute', left: 16, width: DOT, alignItems: 'center', opacity: 0.65 },
+  wayDots: { flex: 1, justifyContent: 'space-between' },
+  wayDot: { width: ARROW_DOT, height: ARROW_DOT, borderRadius: ARROW_DOT / 2 },
+  // The corner of a square, turned to point down.
+  wayHead: { width: 7, height: 7, marginBottom: 1, borderRightWidth: 1.25, borderBottomWidth: 1.25, transform: [{ rotate: '45deg' }] },
+  rule: { height: RULE, marginLeft: 28 },
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 4 },
   endDot: { borderColor: theme.alert },
   here: { flex: 1, paddingVertical: 9 },
+  hereStop: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 6 },
+  hereStopName: { flexShrink: 1, fontSize: 15, fontWeight: '600' },
   lineText: { fontSize: 17, fontWeight: '600' },
   input: { flex: 1, alignSelf: 'stretch', minHeight: 50, paddingRight: 12, fontSize: 17, fontWeight: '500' },
   picked: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12 },
