@@ -2,9 +2,10 @@ import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-nati
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { distanceKm, inSingapore, stops, theme, type Point, type Station } from '@transport/shared';
-import { ISLAND, islandPadding, lineMapStyle, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
-import { LINE_LOOK, LIT_STATION } from '../../lib/mapLayers';
+import { distanceKm, inSingapore, stops, type Point, type Station } from '@transport/shared';
+import { ISLAND, islandPadding, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
+import { useMapLoaded } from '../../hooks/useMapLoaded';
+import { useMapLook } from '../../hooks/useMapLook';
 import { MapVeil } from '../ui/MapVeil';
 import type { LocationState } from '../../lib/tripLocation';
 import { MapControls } from './MapControls';
@@ -25,7 +26,6 @@ export type QuestMapProps = {
   onLocate(): Promise<Point | null>;
 };
 
-const mapStyle = lineMapStyle();
 /** About a kilometre and a half across: the streets and stops within a walk. */
 const NEAR_ME_ZOOM = 14.3;
 /** Further than this from where the map opened, the rider would be off its middle. */
@@ -34,17 +34,23 @@ const RECENTRE_KM = 0.1;
 let lastMe: Point | null = null;
 
 /**
- * Singapore as a line map: every street with a bus in white, and the stops collected in yellow. Opens close
- * in on the rider, or on the whole island if the phone has never been found.
+ * Singapore as a line map: every street with a bus, and the stops collected in yellow, with the real streets close up.
+ * Opens close in on the rider, or on the whole island if the phone has never been found.
  */
-export default function QuestMap({ lit, stations, me, lastPlace, top, location, onLocate }: QuestMapProps) {
+export default function QuestMap(props: QuestMapProps) {
+  const map = useMapLook();
+  return <Board key={map.mode} {...props} map={map} />;
+}
+
+function Board({ lit, stations, me, lastPlace, top, location, onLocate, map }: QuestMapProps & { map: ReturnType<typeof useMapLook> }) {
+  const { look, colors } = map;
   const camera = useRef<CameraRef>(null);
   const collected = useMemo(() => stopsGeoJSON(stops.filter((s) => lit.has(s.code))), [lit]);
   const trains = useMemo(() => pointsGeoJSON(stations), [stations]);
   const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
 
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const [loaded, setLoaded] = useState(false);
+  const { ready, finished, onFinished } = useMapLoaded();
   const [start] = useState(() => [me, lastMe, lastPlace].find((at) => at && inSingapore(at)) ?? null);
   // opening: the island, until the phone is found. island: asked for, so it stays, whatever the map's size.
   // near: on the rider. free: wherever they have moved the map to.
@@ -71,10 +77,10 @@ export default function QuestMap({ lit, stations, me, lastPlace, top, location, 
   useEffect(() => {
     if (!me || !inSingapore(me)) return;
     lastMe = me;
-    if (!loaded) return;
+    if (!ready) return;
     const off = !centre.current || distanceKm(centre.current, me) > RECENTRE_KM;
     if (view.current === 'opening' || (view.current === 'near' && off)) nearMe(me);
-  }, [me, loaded, nearMe]);
+  }, [me, ready, nearMe]);
 
   const wholeIsland = () => {
     view.current = 'island';
@@ -82,14 +88,14 @@ export default function QuestMap({ lit, stations, me, lastPlace, top, location, 
   };
 
   return (
-    <View style={styles.fill} onLayout={(e) => setSize(e.nativeEvent.layout)}>
+    <View style={[styles.fill, { backgroundColor: colors.ground }]} onLayout={(e) => setSize(e.nativeEvent.layout)}>
       {size.height > 0 ? (
         <Map
           style={styles.fill}
-          mapStyle={mapStyle}
+          mapStyle={map.style}
           attribution
           logo={false}
-          onDidFinishLoadingMap={() => setLoaded(true)}
+          onDidFinishLoadingMap={onFinished}
           onRegionWillChange={(e) => {
             if (e.nativeEvent.userInteraction) view.current = 'free';
           }}
@@ -102,26 +108,26 @@ export default function QuestMap({ lit, stations, me, lastPlace, top, location, 
                 : { bounds: ISLAND, padding: islandPadding(size, top) }
             }
           />
-          <Streets />
+          <Streets look={look} alone={ready && !finished} />
           <GeoJSONSource id="lit-stops" data={collected}>
-            <Layer id="lit-stop" type="circle" style={LINE_LOOK.litDot} />
+            <Layer id="lit-stop" type="circle" style={look.litDot} />
           </GeoJSONSource>
-          <Stations />
+          <Stations look={look} />
           <GeoJSONSource id="lit-stations" data={trains}>
-            <Layer id="lit-station" type="circle" style={LIT_STATION} />
+            <Layer id="lit-station" type="circle" style={look.litStation} />
           </GeoJSONSource>
           <GeoJSONSource id="me" data={here}>
-            <Layer id="me-halo" type="circle" style={LINE_LOOK.halo} />
-            <Layer id="me-dot" type="circle" style={LINE_LOOK.me} />
+            <Layer id="me-halo" type="circle" style={look.halo} />
+            <Layer id="me-dot" type="circle" style={look.me} />
           </GeoJSONSource>
         </Map>
       ) : null}
-      <MapVeil loaded={loaded} />
+      <MapVeil ready={ready} ground={colors.ground} />
       <MapControls me={me} location={location} onLocate={onLocate} onNear={nearMe} onIsland={wholeIsland} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: theme.map.ground },
+  fill: { flex: 1 },
 });

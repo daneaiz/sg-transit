@@ -1,7 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { StatusBar } from 'expo-status-bar';
 import type { TripResultData } from '../../hooks/questStore';
 import { useCountUp } from '../../hooks/useCountUp';
 import { usePalette } from '../../hooks/usePalette';
@@ -33,7 +32,6 @@ export function TripResult({ result, onDone, onPlan }: Props) {
   const early = !entry.finished && !entry.ride && !sample;
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      {map ? <StatusBar style="dark" /> : null}
       {map ? <View style={styles.map}><ResultMap ridden={ridden} top={insets.top} /></View> : null}
       <ScrollView style={styles.fill} contentContainerStyle={[styles.content, !map && { paddingTop: insets.top + 24 }]}>
         <Appear><Text accessibilityRole="header" style={[styles.headline, { color: p.ink }]}>{resultHeadline(entry)}</Text></Appear>

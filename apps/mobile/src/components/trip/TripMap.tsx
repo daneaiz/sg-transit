@@ -4,9 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { theme, type Point, type TripPlan } from '@transport/shared';
 import { useGlide } from '../../hooks/useGlide';
-import { linesGeoJSON, oneMapStyle } from '../../lib/mapData';
-import { LINE_LOOK } from '../../lib/mapLayers';
+import { useMapLoaded } from '../../hooks/useMapLoaded';
+import { useMapLook } from '../../hooks/useMapLook';
+import { usePalette } from '../../hooks/usePalette';
+import { linesGeoJSON } from '../../lib/mapData';
 import { legBounds, tripLinesGeoJSON, tripStopsGeoJSON } from '../../lib/rideView';
+import { Stations } from '../quest/Network';
 import { Icon } from '../ui/Icons';
 import { MapButton, MapButtons } from '../ui/MapButton';
 import { MapCredit } from '../ui/MapCredit';
@@ -26,23 +29,29 @@ export type TripMapProps = {
   labels: TripMapLabel[];
 };
 
-const mapStyle = oneMapStyle();
 const FOLLOW = { zoom: 15.5, pitch: 0 };
 const EDGE = 40;
 const FOLLOW_MS = 800;
 
 /**
- * The whole trip drawn on the OneMap tiles, yellow where it has been ridden. Follow (default) tracks the marker, rotated to the direction of
- * travel and placed in the lower third; Overview fits the current leg north up. Panning in Follow offers a way back.
+ * The whole trip drawn on the streets, yellow where it has been ridden. Follow (default) tracks the marker, rotated to the
+ * direction of travel and placed in the lower third; Overview fits the current leg north up. Panning in Follow offers a way back.
  * Loaded only outside Expo Go, which has no MapLibre native code.
  */
-export default function TripMap({ plan, legIndex, marker, bearing, passed, labels }: TripMapProps) {
+export default function TripMap(props: TripMapProps) {
+  const map = useMapLook();
+  return <Route key={map.mode} {...props} map={map} />;
+}
+
+function Route({ plan, legIndex, marker, bearing, passed, labels, map }: TripMapProps & { map: ReturnType<typeof useMapLook> }) {
+  const p = usePalette();
+  const { look, colors } = map;
   const camera = useRef<CameraRef>(null);
   const [mode, setMode] = useState<'follow' | 'overview'>('follow');
   const [detached, setDetached] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const { ready, onFinished } = useMapLoaded();
   const [height, setHeight] = useState(0);
-  const lines = useMemo(() => tripLinesGeoJSON(plan), [plan]);
+  const lines = useMemo(() => tripLinesGeoJSON(plan, colors), [plan, colors]);
   const dots = useMemo(() => tripStopsGeoJSON(plan), [plan]);
   const done = useMemo(() => linesGeoJSON(passed), [passed]);
   const leg = plan.legs[legIndex];
@@ -60,15 +69,15 @@ export default function TripMap({ plan, legIndex, marker, bearing, passed, label
   }, [marker.lat, marker.lng, bearing, height]);
 
   useEffect(() => {
-    if (loaded && mode === 'follow' && !detached) follow();
-  }, [loaded, mode, detached, follow]);
+    if (ready && mode === 'follow' && !detached) follow();
+  }, [ready, mode, detached, follow]);
 
   useEffect(() => {
-    if (!loaded || mode !== 'overview') return;
+    if (!ready || mode !== 'overview') return;
     camera.current?.fitBounds(bounds, {
       pitch: 0, bearing: 0, padding: { top: EDGE, right: EDGE, bottom: EDGE, left: EDGE }, duration: 800,
     });
-  }, [loaded, mode, bounds]);
+  }, [ready, mode, bounds]);
 
   const toggle = () => {
     setDetached(false);
@@ -79,15 +88,16 @@ export default function TripMap({ plan, legIndex, marker, bearing, passed, label
     <View style={styles.fill} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
       <Map
         style={styles.fill}
-        mapStyle={mapStyle}
+        mapStyle={map.style}
         attribution
         logo={false}
-        onDidFinishLoadingMap={() => setLoaded(true)}
+        onDidFinishLoadingMap={onFinished}
         onRegionWillChange={(e) => {
           if (e.nativeEvent.userInteraction && mode === 'follow') setDetached(true);
         }}
       >
         <Camera ref={camera} initialViewState={{ bounds }} />
+        <Stations look={look} />
         <GeoJSONSource id="trip-lines" data={lines}>
           <Layer
             id="trip-ride"
@@ -103,20 +113,20 @@ export default function TripMap({ plan, legIndex, marker, bearing, passed, label
           />
         </GeoJSONSource>
         <GeoJSONSource id="trip-passed" data={done}>
-          <Layer id="passed-edge" type="line" style={LINE_LOOK.litEdge} />
-          <Layer id="passed-line" type="line" style={LINE_LOOK.lit} />
+          <Layer id="passed-edge" type="line" style={look.litEdge} />
+          <Layer id="passed-line" type="line" style={look.lit} />
         </GeoJSONSource>
         <GeoJSONSource id="trip-stops" data={dots}>
           <Layer
             id="trip-stop-dots"
             type="circle"
-            style={{ circleRadius: 5, circleColor: '#ffffff', circleStrokeColor: theme.map.ink, circleStrokeWidth: 3 }}
+            style={{ circleRadius: 5, circleColor: '#ffffff', circleStrokeColor: colors.edge, circleStrokeWidth: 3 }}
           />
         </GeoJSONSource>
         {labels.map((l) => (
           <Marker key={l.key} id={`label-${l.key}`} lngLat={[l.at.lng, l.at.lat]} anchor="bottom" offset={[0, -8]}>
-            <View style={styles.label}>
-              <Text style={styles.labelText} numberOfLines={1}>
+            <View style={[styles.label, { backgroundColor: p.button }]}>
+              <Text style={[styles.labelText, { color: p.onButton }]} numberOfLines={1}>
                 {l.name}
               </Text>
             </View>
@@ -125,20 +135,20 @@ export default function TripMap({ plan, legIndex, marker, bearing, passed, label
         <Rider at={marker} />
       </Map>
 
-      <MapVeil loaded={loaded} />
+      <MapVeil ready={ready} ground={colors.ground} />
       <View style={styles.controls}>
-        <MapButtons>
+        <MapButtons palette={p}>
           <MapButton label={mode === 'follow' ? 'Show the whole leg' : 'Follow me'} onPress={toggle}>
-            <Icon name={mode === 'follow' ? 'maximize' : 'crosshair'} size={mode === 'follow' ? 20 : 22} color={theme.map.ink} />
+            <Icon name={mode === 'follow' ? 'maximize' : 'crosshair'} size={mode === 'follow' ? 20 : 22} color={p.ink} />
           </MapButton>
           {mode === 'follow' && detached ? (
             <MapButton label="Back to me" under onPress={() => setDetached(false)}>
-              <Icon name="crosshair" color={theme.map.ink} />
+              <Icon name="crosshair" color={p.ink} />
             </MapButton>
           ) : null}
         </MapButtons>
       </View>
-      <MapCredit />
+      <MapCredit osm />
     </View>
   );
 }
@@ -156,8 +166,8 @@ function Rider({ at }: { at: Point }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   controls: { position: 'absolute', top: 12, right: 16 },
-  label: { maxWidth: 160, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4, backgroundColor: theme.map.ink },
-  labelText: { color: '#ffffff', fontSize: 13, fontWeight: '600' },
+  label: { maxWidth: 160, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 },
+  labelText: { fontSize: 13, fontWeight: '600' },
   halo: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e1453540' },
   rider: { width: 20, height: 20, borderRadius: 10, backgroundColor: theme.alert, borderWidth: 3, borderColor: '#ffffff' },
 });

@@ -6,6 +6,9 @@ export type Palette = {
   page: string; card: string; edge: string;
 };
 
+/** ink: outlines that must stand out from the ground, and names. edge: around white and yellow dots. */
+export type MapColors = { ground: string; road: string; stop: string; ink: string; edge: string; walk: string };
+
 export const theme = {
   light: {
     bg: "#ffffff", ink: "#152238", mute: "#566575", line: "#dce4e8", panel: "#eef2f4",
@@ -27,7 +30,8 @@ export const theme = {
   onArriving: "#14231a",
   /** The tick on a stop passed and lit. */
   done: "#2b8a34",
-  /** The maps, which are light in both modes. */
-  map: { ground: "#dce4e8", road: "#ffffff", stop: "#9fb0bb", ink: "#152238", walk: "#566575" },
+  /** The maps. The bus stop map is light in both modes. */
+  map: { ground: "#e6ecef", road: "#ffffff", stop: "#9fb0bb", ink: "#152238", edge: "#152238", walk: "#566575" } satisfies MapColors,
+  mapDark: { ground: "#131f30", road: "#34475f", stop: "#6b8096", ink: "#edf2f6", edge: "#0f1928", walk: "#a3b3c2" } satisfies MapColors,
   radius: 8,
 } as const;

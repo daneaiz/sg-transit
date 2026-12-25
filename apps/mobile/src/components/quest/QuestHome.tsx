@@ -1,6 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -11,6 +10,7 @@ import { useDeviceLocation } from '../../hooks/useDeviceLocation';
 import { useEmoji } from '../../hooks/useEmoji';
 import { useNotice } from '../../hooks/useNotice';
 import { useNow } from '../../hooks/useNow';
+import { useMapLook } from '../../hooks/useMapLook';
 import { usePalette } from '../../hooks/usePalette';
 import { lastDevicePlace } from '../../lib/deviceLocation';
 import { inExpoGo } from '../../lib/expoGo';
@@ -50,6 +50,7 @@ type Props = {
 /** The game board: Singapore lit up by the stops collected, what to aim for, and where to start. */
 export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, onEarnedGone }: Props) {
   const p = usePalette();
+  const { colors } = useMapLook();
   const insets = useSafeAreaInsets();
   const narrow = useWindowDimensions().width < NARROW;
   const { device, locate, state, request } = useDeviceLocation();
@@ -71,9 +72,7 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg }]}>
-      {/* The map under the clock is light in both modes. */}
-      <StatusBar style="dark" />
-      <View style={styles.map}>
+      <View style={[styles.map, { backgroundColor: colors.ground }]}>
         {QuestMap && statsHeight > 0 && (device || lastPlace !== undefined) ? (
           <QuestMap
             lit={lit}
@@ -90,7 +89,7 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
           onLayout={(e) => setStatsHeight(e.nativeEvent.layout.height)}
           style={[styles.stats, { paddingTop: insets.top + 8 }]}
         >
-          <View onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)} style={styles.statBar}>
+          <View onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)} style={[styles.statBar, { backgroundColor: p.bg, boxShadow: `0 1px 0 ${p.edge}` }]}>
             <LevelStat points={c.points} narrow={narrow} onPress={onProfile} />
             <CountStat
               count={lit.size}
@@ -98,7 +97,7 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
               noun="bus stops"
               tip={tip}
               narrow={narrow}
-              icon={<BusIcon size={20} color={l.ink} />}
+              icon={<BusIcon size={20} color={p.ink} />}
             />
             <CountStat
               count={trains.length}
@@ -106,13 +105,13 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
               noun="train stations"
               tip={tip}
               narrow={narrow}
-              icon={<TrainIcon size={20} color={l.ink} />}
+              icon={<TrainIcon size={20} color={p.ink} />}
             />
           </View>
           <Reveal pointerEvents="none" from={-6} style={[styles.tipPlace, { top: insets.top + 8 + BAR_HEIGHT + 9 }]}>{tip.open ? (
-            <View style={styles.tip}>
-              <View style={[styles.tipArrow, { right: barWidth - tip.open.middle - 5 }]} />
-              <Text accessibilityLiveRegion="polite" style={styles.tipText}>{tip.open.text}</Text>
+            <View style={[styles.tip, { backgroundColor: p.button }]}>
+              <View style={[styles.tipArrow, { right: barWidth - tip.open.middle - 5, backgroundColor: p.button }]} />
+              <Text accessibilityLiveRegion="polite" style={[styles.tipText, { color: p.onButton }]}>{tip.open.text}</Text>
             </View>
           ) : null}</Reveal>
         </View>
@@ -163,6 +162,7 @@ const NARROW = 375;
 
 /** The rider's emoji with their level on it, and the XP earned towards the next one. A tap opens Me. */
 function LevelStat({ points, narrow, onPress }: { points: number; narrow: boolean; onPress(): void }) {
+  const p = usePalette();
   const { level, into, toNext } = levelOf(points);
   const emoji = useEmoji();
   return (
@@ -174,14 +174,14 @@ function LevelStat({ points, narrow, onPress }: { points: number; narrow: boolea
       style={styles.level}
     >
       <View>
-        <Emoji emoji={emoji} size={42} ground={l.panel} />
-        <View style={styles.levelBadge}>
-          <Text allowFontScaling={false} style={styles.levelText}>{level}</Text>
+        <Emoji emoji={emoji} size={42} ground={p.panel} />
+        <View style={[styles.levelBadge, { borderColor: p.bg, backgroundColor: p.ink }]}>
+          <Text allowFontScaling={false} style={[styles.levelText, { color: p.bg }]}>{level}</Text>
         </View>
       </View>
       <View style={styles.progress}>
-        <Text style={styles.xp} numberOfLines={1}>{narrow ? into : `${into}/${LEVEL_SIZE}`} XP</Text>
-        <LevelBar share={into / LEVEL_SIZE} color={l.ink} track={l.line} />
+        <Text style={[styles.xp, { color: p.mute }]} numberOfLines={1}>{narrow ? into : `${into}/${LEVEL_SIZE}`} XP</Text>
+        <LevelBar share={into / LEVEL_SIZE} color={p.ink} track={p.line} />
       </View>
     </Press>
   );
@@ -220,6 +220,7 @@ function useTip() {
 function CountStat({ count, total, noun, tip, narrow, icon }: {
   count: number; total: number; noun: string; tip: ReturnType<typeof useTip>; narrow: boolean; icon: ReactNode;
 }) {
+  const p = usePalette();
   const [middle, setMiddle] = useState(0);
   const text = `${count.toLocaleString('en-SG')}/${total.toLocaleString('en-SG')} ${noun}`;
   return (
@@ -228,10 +229,10 @@ function CountStat({ count, total, noun, tip, narrow, icon }: {
       onPress={() => tip.toggle({ noun, text, middle })}
       accessibilityRole="button"
       accessibilityLabel={`${count} of ${total} ${noun} lit`}
-      style={[styles.count, narrow && styles.countNarrow]}
+      style={[styles.count, { borderLeftColor: p.line }, narrow && styles.countNarrow]}
     >
       {icon}
-      <Text style={styles.statText}>{narrow ? shortCount(count) : count.toLocaleString('en-SG')}</Text>
+      <Text style={[styles.statText, { color: p.ink }]}>{narrow ? shortCount(count) : count.toLocaleString('en-SG')}</Text>
     </Press>
   );
 }
@@ -265,31 +266,30 @@ function useSideQuests(from: { lat: number; lng: number } | null, rode: string[]
 const BAR_HEIGHT = 60;
 const EDGE = 16;
 
-const l = theme.light;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  map: { flex: 1, minHeight: 180, backgroundColor: theme.map.ground },
-  // Floating on the map, below the clock. Light in both modes, like the map.
+  map: { flex: 1, minHeight: 180 },
+  // Floating on the map, below the clock.
   stats: { position: 'absolute', left: 0, right: 0, top: 0, paddingHorizontal: EDGE, paddingBottom: 4 },
   statBar: {
     flexDirection: 'row', alignItems: 'center', height: BAR_HEIGHT, paddingLeft: 10, paddingRight: 4,
-    borderRadius: theme.radius, backgroundColor: l.bg, boxShadow: `0 1px 0 ${l.edge}`,
+    borderRadius: theme.radius,
   },
-  statText: { color: l.ink, fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  statText: { fontSize: 17, fontWeight: '700', fontVariant: ['tabular-nums'] },
   level: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 15, height: 44, paddingRight: 16 },
   levelBadge: {
     position: 'absolute', right: -5, bottom: -4, minWidth: 20, height: 20, paddingHorizontal: 4, alignItems: 'center',
-    justifyContent: 'center', borderRadius: 10, borderWidth: 2, borderColor: l.bg, backgroundColor: l.ink,
+    justifyContent: 'center', borderRadius: 10, borderWidth: 2,
   },
-  levelText: { color: l.bg, fontSize: 12, lineHeight: 15, fontWeight: '700' },
+  levelText: { fontSize: 12, lineHeight: 15, fontWeight: '700' },
   progress: { flex: 1, gap: 6 },
-  xp: { color: l.mute, fontSize: 14, fontWeight: '500', fontVariant: ['tabular-nums'] },
-  count: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 12, borderLeftWidth: 1, borderLeftColor: l.line },
+  xp: { fontSize: 14, fontWeight: '500', fontVariant: ['tabular-nums'] },
+  count: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 44, paddingHorizontal: 12, borderLeftWidth: 1 },
   countNarrow: { paddingHorizontal: 8 },
   tipPlace: { position: 'absolute', right: EDGE },
-  tip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 6, backgroundColor: l.ink },
-  tipArrow: { position: 'absolute', top: -4, width: 10, height: 10, backgroundColor: l.ink, transform: [{ rotate: '45deg' }] },
-  tipText: { color: '#fff', fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  tip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 6 },
+  tipArrow: { position: 'absolute', top: -4, width: 10, height: 10, transform: [{ rotate: '45deg' }] },
+  tipText: { fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
   // Its rounded top overlaps the map.
   sheet: { marginTop: -16, paddingHorizontal: EDGE, paddingTop: 20, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   side: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 50, marginVertical: 8 },

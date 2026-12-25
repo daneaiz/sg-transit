@@ -1,6 +1,6 @@
 import {
   bearingAt, canAdvance, isGoodFix, legAward, lineColor, lineUntil, seenKey, theme, timeIndex,
-  isRide, type ActiveTrip, type Collection, type DirectionState, type Fix, type Point, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
+  isRide, type MapColors, type ActiveTrip, type Collection, type DirectionState, type Fix, type Point, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
 } from '@transport/shared';
 import { boundsOf } from './mapData';
 import type { LocationState } from './tripLocation';
@@ -206,7 +206,7 @@ export function followBearing(leg: TripLeg, km: number, fix: (Fix & { heading: n
 }
 
 export function tripLinesGeoJSON(
-  plan: TripPlan,
+  plan: TripPlan, colors: Pick<MapColors, 'ink' | 'walk'> = theme.map,
 ): GeoJSON.FeatureCollection<GeoJSON.LineString, { kind: TripLeg['mode']; color: string }> {
   return {
     type: 'FeatureCollection',
@@ -216,7 +216,7 @@ export function tripLinesGeoJSON(
       geometry: { type: 'LineString', coordinates: leg.line.map(([lat, lng]) => [lng, lat]) },
       properties: {
         kind: leg.mode,
-        color: leg.mode === 'bus' ? theme.map.ink : leg.mode === 'mrt' ? lineColor(leg.service) : theme.map.walk,
+        color: leg.mode === 'bus' ? colors.ink : leg.mode === 'mrt' ? lineColor(leg.service) : colors.walk,
       },
     })),
   };

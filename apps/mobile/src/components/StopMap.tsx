@@ -6,6 +6,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { stops, theme, type Point } from '@transport/shared';
 import { getDeviceLocation, refineDeviceLocation } from '../lib/deviceLocation';
 import { locateTarget, oneMapStyle, pointsGeoJSON, stopsGeoJSON } from '../lib/mapData';
+import { useMapLoaded } from '../hooks/useMapLoaded';
 import { LINE_LOOK } from '../lib/mapLayers';
 import { Icon } from './ui/Icons';
 import { MapButton, MapButtons } from './ui/MapButton';
@@ -20,7 +21,7 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
   const camera = useRef<CameraRef>(null);
   const data = useMemo(() => stopsGeoJSON(stops), []);
   const stopRefining = useRef<() => void>(() => {});
-  const [loaded, setLoaded] = useState(false);
+  const { ready, onFinished } = useMapLoaded();
   const [locating, setLocating] = useState(false);
   const [me, setMe] = useState<Point | null>(null);
   const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
@@ -70,7 +71,7 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
         mapStyle={mapStyle}
         attribution
         logo={false}
-        onDidFinishLoadingMap={() => setLoaded(true)}
+        onDidFinishLoadingMap={onFinished}
         onPress={() => {
           // A stop tap can also reach the map; don't let it clear the stop just picked.
           if (Date.now() - lastStopPress.current > 300) onSelect(null);
@@ -106,7 +107,7 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
         </GeoJSONSource>
       </Map>
 
-      <MapVeil loaded={loaded} />
+      <MapVeil ready={ready} ground={theme.map.ground} />
       <View style={styles.controls}>
         <MapButtons>
           <MapButton label="Near me" onPress={() => void locate()}>

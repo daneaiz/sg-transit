@@ -1,4 +1,4 @@
-import { inSingapore, theme } from '@transport/shared';
+import { inSingapore } from '@transport/shared';
 import type { BusRoutes, BusStop, Point } from '@transport/shared';
 
 type Lines = GeoJSON.Feature<GeoJSON.MultiLineString>;
@@ -72,38 +72,21 @@ export function islandPadding(map: { width: number; height: number }, top: numbe
   return { top: top + spare / 3, right: 0, bottom: (spare * 2) / 3, left: 0 };
 }
 
-function oneMapSource(look: string) {
-  return {
-    type: 'raster' as const,
-    tiles: [`https://www.onemap.gov.sg/maps/tiles/${look}/{z}/{x}/{y}.png`],
-    tileSize: 256,
-    minzoom: 10,
-    maxzoom: 19,
-    attribution: ONEMAP_ATTRIBUTION,
-  };
-}
+const ONEMAP_SOURCE = {
+  type: 'raster' as const,
+  tiles: ['https://www.onemap.gov.sg/maps/tiles/Grey/{z}/{x}/{y}.png'],
+  tileSize: 256,
+  minzoom: 10,
+  maxzoom: 19,
+  attribution: ONEMAP_ATTRIBUTION,
+};
 
 /** Streets and buildings, in grey so that lines and stops stand out. */
 export function oneMapStyle() {
   return {
     version: 8 as const,
-    sources: { onemap: oneMapSource('Grey') },
+    sources: { onemap: ONEMAP_SOURCE },
     layers: [{ id: 'onemap', type: 'raster' as const, source: 'onemap' }],
-  };
-}
-
-/** The line map's plain ground. The streets of OneMap come in close up, where straight lines no longer do. */
-export function lineMapStyle() {
-  return {
-    version: 8 as const,
-    sources: { onemap: oneMapSource('Grey') },
-    layers: [
-      { id: 'ground', type: 'background' as const, paint: { 'background-color': theme.map.ground } },
-      {
-        id: 'onemap', type: 'raster' as const, source: 'onemap', minzoom: 13,
-        paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 13.5, 0, 15, 1] as ['interpolate', ['linear'], ['zoom'], ...number[]] },
-      },
-    ],
   };
 }
 

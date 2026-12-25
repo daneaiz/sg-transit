@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, StyleSheet, View } from 'react-native';
 import { theme, type Point } from '@transport/shared';
 import { openSettings } from '../../lib/openSettings';
+import { usePalette } from '../../hooks/usePalette';
 import type { LocationState } from '../../lib/tripLocation';
 import { MOVE_MS, SETTLE } from '../../lib/motion';
 import { Reveal } from '../ui/Appear';
@@ -24,6 +25,7 @@ type Props = {
 
 /** The map's buttons. With location off, "Near me" is greyed, and a bar below says how to turn it on. */
 export function MapControls({ me, location, onLocate, onNear, onIsland }: Props) {
+  const p = usePalette();
   const [finding, setFinding] = useState(false);
   const [lost, setLost] = useState(false);
   const shown = useRef(true);
@@ -65,14 +67,14 @@ export function MapControls({ me, location, onLocate, onNear, onIsland }: Props)
     <>
       {/* Moves up to make way for the bar. */}
       <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { transform: [{ translateY }] }]}>
-      <MapCredit bottom={SHEET + 6} />
+      <MapCredit osm bottom={SHEET + 6} />
       <View pointerEvents="box-none" style={styles.controls}>
-        <MapButtons>
+        <MapButtons palette={p}>
           <MapButton label={off ? 'Near me. Location is off' : 'Near me'} faint={off} onPress={() => void near()}>
-            {finding ? <ActivityIndicator color={theme.map.ink} /> : <Icon name="crosshair" color={theme.map.ink} />}
+            {finding ? <ActivityIndicator color={p.ink} /> : <Icon name="crosshair" color={p.ink} />}
           </MapButton>
           <MapButton label="Whole island" under onPress={onIsland}>
-            <Icon name="maximize" size={20} color={theme.map.ink} />
+            <Icon name="maximize" size={20} color={p.ink} />
           </MapButton>
         </MapButtons>
       </View>
