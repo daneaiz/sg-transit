@@ -496,7 +496,7 @@ function PlaceResults({ query, onPick }: { query: string; onPick(pl: PlaceResult
 
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 12 },
-  title: { flexShrink: 1, fontSize: 32, lineHeight: 38, fontWeight: '700' },
+  title: { flexShrink: 1, fontSize: 26, lineHeight: 32, fontWeight: '700' },
   close: { width: 44, height: 44, marginVertical: -3, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   fill: { flex: 1 },
   box: { marginTop: 4, paddingHorizontal: 16, paddingVertical: BOX_PAD, borderRadius: 10 },
