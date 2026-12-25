@@ -1,19 +1,23 @@
-import { StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useEffect, useState } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePalette } from '../hooks/usePalette';
+import { tick } from '../lib/haptics';
+import { QUICK_MS } from '../lib/motion';
 import { Pop } from './ui/Appear';
-import { BusIcon, Icon } from './ui/Icons';
 import { Press } from './ui/Press';
-import { Text } from './ui/Text';
 
-export type Tab = 'quest' | 'buses' | 'saved' | 'me';
+export type Tab = 'quest' | 'explore' | 'saved' | 'badges' | 'me';
 
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'quest', label: 'Quest' },
-  { key: 'buses', label: 'Buses' },
-  { key: 'saved', label: 'My Stops' },
-  { key: 'me', label: 'Me' },
-];
+/** Icons only, so the names are for screen readers. */
+const TABS = [
+  { key: 'quest', name: 'Quest', icon: 'flag' },
+  { key: 'explore', name: 'Explore', icon: 'compass' },
+  { key: 'saved', name: 'My Stops', icon: 'bookmark' },
+  { key: 'badges', name: 'Badges', icon: 'ribbon' },
+  { key: 'me', name: 'Me', icon: 'person' },
+] as const satisfies { key: Tab; name: string; icon: string }[];
 
 export function TabBar({ tab, onChange }: { tab: Tab; onChange(tab: Tab): void }) {
   const p = usePalette();
@@ -23,32 +27,50 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange(tab: Tab): void }
       accessibilityRole="tablist"
       style={[styles.bar, { paddingBottom: insets.bottom, backgroundColor: p.bg, borderTopColor: p.line }]}
     >
-      {TABS.map(({ key, label }) => {
-        const color = key === tab ? p.ink : p.mute;
-        return (
-          <Press
-            key={key}
-            onPress={() => onChange(key)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: key === tab }}
-            style={styles.tab}
-          >
-            <Pop on={key === tab} by={1.15}>
-              {key === 'quest' ? <Icon name="flag" color={color} /> : null}
-              {key === 'buses' ? <BusIcon color={color} /> : null}
-              {key === 'saved' ? <Icon name="bookmark" color={color} /> : null}
-              {key === 'me' ? <Icon name="user" color={color} /> : null}
-            </Pop>
-            <Text style={[styles.label, { color, fontWeight: key === tab ? '700' : '500' }]}>{label}</Text>
-          </Press>
-        );
-      })}
+      {TABS.map(({ key, name, icon }) => (
+        <Press
+          key={key}
+          onPress={() => {
+            tick();
+            onChange(key);
+          }}
+          accessibilityRole="tab"
+          accessibilityLabel={name}
+          accessibilityState={{ selected: key === tab }}
+          style={styles.tab}
+        >
+          <Pop on={key === tab} by={1.15}><TabIcon icon={icon} on={key === tab} /></Pop>
+        </Press>
+      ))}
+    </View>
+  );
+}
+
+const SIZE = 27;
+
+/** An outline that fills in when its tab is the one shown. */
+function TabIcon({ icon, on }: { icon: (typeof TABS)[number]['icon']; on: boolean }) {
+  const p = usePalette();
+  const [filled] = useState(() => new Animated.Value(on ? 1 : 0));
+  useEffect(() => {
+    const run = Animated.timing(filled, { toValue: on ? 1 : 0, duration: QUICK_MS, useNativeDriver: true });
+    run.start();
+    return () => run.stop();
+  }, [filled, on]);
+  return (
+    <View>
+      <Animated.View style={{ opacity: filled.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }}>
+        <Ionicons name={`${icon}-outline`} size={SIZE} color={p.mute} />
+      </Animated.View>
+      <Animated.View style={[styles.over, { opacity: filled }]}>
+        <Ionicons name={icon} size={SIZE} color={p.ink} />
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: 1 },
-  tab: { flex: 1, minHeight: 60, alignItems: 'center', justifyContent: 'center', gap: 3 },
-  label: { fontSize: 13 },
+  tab: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
+  over: { position: 'absolute', left: 0, top: 0 },
 });

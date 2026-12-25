@@ -134,8 +134,35 @@ export function createQuestStore(storage: KeyValueStorage) {
     return step.effects;
   }
 
+  /**
+   * Erases all progress, and any copies kept of values that could not be read. False, with nothing changed, when a
+   * trip is under way or the phone would not save it.
+   */
+  async function erase(): Promise<boolean> {
+    if (!(await load()) || trip) return false;
+    const empty = emptyCollection();
+    const work = writing.then(async () => {
+      await storage.setItem(COLLECTION_KEY, JSON.stringify(empty));
+      for (const key of Object.values(BACKUP_KEYS)) {
+        if ((await storage.getItem(key)) !== null) await storage.setItem(key, 'null');
+      }
+    });
+    writing = work.catch(() => {});
+    try {
+      await work;
+    } catch {
+      return false;
+    }
+    backups.clear();
+    collection = empty;
+    lastResult = null;
+    emit();
+    return true;
+  }
+
   return {
     load,
+    erase,
     isReady: () => ready,
     getCollection: () => collection,
     getTrip: () => trip,

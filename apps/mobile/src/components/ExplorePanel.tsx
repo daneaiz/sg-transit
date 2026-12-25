@@ -14,7 +14,7 @@ import { Press } from './ui/Press';
 import { Text } from './ui/Text';
 
 /** Find a stop, or see the ones nearby, and on the map. */
-export function BusesPanel({ onSample }: { /** Starts the sample trip. */ onSample(): void }) {
+export function ExplorePanel({ onSample }: { /** Starts the sample trip. */ onSample(): void }) {
   const p = usePalette();
   const { device, locate, state, request } = useDeviceLocation();
   const [query, setQuery] = useState('');
@@ -26,7 +26,7 @@ export function BusesPanel({ onSample }: { /** Starts the sample trip. */ onSamp
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
       <View style={styles.top}>
-        <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Buses</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Explore</Text>
         <View style={[styles.search, { backgroundColor: p.panel }]}>
           <Icon name="search" size={20} color={p.mute} />
           <Field label="Find a bus stop" value={query} onChange={setQuery} />

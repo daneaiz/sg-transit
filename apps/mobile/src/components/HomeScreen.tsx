@@ -1,7 +1,9 @@
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BusesPanel } from './BusesPanel';
+import { BadgesPanel } from './BadgesPanel';
+import { ExplorePanel } from './ExplorePanel';
 import { MyStopsPanel } from './MyStopsPanel';
 import { QuestHome } from './quest/QuestHome';
 import { StatsPanel } from './StatsPanel';
@@ -75,9 +77,10 @@ export function HomeScreen() {
           onProfile={() => choose('me')}
           earned={earned}
           onEarned={() => {
-            choose('me');
-            // A new level is at the top of Me, so no badge is opened over it.
-            if (earned?.level === undefined) setBadge(earnedBadges(earned?.badges ?? [])[0]?.badge.id);
+            // A new level is at the top of Me; a badge opens among the others.
+            if (earned?.level !== undefined) return choose('me');
+            choose('badges');
+            setBadge(earnedBadges(earned?.badges ?? [])[0]?.badge.id);
           }}
           onEarnedGone={() => setEarned(null)}
         />
@@ -85,9 +88,10 @@ export function HomeScreen() {
     }
     return (
       <View style={[styles.fill, { paddingTop: insets.top + 12, backgroundColor: p.bg }]}>
-        {shown === 'buses' ? <BusesPanel onSample={() => void startSample(Date.now())} /> : null}
+        {shown === 'explore' ? <ExplorePanel onSample={() => void startSample(Date.now())} /> : null}
         {shown === 'saved' ? <MyStopsPanel /> : null}
-        {shown === 'me' ? <StatsPanel badge={badge} /> : null}
+        {shown === 'badges' ? <BadgesPanel first={badge} /> : null}
+        {shown === 'me' ? <StatsPanel onSettings={() => router.push('/settings')} /> : null}
       </View>
     );
   };

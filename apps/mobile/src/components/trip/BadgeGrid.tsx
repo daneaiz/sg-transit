@@ -1,4 +1,3 @@
-import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BADGES, badgeLevel, type Badge, type Collection } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
@@ -8,11 +7,9 @@ import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 import { Sticker } from './Sticker';
 
-/** Every badge, three to a row: its highest sticker, or an empty outline. A tap shows its levels. */
-export function BadgeGrid({ collection: c, first }: { collection: Collection; /** The id of a badge to open at once. */ first?: string }) {
+/** Every badge, three to a row: its highest sticker, or an empty outline. */
+export function BadgeGrid({ collection: c, onOpen }: { collection: Collection; onOpen(badge: Badge): void }) {
   const p = usePalette();
-  const [open, setOpen] = useState<Badge | null>(() => BADGES.find((b) => b.id === first) ?? null);
-  const close = useCallback(() => setOpen(null), []);
   return (
     <View style={styles.grid}>
       {BADGES.map((b) => {
@@ -23,7 +20,7 @@ export function BadgeGrid({ collection: c, first }: { collection: Collection; /*
           <Press
             sinks
             key={b.id}
-            onPress={() => setOpen(b)}
+            onPress={() => onOpen(b)}
             accessibilityRole="button"
             accessibilityLabel={`${b.name}, ${state}.${next ? ` Next: ${next.how}` : ''}`}
             style={styles.badge}
@@ -33,12 +30,12 @@ export function BadgeGrid({ collection: c, first }: { collection: Collection; /*
           </Press>
         );
       })}
-      {open ? <BadgeDrawer badge={open} collection={c} onClose={close} /> : null}
     </View>
   );
 }
 
-function BadgeDrawer({ badge: b, collection: c, onClose }: { badge: Badge; collection: Collection; onClose(): void }) {
+/** One badge up close: its levels, and how to earn the next. */
+export function BadgeDrawer({ badge: b, collection: c, onClose }: { badge: Badge; collection: Collection; onClose(): void }) {
   const p = usePalette();
   const level = badgeLevel(b, c.badges);
   const next = nextLevel(b, c);

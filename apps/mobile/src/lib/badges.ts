@@ -55,6 +55,25 @@ export function todo(b: Badge, c: Collection): string {
   }
 }
 
+/** How many stickers are held, and how many there are. */
+export const stickerCount = (c: Collection) => ({
+  held: BADGES.reduce((sum, b) => sum + badgeLevel(b, c.badges), 0),
+  all: BADGES.reduce((sum, b) => sum + b.levels.length, 0),
+});
+
+/**
+ * The badges whose next level is closest. started: false when none is under way yet, and these are ones to begin with.
+ * Badges won in a single trip are left out, as there is nothing to count down.
+ */
+export function closest(c: Collection, most = 3): { started: boolean; badges: { badge: Badge; share: number }[] } {
+  const open = BADGES.filter((b) => !BEST.includes(b.id)).flatMap((badge) => {
+    const progress = badgeProgress(badge, c);
+    return progress ? [{ badge, share: progress.share }] : [];
+  });
+  const under = open.filter((b) => b.share > 0).sort((a, b) => b.share - a.share);
+  return { started: under.length > 0, badges: (under.length > 0 ? under : open).slice(0, most) };
+}
+
 /** The badges among keys just earned, each once, at its highest level. */
 export const earnedBadges = (keys: string[]): { badge: Badge; level: number }[] =>
   BADGES.map((badge) => ({ badge, level: badgeLevel(badge, keys) })).filter((e) => e.level > 0);

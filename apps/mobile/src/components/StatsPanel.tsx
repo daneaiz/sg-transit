@@ -7,7 +7,6 @@ import { usePalette } from '../hooks/usePalette';
 import { useQuest } from '../hooks/useQuest';
 import { rideLabels } from '../lib/rideView';
 import { EmojiPicker } from './EmojiPicker';
-import { BadgeGrid } from './trip/BadgeGrid';
 import { Emoji } from './ui/Emoji';
 import { Icon } from './ui/Icons';
 import { Note } from './ui/Note';
@@ -15,8 +14,8 @@ import { Press } from './ui/Press';
 import { LevelBar } from './ui/Progress';
 import { Text } from './ui/Text';
 
-/** The rider's emoji, level, badges and trip log. */
-export function StatsPanel({ badge }: { /** The id of a badge to open at once. */ badge?: string }) {
+/** The rider's emoji, level, totals and trip log. */
+export function StatsPanel({ onSettings }: { /** Opens the settings, from a gear beside the title "Me". Neither is shown without it. */ onSettings?(): void }) {
   const p = usePalette();
   const { ready, collection: c } = useQuest();
   const insets = useSafeAreaInsets();
@@ -41,6 +40,19 @@ export function StatsPanel({ badge }: { /** The id of a badge to open at once. *
       contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 + insets.bottom }}
       ListHeaderComponent={
         <View>
+          {onSettings ? (
+            <View style={styles.top}>
+              <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Me</Text>
+              <Press
+                onPress={onSettings}
+                accessibilityRole="button"
+                accessibilityLabel="Settings"
+                style={[styles.gear, { backgroundColor: p.panel }]}
+              >
+                <Icon name="settings" size={21} color={p.ink} />
+              </Press>
+            </View>
+          ) : null}
           <View style={styles.profile}>
             <Press sinks onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel="Change your emoji">
               <Emoji emoji={emoji} size={76} ground={p.panel} />
@@ -74,8 +86,6 @@ export function StatsPanel({ badge }: { /** The id of a badge to open at once. *
             ))}
           </View>
 
-          <Text accessibilityRole="header" style={[styles.heading, styles.badges, { color: p.ink }]}>Badges</Text>
-          <BadgeGrid collection={c} first={badge} />
           <Text accessibilityRole="header" style={[styles.heading, styles.log, { color: p.ink }]}>Trip log</Text>
         </View>
       }
@@ -106,6 +116,9 @@ function TripRow({ trip }: { trip: TripLogEntry }) {
 }
 
 const styles = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+  title: { fontSize: 32, lineHeight: 38, fontWeight: '700' },
+  gear: { width: 44, height: 44, marginVertical: -3, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   edit: {
     position: 'absolute', right: -4, bottom: -2, width: 28, height: 28, alignItems: 'center', justifyContent: 'center',
@@ -120,7 +133,6 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 20 },
   statValue: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
   heading: { fontSize: 19, fontWeight: '700' },
-  badges: { marginTop: 26, marginBottom: 14 },
   log: { marginTop: 28, marginBottom: 10 },
   empty: { fontSize: 16, lineHeight: 22 },
   trip: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 12, borderTopWidth: 1 },

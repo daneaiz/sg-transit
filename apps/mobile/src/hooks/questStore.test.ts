@@ -372,3 +372,33 @@ describe('questStore sample trips', () => {
     expect(store.getLastResult()!.sample).toBeUndefined();
   });
 });
+
+describe('questStore erase', () => {
+  const RAW = JSON.stringify({ ...emptyCollection(), points: 42, seen: ['bus:83151'] });
+
+  it('erases progress and old copies for good', async () => {
+    const s = fakeStorage({ [COLLECTION]: RAW, 'quest.collection.backup': '{oops' });
+    const store = createQuestStore(s);
+    expect(await store.erase()).toBe(true);
+    expect(store.getCollection()).toEqual(emptyCollection());
+    expect(saved(s, COLLECTION)).toEqual(emptyCollection());
+    expect(s.data.get('quest.collection.backup')).toBe('null');
+    expect(s.data.has('quest.activeTrip.backup')).toBe(false);
+  });
+
+  it('changes nothing during a trip, or when the phone will not save', async () => {
+    const s = fakeStorage({ [COLLECTION]: RAW });
+    const store = createQuestStore(s);
+    await store.start(ONE, 'Home', T0);
+    expect(await store.erase()).toBe(false);
+    expect(store.getCollection().points).toBe(42);
+
+    const full = fakeStorage({ [COLLECTION]: RAW });
+    const other = createQuestStore(full);
+    await other.load();
+    full.setItem.mockRejectedValueOnce(new Error('full'));
+    expect(await other.erase()).toBe(false);
+    expect(other.getCollection().points).toBe(42);
+    expect(await other.erase()).toBe(true);
+  });
+});
