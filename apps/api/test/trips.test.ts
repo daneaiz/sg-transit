@@ -32,6 +32,13 @@ describe("pickPlans", () => {
     expect(pickPlans([plan(40, "43"), plan(38, "43")])[0].minutes).toBe(38);
   });
 
+  it("boards the same bus where the walk is shorter, unless that is much slower", () => {
+    const near = { ...plan(43, "43"), walkMinutes: 14 }, far = { ...plan(40, "43"), walkMinutes: 15 };
+    expect(pickPlans([near, far])).toEqual([near]);
+    expect(pickPlans([far, near])).toEqual([near]);
+    expect(pickPlans([{ ...near, minutes: 46 }, far])).toEqual([far]);
+  });
+
   it("drops trips far slower than the fastest", () => {
     expect(names(pickPlans([plan(30, "1"), plan(60, "2"), plan(61, "3")]))).toEqual(["1", "2"]);
   });

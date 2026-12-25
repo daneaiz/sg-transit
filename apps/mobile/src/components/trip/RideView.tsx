@@ -1,7 +1,7 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   boardingStep, directionStep, etaLabel, isRide, lineColor, mergeServices, otherWay, pointAtKm, stopServices, theme,
@@ -34,6 +34,7 @@ import { Time } from '../ui/Time';
 import { BoardButton } from './BoardButton';
 import { LocationBanner } from './LocationBanner';
 import { OtherBuses } from './OtherBuses';
+import { JourneyTimeline } from './JourneyTimeline';
 import { StopTimeline } from './StopTimeline';
 import { Toast } from './Toast';
 import { TrainStrip } from './TrainStrip';
@@ -277,7 +278,20 @@ export function RideView() {
       ) : null}
 
       <View style={TripMap || summary.underground ? styles.timelineWithMap : styles.fill}>
-        <StopTimeline stops={timelineStops(trip, collection)} color={color} riding={riding} earning={!trip.noPoints} />
+        <Appear key={trip.leg} from={0} style={styles.fill}>
+          {leg.mode === 'walk' ? (
+            // A walk has no stops of its own: what comes after it says more.
+            <ScrollView style={styles.fill} contentContainerStyle={styles.journey}>
+              <JourneyTimeline
+                legs={trip.plan.legs.slice(trip.leg)}
+                from={trip.leg === 0 ? 'Start' : leg.stops[0].name}
+                to={trip.to}
+              />
+            </ScrollView>
+          ) : (
+            <StopTimeline stops={timelineStops(trip, collection)} color={color} riding={riding} earning={!trip.noPoints} />
+          )}
+        </Appear>
       </View>
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + 10 }]}>
@@ -385,6 +399,7 @@ const styles = StyleSheet.create({
   strip: { flex: 2 },
   note: { paddingHorizontal: 20, paddingVertical: 12, fontSize: 15, lineHeight: 20 },
   timelineWithMap: { flex: 2 },
+  journey: { paddingHorizontal: 20, paddingVertical: 14 },
   actions: { paddingHorizontal: 20, paddingTop: 10 },
   hint: { marginTop: 8, textAlign: 'center', fontSize: 15 },
   lock: { fontSize: 14 },

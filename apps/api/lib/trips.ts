@@ -11,6 +11,8 @@ const MAX_DIRECT = 4;
 const WALK_KM = 0.8;
 /** Trips this much slower than the fastest are not worth offering. */
 const MAX_EXTRA_MINUTES = 30;
+/** A longer walk to the same buses must save more than this. */
+const WORTH_WALKING_MINUTES = 5;
 const LATER_MS = 15 * 60 * 1000;
 // The app gives up after 10 s.
 const PLAN_TIMEOUT_MS = 5500;
@@ -81,13 +83,19 @@ async function directPlan(from: Point, to: Point, bus: DirectBus, now: Date): Pr
   };
 }
 
+/** The same buses can be caught at another stop. A later stop only looks faster, as the ride is shorter: walk less instead. */
+const better = (a: TripPlan, b: TripPlan) => {
+  if (Math.abs(a.minutes - b.minutes) > WORTH_WALKING_MINUTES || a.walkMinutes === b.walkMinutes) return a.minutes < b.minutes;
+  return a.walkMinutes < b.walkMinutes;
+};
+
 /** The different choices among the plans, fastest first. Direct buses are the last to be cut. */
 export function pickPlans(plans: TripPlan[]): TripPlan[] {
   const byChoice = new Map<string, TripPlan>();
   for (const plan of plans) {
     const key = choice(plan);
     const known = byChoice.get(key);
-    if (key && (!known || plan.minutes < known.minutes)) byChoice.set(key, plan);
+    if (key && (!known || better(plan, known))) byChoice.set(key, plan);
   }
   const faster = (a: TripPlan, b: TripPlan) => a.minutes - b.minutes;
   const all = [...byChoice.values()].sort(faster);

@@ -13,7 +13,7 @@ type Props = {
   address?: string | null;
   to: string;
   /** More to show under a leg. */
-  extra(leg: TripLeg, index: number): ReactNode;
+  extra?(leg: TripLeg, index: number): ReactNode;
 };
 
 /** The journey top to bottom: places as dots on a line, and between them how to get to the next one. */
@@ -26,7 +26,7 @@ export function JourneyTimeline({ legs, from, address, to, extra }: Props) {
         return (
           // Not a View: places must be siblings of the legs to sit above their lines.
           <Fragment key={i}>
-            <Leg leg={leg} address={i === 0 ? address : null}>{extra(leg, i)}</Leg>
+            <Leg leg={leg} address={i === 0 ? address : null}>{extra?.(leg, i)}</Leg>
             <Place name={last ? to : leg.towards} end={last} />
           </Fragment>
         );
