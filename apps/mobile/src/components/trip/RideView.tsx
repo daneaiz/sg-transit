@@ -255,7 +255,7 @@ export function RideView() {
 
       {waitingFor ? <NoticeBanner style={styles.maintenance} /> : null}
 
-      {/* Below the header, over the top of the map: the header sits above all but the drawer (zIndex 2). */}
+      {/* Below the header, over the top of the map. The header, whose menu hangs down over this, sits above it (zIndex 2). */}
       <View style={styles.toastLayer} pointerEvents="none">
         <Toast toast={lastToast} onGone={clearToast} />
       </View>
@@ -376,8 +376,8 @@ function MenuItem({ label, onPress }: { label: string; onPress(): void }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   maintenance: { marginHorizontal: 20 },
-  toastLayer: { height: 0, zIndex: 3, elevation: 3 },
-  header: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 12, zIndex: 2 },
+  toastLayer: { height: 0, zIndex: 1, elevation: 1 },
+  header: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 12, zIndex: 2, elevation: 2 },
   headerTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 28 },
   towards: { flex: 1, fontSize: 18 },
