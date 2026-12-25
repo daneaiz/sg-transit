@@ -1,7 +1,6 @@
 import Constants from 'expo-constants';
-import { useCallback, useEffect, useState } from 'react';
-import { Animated, Linking, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useCallback, useState } from 'react';
+import { Linking, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePalette } from '../hooks/usePalette';
 import { questStore, useQuest } from '../hooks/useQuest';
@@ -9,10 +8,9 @@ import { changeSettings, useMode, useSettings } from '../hooks/useSettings';
 import { useTripLocation } from '../hooks/useTripLocation';
 import { goBack } from '../lib/goBack';
 import { tick } from '../lib/haptics';
-import { MOVE_MS, SETTLE } from '../lib/motion';
 import { openSettings } from '../lib/openSettings';
-import type { Look } from '../lib/settings';
 import { losses } from '../lib/settingsView';
+import { LookPicker } from './LookPicker';
 import { Appear } from './ui/Appear';
 import { BackLink, Button } from './ui/Button';
 import { Drawer } from './ui/Drawer';
@@ -87,48 +85,6 @@ function Row({ name, value, onPress }: { name: string; value: string; onPress():
       <Text style={[styles.value, { color: p.mute }]}>{value}</Text>
       <Icon name="chevron-right" size={20} color={p.mute} />
     </Press>
-  );
-}
-
-const LOOKS: { key: Look; label: string }[] = [
-  { key: 'phone', label: 'Same as phone' }, { key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' },
-];
-
-/** One of three, marked by a pill that slides to it. */
-function LookPicker({ look, onChange }: { look: Look; onChange(look: Look): void }) {
-  const p = usePalette();
-  const still = useReducedMotion();
-  const [width, setWidth] = useState(0);
-  const at = LOOKS.findIndex((l) => l.key === look);
-  const [place] = useState(() => new Animated.Value(at));
-  useEffect(() => {
-    const run = Animated.timing(place, { toValue: at, duration: still ? 0 : MOVE_MS, easing: SETTLE, useNativeDriver: true });
-    run.start();
-    return () => run.stop();
-  }, [at, place, still]);
-  const one = width / LOOKS.length;
-  return (
-    <View accessibilityRole="radiogroup" accessibilityLabel="Look" style={[styles.picker, { backgroundColor: p.panel }]}>
-      <View style={styles.choices} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-        <Animated.View
-          style={[
-            styles.pill,
-            { width: one, backgroundColor: p.button, transform: [{ translateX: Animated.multiply(place, one) }] },
-          ]}
-        />
-        {LOOKS.map(({ key, label }) => (
-          <Press
-            key={key}
-            onPress={() => onChange(key)}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: key === look }}
-            style={styles.choice}
-          >
-            <Text numberOfLines={1} style={[styles.choiceText, { color: key === look ? p.onButton : p.ink }]}>{label}</Text>
-          </Press>
-        ))}
-      </View>
-    </View>
   );
 }
 
@@ -241,15 +197,10 @@ const styles = StyleSheet.create({
   side: { paddingHorizontal: 20 },
   page: { flexGrow: 1, paddingHorizontal: 20 },
   title: { marginTop: 8, fontSize: 32, lineHeight: 38, fontWeight: '700' },
-  look: { marginTop: 20, marginBottom: 10 },
+  look: { marginTop: 20, marginBottom: 14 },
   name: { fontSize: 17, fontWeight: '600' },
   value: { flexShrink: 1, fontSize: 16 },
-  picker: { padding: 2, borderRadius: 24 },
-  choices: { flexDirection: 'row' },
-  pill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 22 },
-  choice: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  choiceText: { fontSize: 15, fontWeight: '600' },
-  rows: { marginTop: 12 },
+  rows: { marginTop: 18 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 58, paddingVertical: 8, borderBottomWidth: 1 },
   over: { alignSelf: 'flex-start', minHeight: 58, justifyContent: 'center' },
   empty: { paddingVertical: 18, fontSize: 16 },
