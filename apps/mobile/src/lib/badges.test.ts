@@ -1,5 +1,5 @@
 import { BADGES, catchUp, emptyCollection, type Collection, type TripLogEntry } from '@transport/shared';
-import { amount, badgeProgress, CHEERS, closest, earnedBadges, stickerCount, todo } from './badges';
+import { amount, badgeProgress, barShare, CHEERS, earnedBadges, stickerCount, todo } from './badges';
 import { STICKERS } from './stickers';
 
 const trip = (over: Partial<TripLogEntry> = {}): TripLogEntry =>
@@ -43,20 +43,15 @@ it('earnedBadges gives each badge once, at its highest level', () =>
 it('stickerCount counts each level as a sticker', () =>
   expect(stickerCount(some({ badges: ['km50', 'km50:2', 'fly'] }))).toEqual({ held: 3, all: 39 }));
 
-describe('closest', () => {
-  const ids = (c: Collection) => closest(c).badges.map((b) => b.badge.id);
-  it('puts the nearest to done first, without badges won in one trip', () => {
-    const c = some({ km: 31.4, trips: Array.from({ length: 4 }, () => trip({ km: 9.5 })), badges: ['first'] });
-    expect(closest(c).started).toBe(true);
-    expect(ids(c).slice(0, 2)).toEqual(['regular', 'km50']);
-    expect(ids(c)).not.toContain('haul');
+describe('barShare', () => {
+  it('shows what is under way', () => {
+    const c = some({ trips: Array.from({ length: 4 }, () => trip({ km: 9.5 })), badges: ['first'] });
+    expect(barShare(badge('regular'), c)).toBeCloseTo(0.8);
   });
-  it('gives a new rider some to begin with', () => {
-    expect(closest(some({})).started).toBe(false);
-    expect(ids(some({}))).toEqual(['first', 'regular', 'explore']);
-  });
-  it('is empty once every badge is earned', () => {
-    const badges = BADGES.flatMap((b) => b.levels.map((_, i) => (i === 0 ? b.id : `${b.id}:${i + 1}`)));
-    expect(ids(some({ badges }))).toEqual([]);
+  it('shows nothing for what is not started, won in one trip, or all earned', () => {
+    const c = some({ trips: [trip({ km: 9.5 })], badges: ['fly'] });
+    expect(barShare(badge('owl'), some({}))).toBeNull();
+    expect(barShare(badge('haul'), c)).toBeNull();
+    expect(barShare(badge('fly'), c)).toBeNull();
   });
 });

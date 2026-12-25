@@ -1,3 +1,4 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { ComponentType, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -140,7 +141,9 @@ export function QuestHome({ collection: c, onPlan, onProfile, earned, onEarned, 
           </View>
         </Press>
         <View accessible style={[styles.goal, { borderTopColor: p.line }]}>
-          <Icon name="award" color={p.ink} />
+          {goal.rest
+            ? <MaterialCommunityIcons name="sticker-outline" size={22} color={p.ink} />
+            : <Icon name="award" color={p.ink} />}
           <Text style={[styles.goalText, { color: p.mute }]}>
             {goal.lead} <Text style={[styles.goalName, { color: p.ink }]}>{goal.name}</Text>{goal.rest ? ` ${goal.rest}` : ''}
           </Text>

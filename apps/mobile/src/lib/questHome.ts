@@ -1,7 +1,7 @@
 import { BADGES, badgeLevel, levelOf, minutesUntil, stations, type Collection, type ServiceRow, type Station } from '@transport/shared';
 import { badgeProgress, badgeTitle, CHEERS, earnedBadges, todo } from './badges';
 
-/** Reads as one line, "1 more trip to earn the Regular badge": the lead, the name in bold, then the rest. */
+/** Reads as one line, "1 more trip to earn the Regular sticker": the lead, the name in bold, then the rest. */
 export type Goal = { lead: string; name: string; rest?: string };
 
 /** What to aim for next: the first trip, then whichever badge level is closest, then the next XP level. */
@@ -14,7 +14,7 @@ export function nextGoal(c: Collection): Goal {
   if (next) {
     const level = badgeLevel(next.badge, c.badges) + 1;
     return level === 1
-      ? { lead: `${todo(next.badge, c)} to earn the`, name: next.badge.name, rest: 'badge' }
+      ? { lead: `${todo(next.badge, c)} to earn the`, name: next.badge.name, rest: 'sticker' }
       : { lead: `${todo(next.badge, c)} to reach`, name: next.badge.name, rest: `level ${level}` };
   }
   const { level, toNext } = levelOf(c.points);
@@ -25,7 +25,7 @@ export function nextGoal(c: Collection): Goal {
 export function badgeNews(keys: string[]): { title: string; text: string } | null {
   const earned = earnedBadges(keys);
   if (earned.length === 0) return null;
-  if (earned.length > 1) return { title: `${earned.length} badges earned`, text: earned.map((e) => e.badge.name).join(', ') };
+  if (earned.length > 1) return { title: `${earned.length} stickers earned`, text: earned.map((e) => e.badge.name).join(', ') };
   const [{ badge, level }] = earned;
   return { title: badgeTitle(badge, level), text: CHEERS[badge.id][level - 1] };
 }

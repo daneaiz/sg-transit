@@ -1,13 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 import { BADGES, badgeLevel, type Badge, type Collection } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
-import { amount, badgeProgress, nextLevel } from '../../lib/badges';
+import { amount, badgeProgress, barShare, nextLevel } from '../../lib/badges';
 import { Drawer } from '../ui/Drawer';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 import { Sticker } from './Sticker';
 
-/** Every badge, three to a row: its highest sticker, or an empty outline. */
+/** Every badge, three to a row: its highest sticker, or an empty outline, and how far along the next is. */
 export function BadgeGrid({ collection: c, onOpen }: { collection: Collection; onOpen(badge: Badge): void }) {
   const p = usePalette();
   return (
@@ -15,6 +15,8 @@ export function BadgeGrid({ collection: c, onOpen }: { collection: Collection; o
       {BADGES.map((b) => {
         const level = badgeLevel(b, c.badges);
         const next = nextLevel(b, c);
+        const share = barShare(b, c);
+        const progress = badgeProgress(b, c)?.text;
         const state = level === 0 ? 'not earned yet' : b.levels.length > 1 ? `level ${level} of ${b.levels.length}` : 'earned';
         return (
           <Press
@@ -22,11 +24,16 @@ export function BadgeGrid({ collection: c, onOpen }: { collection: Collection; o
             key={b.id}
             onPress={() => onOpen(b)}
             accessibilityRole="button"
-            accessibilityLabel={`${b.name}, ${state}.${next ? ` Next: ${next.how}` : ''}`}
+            accessibilityLabel={`${b.name}, ${state}.${next ? ` Next: ${next.how}` : ''}${progress ? `. ${progress}` : ''}`}
             style={styles.badge}
           >
             <Sticker id={b.id} level={level} size={80} />
             <Text style={[styles.name, { color: level > 0 ? p.ink : p.mute }]}>{b.name}</Text>
+            {share === null ? null : (
+              <View style={[styles.under, { backgroundColor: p.line }]}>
+                <View style={[styles.fill, { width: `${share * 100}%`, backgroundColor: p.ink }]} />
+              </View>
+            )}
           </Press>
         );
       })}
@@ -84,6 +91,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 },
   badge: { width: '33.33%', alignItems: 'center', gap: 6 },
   name: { fontSize: 15, fontWeight: '600', textAlign: 'center' },
+  under: { width: 64, height: 5, borderRadius: 3, overflow: 'hidden' },
   detail: { alignItems: 'center', paddingTop: 4, paddingBottom: 20 },
   title: { marginBottom: 14, fontSize: 28, lineHeight: 34, fontWeight: '700' },
   levels: { flexDirection: 'row', alignSelf: 'stretch' },

@@ -58,7 +58,7 @@ No destination in mind? Tap **Side quests** and pick a bus, or **Ride this bus â
 
 The Quest map lights up every bus stop you collect. For bus arrivals, tap **Buses** at the bottom: switch between **Nearby**, **Map** and **My Stops**, or find a stop by name or number. During a trip, tap **Bus times** at the top.
 
-Your XP and badges are under **Me**, at the bottom right.
+Your XP and trips are under **Me**, at the bottom right, and your stickers are in the tab beside it.
 
 To test from home, tap **Buses**, then **Try a sample trip** at the bottom: it plays by itself in about 2 minutes. Tap **I've boardedâ€¦** soon after it switches on; legs may finish on their own.
 

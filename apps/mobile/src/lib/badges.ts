@@ -36,7 +36,7 @@ export function badgeProgress(b: Badge, c: Collection): { share: number; text: s
   return { share, text: `${amount(b, at)} done, ${kmText(Math.max(0, next.at - at))} to go` };
 }
 
-/** What is left before the next level, to lead into "to earn the ... badge". */
+/** What is left before the next level, to lead into "to earn the ... sticker". */
 export function todo(b: Badge, c: Collection): string {
   const next = nextLevel(b, c)!;
   if (next.at === 1 || BEST.includes(b.id)) return next.how;
@@ -61,17 +61,10 @@ export const stickerCount = (c: Collection) => ({
   all: BADGES.reduce((sum, b) => sum + b.levels.length, 0),
 });
 
-/**
- * The badges whose next level is closest. started: false when none is under way yet, and these are ones to begin with.
- * Badges won in a single trip are left out, as there is nothing to count down.
- */
-export function closest(c: Collection, most = 3): { started: boolean; badges: { badge: Badge; share: number }[] } {
-  const open = BADGES.filter((b) => !BEST.includes(b.id)).flatMap((badge) => {
-    const progress = badgeProgress(badge, c);
-    return progress ? [{ badge, share: progress.share }] : [];
-  });
-  const under = open.filter((b) => b.share > 0).sort((a, b) => b.share - a.share);
-  return { started: under.length > 0, badges: (under.length > 0 ? under : open).slice(0, most) };
+/** How far along to show under its sticker. Null when not started, or when there is nothing to count: one step, or one trip's best. */
+export function barShare(b: Badge, c: Collection): number | null {
+  const progress = BEST.includes(b.id) ? null : badgeProgress(b, c);
+  return progress?.text && progress.share > 0 ? progress.share : null;
 }
 
 /** The badges among keys just earned, each once, at its highest level. */
@@ -79,7 +72,7 @@ export const earnedBadges = (keys: string[]): { badge: Badge; level: number }[] 
   BADGES.map((badge) => ({ badge, level: badgeLevel(badge, keys) })).filter((e) => e.level > 0);
 
 export const badgeTitle = (b: Badge, level: number) =>
-  (level > 1 ? `${b.name} level ${level} earned` : `${b.name} badge earned`);
+  (level > 1 ? `${b.name} level ${level} earned` : `${b.name} sticker earned`);
 
 /** What to say when each level is earned. */
 export const CHEERS: Record<string, string[]> = {

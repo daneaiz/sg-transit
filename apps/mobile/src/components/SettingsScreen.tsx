@@ -63,7 +63,7 @@ export function SettingsScreen() {
         <StartOver onAsk={() => setOpen('erase')} />
 
         <Text style={[styles.foot, { color: p.mute }]}>
-          Version {Constants.expoConfig?.version ?? '1.0.0'}{'\n'}Your XP, badges and trips live on this phone only.
+          Version {Constants.expoConfig?.version ?? '1.0.0'}{'\n'}Your XP, stickers and trips live on this phone only.
         </Text>
       </ScrollView>
       {open === 'credits' ? <Credits onClose={close} /> : null}
