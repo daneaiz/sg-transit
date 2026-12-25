@@ -35,6 +35,7 @@ export function Fold({ children }: { children: ReactNode | null }) {
 
 const styles = StyleSheet.create({
   fold: { overflow: 'hidden' },
-  // Keeps its own height however far it is folded.
-  content: { flexShrink: 0 },
+  // Out of the flow, to keep its own height however far it is folded. In the flow, a phone (not a browser) measures it no
+  // taller than the fold: 0 while closed, so it would never open.
+  content: { position: 'absolute', top: 0, left: 0, right: 0 },
 });
