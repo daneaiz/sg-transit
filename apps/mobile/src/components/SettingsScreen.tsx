@@ -9,6 +9,7 @@ import { useTripLocation } from '../hooks/useTripLocation';
 import { goBack } from '../lib/goBack';
 import { tick } from '../lib/haptics';
 import { openSettings } from '../lib/openSettings';
+import { replayPack } from '../lib/replayPack';
 import { losses } from '../lib/settingsView';
 import { LookPicker } from './LookPicker';
 import { Appear } from './ui/Appear';
@@ -32,6 +33,7 @@ export function SettingsScreen() {
   const { state, request } = useTripLocation(false);
   const [open, setOpen] = useState<'credits' | 'erase' | null>(null);
   const close = useCallback(() => setOpen(null), []);
+  const { collection } = useQuest();
 
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
@@ -59,6 +61,17 @@ export function SettingsScreen() {
           </View>
           <Row name="Location" value={LOCATION[state]} onPress={() => (state === 'ask' ? void request() : openSettings())} />
           <Row name="Map and bus data" value="Credits" onPress={() => setOpen('credits')} />
+          {collection.badges.length > 0 ? (
+            <Row
+              name="Open a sticker pack"
+              value="Just for fun"
+              onPress={() => {
+                // On Home already as this screen leaves.
+                replayPack();
+                goBack();
+              }}
+            />
+          ) : null}
         </View>
         <StartOver onAsk={() => setOpen('erase')} />
 

@@ -37,17 +37,17 @@ const THUMP_MS = 200;
 /** closed: waiting for a tap. torn: open, a sticker peeking out. shown: the sticker alone. leaving: making way for the next. */
 type Phase = 'closed' | 'torn' | 'shown' | 'leaving';
 
-type Props = { stickers: EarnedSticker[]; /** The last sticker was tapped. */ onDone(): void };
+type Props = { stickers: EarnedSticker[]; /** They are the rider's already. */ replay: boolean; /** The last sticker was tapped. */ onDone(): void };
 
 /** What a trip earned, in a pack to tear open. Shows its stickers one at a time. With Reduce Motion on, all of it only fades. */
-export function StickerPack({ stickers: given, onDone }: Props) {
+export function StickerPack({ stickers: given, replay, onDone }: Props) {
   // Its own, as it is still drawn for a moment after the last one has gone to its place.
   const [stickers] = useState(given);
   const insets = useSafeAreaInsets();
   const still = useReducedMotion();
   const [phase, setPhase] = useState<Phase>('closed');
   const [index, setIndex] = useState(0);
-  const words = packWords(stickers, phase === 'closed' || phase === 'torn' ? null : index);
+  const words = packWords(stickers, phase === 'closed' || phase === 'torn' ? null : index, replay);
 
   useEffect(() => {
     if (phase === 'torn') {

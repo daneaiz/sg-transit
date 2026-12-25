@@ -74,14 +74,20 @@ export type EarnedSticker = { badge: Badge; level: number };
 export const earnedBadges = (keys: string[]): EarnedSticker[] =>
   BADGES.map((badge) => ({ badge, level: badgeLevel(badge, keys) })).filter((e) => e.level > 0);
 
+/** One sticker already held, picked at random, to open from a pack again. random: from 0 up to 1. Null when none is held. */
+export function heldSticker(keys: string[], random: () => number = Math.random): EarnedSticker | null {
+  const held = earnedBadges(keys);
+  return held[Math.floor(random() * held.length)] ?? null;
+}
+
 /**
- * What to say around a sticker pack. index: the sticker shown, or null while the pack is closed. label: what a tap
- * on that sticker does, for screen readers.
+ * What to say around a sticker pack. index: the sticker shown, or null while the pack is closed. replay: it holds a
+ * sticker the rider has already. label: what a tap on that sticker does, for screen readers.
  */
-export function packWords(stickers: EarnedSticker[], index: number | null): { title: string; text: string; hint: string; label: string } {
+export function packWords(stickers: EarnedSticker[], index: number | null, replay = false): { title: string; text: string; hint: string; label: string } {
   const count = stickers.length;
   if (index === null) {
-    const text = count > 1 ? `${count} stickers inside. What a trip!` : 'You earned it on that trip';
+    const text = replay ? 'One of yours, just for fun' : count > 1 ? `${count} stickers inside. What a trip!` : 'You earned it on that trip';
     return { title: 'Ooh, a sticker pack!', text, hint: 'Tap to tear it open', label: '' };
   }
   const { badge, level } = stickers[index];
@@ -90,7 +96,7 @@ export function packWords(stickers: EarnedSticker[], index: number | null): { ti
   return {
     title: name,
     text: CHEERS[badge.id][level - 1],
-    hint: more > 0 ? `${more} more to go. Tap for the next one` : `Tap to add ${count > 1 ? 'them' : 'it'} to your stickers`,
+    hint: more > 0 ? `${more} more to go. Tap for the next one` : replay ? 'Tap to put it back' : `Tap to add ${count > 1 ? 'them' : 'it'} to your stickers`,
     label: `${name} sticker. ${more > 0 ? 'Show the next one' : 'Open Stickers'}`,
   };
 }

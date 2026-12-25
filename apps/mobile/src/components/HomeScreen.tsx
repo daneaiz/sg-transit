@@ -16,8 +16,9 @@ import { Stage } from './ui/Stage';
 import { usePalette } from '../hooks/usePalette';
 import type { TripResultData } from '../hooks/questStore';
 import { useQuest } from '../hooks/useQuest';
-import { earnedBadges, type EarnedSticker } from '../lib/badges';
+import { earnedBadges, heldSticker, type EarnedSticker } from '../lib/badges';
 import { homeMove, type HomeStage } from '../lib/motion';
+import { onReplayPack } from '../lib/replayPack';
 
 /** How long to wait for the saved trip before showing the quest anyway. */
 const LOAD_WAIT_MS = 2000;
@@ -33,6 +34,7 @@ export function HomeScreen() {
   // The stickers the last trip earned: in a pack to open, then landing among the others.
   const [stickers, setStickers] = useState<EarnedSticker[]>([]);
   const [packed, setPacked] = useState(false);
+  const [replay, setReplay] = useState(false);
   const insets = useSafeAreaInsets();
 
   // Don't flash the quest while a saved trip may still be loading, but never wait forever.
@@ -69,10 +71,21 @@ export function HomeScreen() {
     setStickers([]);
   };
 
+  // Settings can open a pack again, with a sticker the rider has.
+  useEffect(() => onReplayPack(() => {
+    const sticker = heldSticker(collection.badges);
+    if (!sticker) return;
+    setReplay(true);
+    setStickers([sticker]);
+    setPacked(true);
+    setTab('badges');
+  }), [collection]);
+
   const closeResult = (closed: TripResultData) => {
     const got = earnedBadges(closed.newBadges);
     setNewLevel(closed.level?.to ?? null);
     setStickers(got);
+    setReplay(false);
     setPacked(got.length > 0);
     // Under the pack already, for when it is done with.
     setTab(got.length > 0 ? 'badges' : 'quest');
@@ -127,7 +140,7 @@ export function HomeScreen() {
           />
         ) : null;
       case 'pack':
-        return <StickerPack stickers={stickers} onDone={() => setPacked(false)} />;
+        return <StickerPack stickers={stickers} replay={replay} onDone={() => setPacked(false)} />;
       case 'ride':
         return <RideView />;
       case 'planner':
