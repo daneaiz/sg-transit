@@ -2,21 +2,15 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { theme } from '@transport/shared';
 import { useMode } from '../../hooks/useSettings';
-import { LINERS, nextLiner } from '../../lib/liners';
+import { LINERS, picker } from '../../lib/liners';
 import { Text } from '../ui/Text';
 
-// Outlives the screen, so coming back to it never shows the same line again.
-let last: number | null = null;
-
-function pick() {
-  last = nextLiner(last);
-  return last;
-}
+const pick = picker(LINERS);
 
 /** A line of fun beside "Where to?": a new one each time the screen loads, and it stays put until the next. */
 export function Liner() {
   const mode = useMode();
-  const [at] = useState(pick);
+  const [line] = useState(pick);
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.liner}>
       <Text
@@ -26,7 +20,7 @@ export function Liner() {
         // Softer than the label. The button is navy in light mode and near white in dark.
         style={[styles.text, { color: mode === 'dark' ? theme.light.mute : theme.light.edge }]}
       >
-        {LINERS[at]}
+        {line}
       </Text>
     </View>
   );

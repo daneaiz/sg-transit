@@ -9,6 +9,7 @@ import { useAddress } from '../../hooks/useAddress';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
 import { usePalette } from '../../hooks/usePalette';
 import { questStore } from '../../hooks/useQuest';
+import { picker, QUEST_LINERS } from '../../lib/liners';
 import { calmCase, createRequestGate, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
 import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
 import { AlertBanner } from '../AlertBanner';
@@ -26,6 +27,7 @@ import { PlanCard } from './PlanCard';
 import { PlanDetail } from './PlanDetail';
 
 const DEBOUNCE_MS = 300;
+const pickLiner = picker(QUEST_LINERS);
 /** A stop further than this is not worth naming as the one nearby. */
 const NEAR_KM = 1;
 
@@ -61,6 +63,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
   const [place, setPlace] = useState<PlaceResult | null>(null);
   const [fromQuery, setFromQuery] = useState('');
   const [toQuery, setToQuery] = useState('');
+  const [liner] = useState(pickLiner);
   const [search, setSearch] = useState<Search>({ status: 'idle' });
   const [chosen, setChosen] = useState<TripPlan | null>(null);
   const [retry, setRetry] = useState(0);
@@ -169,7 +172,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
       );
     }
     if (!place && toQuery.trim()) return <PlaceResults query={toQuery} onPick={pickPlace} />;
-    if (!place) return <Note text="Light up stops and stations along the way. How many can you get? ✨" />;
+    if (!place) return <Note text={liner} />;
     if (choosingStart) return <Note text="Choose where to start from." />;
     if (search.status === 'error') {
       return (
