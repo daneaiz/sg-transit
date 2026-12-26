@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, StyleSheet, useWindowDimensions } from 'react-native';
 import { LINES, theme } from '@transport/shared';
 import { burst, burstAround, STEPS } from '../../lib/confetti';
+import { Middle } from '../ui/Middle';
 
 const COUNT = 70;
 const BURST_MS = 2400;
@@ -28,7 +29,7 @@ export function Confetti({ wait = WAIT_MS, around }: { around?: boolean; /** Bef
 
   const opacity = time.interpolate({ inputRange: [0, 0.02, 0.7, 1], outputRange: [0, 1, 1, 0] });
   return (
-    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.origin}>
+    <Middle>
       {pieces.map((p, i) => (
         <Animated.View
           key={i}
@@ -43,11 +44,10 @@ export function Confetti({ wait = WAIT_MS, around }: { around?: boolean; /** Bef
           }]}
         />
       ))}
-    </View>
+    </Middle>
   );
 }
 
 const styles = StyleSheet.create({
-  origin: { position: 'absolute', left: '50%', top: '50%', width: 0, height: 0 },
-  piece: { position: 'absolute', borderRadius: 1.5 },
+  piece: { position: 'absolute', left: 0, top: 0, borderRadius: 1.5 },
 });

@@ -1,4 +1,3 @@
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -87,7 +86,6 @@ export function StickerPack({ stickers: given, replay, onDone }: Props) {
   const open = phase === 'shown' || phase === 'leaving';
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
       {open ? <View pointerEvents="none" style={styles.middle}><Halo /></View> : null}
       <View pointerEvents="box-none" style={styles.middle}>
         <Prize key={index} sticker={now} phase={phase} packed={index === 0} label={words.label} onPress={next} />
@@ -96,9 +94,9 @@ export function StickerPack({ stickers: given, replay, onDone }: Props) {
         <Pack phase={phase} onPress={tear} />
       </View>
       {phase === 'closed' || still ? null : (
-        <View pointerEvents="none" style={styles.middle}>
-          {/* From the mouth of the pack, then from behind each later sticker. */}
-          <View style={index === 0 && styles.mouth}><Confetti key={index} around wait={index === 0 ? 100 : 0} /></View>
+        // From the mouth of the pack, then from behind each later sticker.
+        <View pointerEvents="none" style={[styles.middle, index === 0 && styles.mouth]}>
+          <Confetti key={index} around wait={index === 0 ? 100 : 0} />
         </View>
       )}
       {/* The words go while the pack is torn, and come back about the sticker. */}
@@ -297,7 +295,7 @@ function Halo() {
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden', backgroundColor: theme.onAccent },
   middle: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  mouth: { marginBottom: PACK.height - TEAR_AT * 2 },
+  mouth: { transform: [{ translateY: TEAR_AT - PACK.height / 2 }] },
   picture: { position: 'absolute', left: -ROOM, top: -ROOM, width: PACK.width + ROOM * 2, height: PACK.height + ROOM * 2 + 10 },
   halo: { width: 0, height: 0 },
   words: { position: 'absolute', left: 24, right: 24, gap: 6 },

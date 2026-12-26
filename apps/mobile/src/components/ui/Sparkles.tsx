@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useLoop } from './Loading';
+import { Middle } from './Middle';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const STAR = require('../../../assets/images/sparkle.png');
@@ -23,7 +24,7 @@ export function Sparkles({ sparks }: { sparks: Spark[] }) {
     return { opacity: between(0.35, 1), transform: [{ scale: between(0.55, 1) }] };
   }));
   return (
-    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.middle}>
+    <Middle>
       {sparks.map(({ x, y, size, color }, i) => (
         <Animated.Image
           key={i}
@@ -32,10 +33,6 @@ export function Sparkles({ sparks }: { sparks: Spark[] }) {
           style={[{ position: 'absolute', left: x - size / 2, top: y - size / 2, width: size, height: size, tintColor: color }, still ? null : looks[i]]}
         />
       ))}
-    </View>
+    </Middle>
   );
 }
-
-const styles = StyleSheet.create({
-  middle: { position: 'absolute', left: '50%', top: '50%', width: 0, height: 0 },
-});

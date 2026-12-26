@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,6 +16,7 @@ import { Stage } from './ui/Stage';
 import { usePalette } from '../hooks/usePalette';
 import type { TripResultData } from '../hooks/questStore';
 import { useQuest } from '../hooks/useQuest';
+import { useMode } from '../hooks/useSettings';
 import { earnedBadges, heldSticker, type EarnedSticker } from '../lib/badges';
 import { homeMove, type HomeStage } from '../lib/motion';
 import { onReplayPack } from '../lib/replayPack';
@@ -25,6 +26,8 @@ const LOAD_WAIT_MS = 2000;
 
 export function HomeScreen() {
   const p = usePalette();
+  const mode = useMode();
+  const navigation = useNavigation();
   const { ready, trip, collection, start, startSample, lastResult, dismissResult } = useQuest();
   const [waited, setWaited] = useState(false);
   const [tab, setTab] = useState<Tab>('quest');
@@ -95,6 +98,10 @@ export function HomeScreen() {
 
   // A trip, from planning to its result, has the screen to itself.
   const stage: HomeStage = !ready && !waited ? 'loading' : lastResult ? 'result' : packed ? 'pack' : trip ? 'ride' : planning ? 'planner' : 'home';
+
+  // The pack is dark whichever look is chosen. The screen's own setting is the one an iPhone goes by.
+  const clock = mode === 'dark' || stage === 'pack' ? 'light' : 'dark';
+  useEffect(() => navigation.setOptions({ statusBarStyle: clock }), [navigation, clock]);
 
   const panel = (shown: Tab) => {
     if (shown === 'quest') {

@@ -10,8 +10,8 @@ export type Piece = {
 /** Points in time each path is drawn through, from 0 to 1. Enough of them that the curves look smooth. */
 export const STEPS = Array.from({ length: 13 }, (_, i) => i / 12);
 
-/** Fast at first, then held back by the air. */
-const thrown = (t: number) => (1 - Math.exp(-5 * t)) / (1 - Math.exp(-5));
+/** Fast at first, then held back by the air. air: how soon it is. */
+const thrown = (t: number, air = 5) => (1 - Math.exp(-air * t)) / (1 - Math.exp(-air));
 
 /** Turns and looks, the same for every burst. */
 function look(i: number, colors: readonly string[], random: () => number) {
@@ -34,13 +34,14 @@ export function burstAround(count: number, reach: number, colors: readonly strin
   const between = (from: number, to: number) => from + (to - from) * random();
   return Array.from({ length: count }, (_, i) => {
     const angle = ((i + between(-0.3, 0.3)) / count) * Math.PI * 2;
-    const far = reach * (0.35 + 0.65 * ((i * GOLDEN) % 1));
+    // A ring, so that the sticker in the middle stays clear.
+    const far = reach * (0.55 + 0.45 * ((i * GOLDEN) % 1));
     const fall = between(300, 520);
     const sway = between(4, 12);
     const phase = between(0, Math.PI * 2);
     return {
-      x: STEPS.map((t) => far * Math.cos(angle) * thrown(t) + sway * t * Math.sin(phase + t * 9)),
-      y: STEPS.map((t) => far * Math.sin(angle) * thrown(t) + fall * t * t),
+      x: STEPS.map((t) => far * Math.cos(angle) * thrown(t, 9) + sway * t * Math.sin(phase + t * 9)),
+      y: STEPS.map((t) => far * Math.sin(angle) * thrown(t, 9) + fall * t * t),
       ...look(i, colors, random),
     };
   });
