@@ -77,9 +77,9 @@ function Bus({ bus, from, refreshToken }: { bus: SavedBus; from: Point | null; r
 }
 
 const styles = StyleSheet.create({
-  empty: { margin: 20, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 14, borderWidth: 1, borderRadius: 10 },
+  empty: { margin: 20, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 13, borderWidth: 1, borderRadius: 10 },
   title: { fontSize: 20, fontWeight: '700' },
-  text: { marginTop: 4, marginBottom: 10, fontSize: 16, lineHeight: 22 },
+  text: { marginTop: 4, marginBottom: 8, fontSize: 16, lineHeight: 22 },
   side: { paddingHorizontal: 20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 70, paddingVertical: 12, borderBottomWidth: 1 },
   plate: { minWidth: 58, alignItems: 'flex-start' },

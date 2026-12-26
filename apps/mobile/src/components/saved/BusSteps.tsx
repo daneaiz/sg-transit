@@ -21,9 +21,7 @@ export function BusSteps() {
     <View style={styles.steps}>
       {STEPS.map(({ title, text, bookmark }, i) => (
         <View key={title} accessible accessibilityLabel={`Step ${i + 1}: ${title}. ${text}`} style={styles.step}>
-          <View style={[styles.number, { borderColor: p.ink }]}>
-            <Text style={[styles.digit, { color: p.ink }]}>{i + 1}</Text>
-          </View>
+          <Text style={[styles.number, { color: p.ink }]}>{i + 1}</Text>
           <View style={styles.words}>
             <View style={styles.line}>
               <Text style={[styles.title, { color: p.ink }]}>{title}</Text>
@@ -62,11 +60,10 @@ export function HowToSaveBus() {
 
 const styles = StyleSheet.create({
   steps: { alignSelf: 'stretch' },
-  step: { flexDirection: 'row', gap: 14, paddingVertical: 9 },
-  number: { width: 28, height: 28, borderWidth: 2, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  digit: { fontSize: 15, lineHeight: 18, fontWeight: '700' },
+  step: { flexDirection: 'row', gap: 12, paddingVertical: 7 },
+  number: { minWidth: 12, fontSize: 17, fontWeight: '700' },
   words: { flex: 1 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontSize: 17, fontWeight: '600' },
   text: { fontSize: 15 },
   how: { marginTop: 10 },
