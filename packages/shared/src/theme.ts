@@ -25,6 +25,8 @@ export const theme = {
   onAccent: "#152238",
   /** An outline around yellow. */
   accentPale: "#ffe97a",
+  /** The edge of a lit bus stop. */
+  accentDeep: "#c98a10",
   /** The rider, the destination, and service disruptions. */
   alert: "#e14535",
   /** A bus that is arriving. Too faint for text on white: use it as a fill with onArriving text. */

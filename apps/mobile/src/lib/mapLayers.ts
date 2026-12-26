@@ -26,10 +26,10 @@ export const lineLook = (m: MapColors) => ({
   glow: { ...light, circleRadius: byZoom([10, 5], [12, 13], [14, 22], [16, 32]) },
   /** The same for bigger things: stations, and stops on the thick line of a trip. */
   bigGlow: { ...light, circleRadius: byZoom([10, 9], [12, 22], [14, 32], [16, 44]) },
-  /** A stop collected, on the home map. */
+  /** A stop collected, on the home map. Its edge is softer than a station's, to tell them apart. */
   litDot: {
     circleColor: theme.accent, circleRadius: byZoom([10, 1.7], [12, 3.5], [14, 5.5], [16, 8]),
-    circleStrokeColor: m.edge, circleStrokeWidth: byZoom([12, 0], [14, 1]),
+    circleStrokeColor: theme.accentDeep, circleStrokeWidth: byZoom([12, 0], [14, 1]),
   },
   station: {
     circleColor: '#ffffff', circleStrokeColor: m.edge,
