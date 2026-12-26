@@ -2,12 +2,10 @@ import { StyleSheet, View } from 'react-native';
 import { usePalette } from '../../hooks/usePalette';
 import { Icon } from '../ui/Icons';
 import { Press } from '../ui/Press';
+import { SectionHead } from '../ui/SectionHead';
 import { Text } from '../ui/Text';
 
-export function Heading({ text }: { text: string }) {
-  const p = usePalette();
-  return <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>{text}</Text>;
-}
+export const Heading = ({ text }: { text: string }) => <SectionHead title={text} style={styles.heading} />;
 
 /** Adds to the list above it. */
 export function AddButton({ label, onPress }: { label: string; onPress(): void }) {
@@ -23,7 +21,7 @@ export function AddButton({ label, onPress }: { label: string; onPress(): void }
 }
 
 const styles = StyleSheet.create({
-  heading: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 2, fontSize: 19, fontWeight: '700' },
+  heading: { paddingTop: 20 },
   around: { paddingHorizontal: 20, paddingTop: 20 },
   add: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, borderRadius: 25 },
   addText: { fontSize: 17, fontWeight: '600' },

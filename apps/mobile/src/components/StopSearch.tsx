@@ -12,11 +12,12 @@ import { savedNearest, stopOf } from '../lib/recentPlaces';
 import { savedEntries } from '../lib/saved';
 import { stopAsPlace } from '../lib/search';
 import { Field, StopResults } from './trip/Planner';
-import { Row, SectionHead } from './trip/WhereTo';
+import { ClearableHead, Row } from './trip/WhereTo';
 import { Appear } from './ui/Appear';
 import { Icon } from './ui/Icons';
 import { Note } from './ui/Note';
 import { Press } from './ui/Press';
+import { SectionHead } from './ui/SectionHead';
 
 const MOVED_KM = 0.1;
 
@@ -46,7 +47,7 @@ export function StopSearch() {
       </View>
       <ScrollView
         style={styles.fill}
-        contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 24 }}
+        contentContainerStyle={{ paddingTop: 16, paddingBottom: insets.bottom + 24 }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
@@ -71,7 +72,7 @@ function Known({ from, onPick }: { from: Point | null; onPick(s: BusStop): void 
     <Appear key={recent.length > 0 ? 'recent' : 'saved'}>
       {recent.length > 0 ? (
         <View style={styles.section}>
-          <SectionHead title="Recent" clearLabel="Clear recent stops" onClear={() => void recentStops.clear()} />
+          <ClearableHead title="Recent" label="Clear recent stops" onClear={() => void recentStops.clear()} />
           {recent.map((pl) => {
             const s = stopOf(pl);
             return s ? <Row key={s.code} icon="clock" title={s.name} detail={`Stop ${s.code}, ${s.road}`} onPress={() => onPick(s)} /> : null;
@@ -105,5 +106,5 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20 },
   field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 16, borderRadius: theme.radius },
   close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  section: { marginBottom: 14 },
+  section: { marginBottom: 20 },
 });

@@ -14,6 +14,7 @@ import { LoadingNote } from './ui/Loading';
 import { Note } from './ui/Note';
 import { PulseDot } from './ui/PulseDot';
 import { Press } from './ui/Press';
+import { SectionHead } from './ui/SectionHead';
 import { Text } from './ui/Text';
 
 const StopMap: ComponentType<ComponentProps<typeof StopMapType>> | null = inExpoGo
@@ -59,10 +60,7 @@ export function NearbyStops({ from, location, onAllow, refreshToken, titled }: P
   return (
     <Appear>
       {titled ? (
-        <View style={styles.heading}>
-          <PulseDot />
-          <Text accessibilityRole="header" style={[styles.headingText, { color: p.mute }]}>Stops near you</Text>
-        </View>
+        <SectionHead title="Stops near you" lead={<PulseDot />} style={styles.heading} />
       ) : null}
       {(all ? near : near.slice(0, NEAR_FEW)).map((s) => (
         <StopCard key={s.code} stop={s} km={s.km} refreshToken={refreshToken} />
@@ -96,8 +94,7 @@ export function StopsOnMap({ refreshToken }: { refreshToken: number }) {
 
 const styles = StyleSheet.create({
   off: { marginTop: 20, marginBottom: 24 },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingHorizontal: 24 },
-  headingText: { fontSize: 16, lineHeight: 20, fontWeight: '500' },
+  heading: { paddingTop: 10 },
   fill: { flex: 1 },
   // As tall with a stop as without, so the map keeps its size.
   picked: { minHeight: 132, justifyContent: 'center' },

@@ -15,6 +15,7 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icons';
 import { Note } from '../ui/Note';
 import { Press } from '../ui/Press';
+import { SectionHead } from '../ui/SectionHead';
 import { Text } from '../ui/Text';
 
 /** Where to go, before anything is typed: the places last picked, then what is saved, farthest first. A line of cheer when there are neither. */
@@ -40,7 +41,7 @@ export function WhereTo({ from, liner, onPick }: {
     <Appear key={recent.length > 0 ? 'recent' : 'saved'}>
       {recent.length > 0 ? (
         <View style={styles.section}>
-          <SectionHead title="Recent" clearLabel="Clear recent places" onClear={() => void recentPlaces.clear()} />
+          <ClearableHead title="Recent" label="Clear recent places" onClear={() => void recentPlaces.clear()} />
           {recent.map((pl) => (
             <Row key={placeKey(pl)} icon="clock" title={placeName(pl)} detail={placeDetail(pl)} onPress={() => onPick(pl)} />
           ))}
@@ -80,7 +81,7 @@ export function StopChoice({ at, onPick }: { at: Located; onPick(s: BusStop): vo
   const near = useMemo(() => stopsWithin({ lat, lng, accuracy }), [lat, lng, accuracy]);
   return (
     <Appear>
-      <Text accessibilityRole="header" style={[styles.heading, styles.which, { color: p.ink }]}>Which stop are you at?</Text>
+      <SectionHead title="Which stop are you at?" style={styles.which} />
       {(all ? near : near.slice(0, FEW)).map((s) => (
         <Row key={s.code} title={s.name} detail={`Stop ${s.code}, ${s.road}`} onPress={() => onPick(s)} />
       ))}
@@ -111,18 +112,18 @@ export function RoughNote({ onPage, onPickStop }: { /** Lies on the grey page ra
   );
 }
 
-/** Names a list, and offers to clear it. */
-export function SectionHead({ title, clearLabel, onClear }: { title: string; clearLabel?: string; onClear?(): void }) {
+/** Names a list that can be cleared. */
+export function ClearableHead({ title, label, onClear }: { title: string; label: string; onClear(): void }) {
   const p = usePalette();
   return (
-    <View style={styles.head}>
-      <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>{title}</Text>
-      {onClear ? (
-        <Press onPress={onClear} accessibilityRole="button" accessibilityLabel={clearLabel} hitSlop={8} style={styles.clear}>
+    <SectionHead
+      title={title}
+      end={
+        <Press onPress={onClear} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={styles.clear}>
           <Text style={[styles.clearText, { color: p.mute }]}>Clear</Text>
         </Press>
-      ) : null}
-    </View>
+      }
+    />
   );
 }
 
@@ -150,12 +151,10 @@ export function Row({ icon, title, detail, far, disabled, onPress }: {
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: 14 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40, paddingHorizontal: 20 },
-  heading: { fontSize: 19, fontWeight: '700' },
+  section: { marginBottom: 20 },
   clear: { minHeight: 40, justifyContent: 'center', paddingLeft: 12 },
   clearText: { fontSize: 15, fontWeight: '600' },
-  which: { marginTop: 20, marginBottom: 2, paddingHorizontal: 20 },
+  which: { paddingTop: 20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, marginHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1 },
   main: { flex: 1, gap: 1 },
   title: { fontSize: 17, fontWeight: '600' },

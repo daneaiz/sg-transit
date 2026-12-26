@@ -11,6 +11,7 @@ import { Emoji } from './ui/Emoji';
 import { Icon } from './ui/Icons';
 import { LoadingNote } from './ui/Loading';
 import { Press } from './ui/Press';
+import { SectionHead } from './ui/SectionHead';
 import { LevelBar } from './ui/Progress';
 import { Text } from './ui/Text';
 
@@ -38,7 +39,7 @@ export function StatsPanel({ onSettings }: { /** Opens the settings, from the ge
       style={styles.list}
       data={c.trips}
       keyExtractor={(t, i) => `${t.at}-${i}`}
-      renderItem={({ item }) => <TripRow trip={item} />}
+      renderItem={({ item, index }) => <TripRow trip={item} first={index === 0} />}
       contentContainerStyle={{ paddingTop: OVER, paddingHorizontal: 20, paddingBottom: 24 + insets.bottom }}
       ListHeaderComponent={
         <View>
@@ -86,7 +87,7 @@ export function StatsPanel({ onSettings }: { /** Opens the settings, from the ge
             ))}
           </View>
 
-          <Text accessibilityRole="header" style={[styles.heading, styles.log, { color: p.ink }]}>Trip log</Text>
+          <SectionHead title="Trip log" style={styles.log} />
         </View>
       }
       ListEmptyComponent={
@@ -99,12 +100,12 @@ export function StatsPanel({ onSettings }: { /** Opens the settings, from the ge
   );
 }
 
-function TripRow({ trip }: { trip: TripLogEntry }) {
+function TripRow({ trip, first }: { trip: TripLogEntry; first: boolean }) {
   const p = usePalette();
   const date = new Date(trip.at).toLocaleDateString('en-SG', { day: 'numeric', month: 'short' });
   const how = trip.ride ? ', just a ride' : trip.finished ? '' : ', ended early';
   return (
-    <View accessible style={[styles.trip, { borderTopColor: p.line }]}>
+    <View accessible style={[styles.trip, { borderTopColor: first ? 'transparent' : p.line }]}>
       <View style={styles.tripText}>
         <Text style={[styles.to, { color: p.ink }]}>{trip.to}</Text>
         <Text style={[styles.soft, { color: p.mute }]}>{[...rideLabels(trip.legs), `${trip.km.toFixed(1)} km`].join(', ')}</Text>
@@ -136,9 +137,9 @@ const styles = StyleSheet.create({
   soft: { fontSize: 15 },
   stats: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 20 },
   statValue: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
-  heading: { fontSize: 19, fontWeight: '700' },
-  log: { marginTop: 28, marginBottom: 10 },
-  empty: { fontSize: 16, lineHeight: 22 },
+  // Out to the screen's edges.
+  log: { marginTop: 28, marginHorizontal: -20 },
+  empty: { paddingTop: 14, fontSize: 16, lineHeight: 22 },
   trip: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 12, borderTopWidth: 1 },
   tripText: { flex: 1, gap: 1 },
   to: { fontSize: 17, fontWeight: '600' },

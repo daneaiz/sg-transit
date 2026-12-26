@@ -27,6 +27,7 @@ import { BusIcon, Icon, StopSignIcon } from '../ui/Icons';
 import { LoadingLine, LoadingNote } from '../ui/Loading';
 import { Note } from '../ui/Note';
 import { Press } from '../ui/Press';
+import { SectionHead } from '../ui/SectionHead';
 import { PulseDot } from '../ui/PulseDot';
 import { SaveButton } from '../ui/SaveButton';
 import { Stage } from '../ui/Stage';
@@ -454,10 +455,7 @@ function NearbyStarts({ from, onPick }: { from: Point; onPick(pl: PlaceResult): 
   const near = useMemo(() => nearestStops(stops, { lat, lng }, NEAR_STARTS), [lat, lng]);
   return (
     <Appear>
-      <View style={styles.nearHeading}>
-        <PulseDot />
-        <Text accessibilityRole="header" style={[styles.nearTitle, { color: p.ink }]}>Stops near you</Text>
-      </View>
+      <SectionHead title="Stops near you" lead={<PulseDot />} style={styles.nearHeading} />
       {near.map((s, i) => {
         const nearest = i === 0;
         return (
@@ -530,7 +528,7 @@ export function PlaceResults({ query, onPick, say }: { query: string; onPick?(pl
   return (
     <View>
       {places.length > 0 || message ? (
-        <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>Places</Text>
+        <SectionHead title="Places" />
       ) : null}
       {message === SEARCHING ? <LoadingLine text={message} style={styles.searching} />
         : message ? <Text style={[styles.message, { color: p.mute }]}>{message}</Text> : null}
@@ -544,7 +542,7 @@ export function PlaceResults({ query, onPick, say }: { query: string; onPick?(pl
         />
       ))}
       {onPick && stopResults.length > 0 ? (
-        <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>Bus stops</Text>
+        <SectionHead title="Bus stops" style={places.length > 0 || message ? styles.heading : undefined} />
       ) : null}
       {onPick && stopResults.map((s) => (
         <Result
@@ -589,9 +587,8 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 17, fontWeight: '600' },
   buses: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingLeft: 12 },
   busesText: { fontSize: 15, fontWeight: '600' },
-  heading: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 2, fontSize: 19, fontWeight: '700' },
-  nearHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 10 },
-  nearTitle: { fontSize: 19, fontWeight: '700' },
+  heading: { paddingTop: 20 },
+  nearHeading: { paddingTop: 20, paddingBottom: 6 },
   near: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, marginHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1 },
   // Reaches out past the others, so the names still line up.
   nearest: { marginHorizontal: 6, paddingHorizontal: 14, borderRadius: 10, borderBottomWidth: 0 },
