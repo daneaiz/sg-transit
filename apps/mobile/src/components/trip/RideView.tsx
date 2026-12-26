@@ -401,7 +401,7 @@ const styles = StyleSheet.create({
   next: { marginTop: 2, fontSize: 32, lineHeight: 38, fontWeight: '700' },
   nextLabel: { fontSize: 18 },
   noTime: { flexShrink: 1, fontSize: 16, textAlign: 'right' },
-  soFar: { fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  soFar: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
   search: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   menuButton: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   menuPlace: { position: 'absolute', top: 50, right: 16 },
