@@ -136,6 +136,10 @@ export function wayNotice(
   return null;
 }
 
+/** What ending the trip before its destination comes to. */
+export const endTripBody = (points: number, to: string): string =>
+  `${points > 0 ? `You keep the ${points} XP you’ve earned.` : 'No XP earned yet.'} ${to} can wait.`;
+
 export const advanceLabel = (leg: TripLeg) => `I'm at the next ${leg.mode === 'bus' ? 'stop' : 'station'}`;
 
 /** Whether a train's place on the map is a guess, as it is in a tunnel: no good fix has come for a while. */

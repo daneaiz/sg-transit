@@ -14,7 +14,8 @@ import { losses } from '../lib/settingsView';
 import { LocationCheck } from './LocationCheck';
 import { LookPicker } from './LookPicker';
 import { Appear } from './ui/Appear';
-import { BackLink, Button } from './ui/Button';
+import { BackLink } from './ui/Button';
+import { Confirm, DANGER } from './ui/Confirm';
 import { Drawer } from './ui/Drawer';
 import { Icon } from './ui/Icons';
 import { Press } from './ui/Press';
@@ -24,8 +25,6 @@ const LOCATION = {
   unknown: '', ask: 'Not asked yet', denied: 'Off', imprecise: 'Approximate only', granted: 'While using the app',
 } as const;
 
-/** theme.alert is too faint for words, so each mode has its own red. */
-const DANGER = { light: '#c2321f', dark: '#ff8a78' };
 
 export function SettingsScreen() {
   const p = usePalette();
@@ -132,7 +131,6 @@ function StartOver({ onAsk }: { onAsk(): void }) {
 }
 
 function Erase({ onClose }: { onClose(): void }) {
-  const p = usePalette();
   const mode = useMode();
   // As it was when asked, so the words hold still while the drawer leaves.
   const [lost] = useState(() => losses(questStore.getCollection()));
@@ -143,31 +141,23 @@ function Erase({ onClose }: { onClose(): void }) {
     else setFailed(true);
   };
   return (
-    <Drawer
+    <Confirm
       name="start over"
+      title="Erase your progress?"
+      body={`This removes your ${lost} from this phone for good. Your saved stops stay.`}
+      stay="Keep my progress"
+      go="Erase everything"
       closing={closing}
+      onStay={() => setClosing(true)}
+      onGo={() => void erase()}
       onClose={onClose}
-      top={
-        <View>
-          <Text accessibilityRole="header" style={[styles.ask, { color: p.ink }]}>Erase your progress?</Text>
-          <Text style={[styles.body, { color: p.mute }]}>
-            This removes your {lost} from this phone for good. Your saved stops stay.
-          </Text>
-          {failed ? (
-            <Text accessibilityLiveRegion="polite" style={[styles.body, styles.failed, { color: DANGER[mode] }]}>
-              That didn’t work, so nothing was erased. Finish any trip under way, then try again.
-            </Text>
-          ) : null}
-        </View>
-      }
     >
-      <View style={styles.actions}>
-        <Button label="Keep my progress" onPress={() => setClosing(true)} />
-        <Press onPress={() => void erase()} disabled={closing} accessibilityRole="button" style={styles.erase}>
-          <Text style={[styles.name, { color: DANGER[mode] }]}>Erase everything</Text>
-        </Press>
-      </View>
-    </Drawer>
+      {failed ? (
+        <Text accessibilityLiveRegion="polite" style={[styles.failed, { color: DANGER[mode] }]}>
+          That didn’t work, so nothing was erased. Finish any trip under way, then try again.
+        </Text>
+      ) : null}
+    </Confirm>
   );
 }
 
@@ -224,10 +214,7 @@ const styles = StyleSheet.create({
   empty: { paddingVertical: 18, fontSize: 16 },
   foot: { marginTop: 'auto', paddingTop: 28, fontSize: 15, lineHeight: 21, textAlign: 'center' },
   ask: { fontSize: 26, lineHeight: 31, fontWeight: '700' },
-  body: { marginTop: 10, fontSize: 17, lineHeight: 23 },
-  failed: { fontWeight: '600' },
-  actions: { paddingHorizontal: 20, paddingTop: 6 },
-  erase: { minHeight: 52, marginTop: 6, alignItems: 'center', justifyContent: 'center' },
+  failed: { marginTop: 10, fontSize: 17, lineHeight: 23, fontWeight: '600' },
   credits: { gap: 12, paddingBottom: 6 },
   link: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center' },
   linkText: { textDecorationLine: 'underline' },

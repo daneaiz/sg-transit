@@ -15,7 +15,7 @@ import { LevelBar } from './ui/Progress';
 import { Text } from './ui/Text';
 
 /** The rider's emoji, level, totals and trip log. */
-export function StatsPanel({ onSettings }: { /** Opens the settings, from a gear beside the title "Me". Neither is shown without it. */ onSettings?(): void }) {
+export function StatsPanel({ onSettings }: { /** Opens the settings, from the gear. */ onSettings(): void }) {
   const p = usePalette();
   const { ready, collection: c } = useQuest();
   const insets = useSafeAreaInsets();
@@ -42,19 +42,17 @@ export function StatsPanel({ onSettings }: { /** Opens the settings, from a gear
       contentContainerStyle={{ paddingTop: OVER, paddingHorizontal: 20, paddingBottom: 24 + insets.bottom }}
       ListHeaderComponent={
         <View>
-          {onSettings ? (
-            <View style={styles.top}>
-              <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Me</Text>
-              <Press
-                onPress={onSettings}
-                accessibilityRole="button"
-                accessibilityLabel="Settings"
-                style={[styles.gear, { backgroundColor: p.panel }]}
-              >
-                <Icon name="settings" size={21} color={p.ink} />
-              </Press>
-            </View>
-          ) : null}
+          <View style={styles.top}>
+            <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Me</Text>
+            <Press
+              onPress={onSettings}
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
+              style={[styles.gear, { backgroundColor: p.panel }]}
+            >
+              <Icon name="settings" size={21} color={p.ink} />
+            </Press>
+          </View>
           <View style={styles.profile}>
             <Press sinks onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel="Change your emoji">
               <Emoji emoji={emoji} size={76} ground={p.panel} />

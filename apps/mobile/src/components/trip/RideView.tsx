@@ -1,10 +1,9 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useCallback, useEffect, useState, type ComponentType } from 'react';
-import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  boardingStep, directionStep, etaLabel, isRide, lineColor, mergeServices, otherWay, pointAtKm, stopServices, theme,
+  boardingStep, directionStep, etaLabel, isRide, lineColor, mergeServices, otherWay, pointAtKm, stopServices,
   type ActiveTrip, type BoardingState, type DirectionState, type Fix, type TripLeg,
 } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
@@ -17,17 +16,18 @@ import { useSampleLocation } from '../../hooks/useSampleLocation';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, passedLines, rideButtons, rideSummary,
+  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, passedLines, rideButtons, rideSummary,
   timelineStops, tripLit, walkOver, wayNotice,
 } from '../../lib/rideView';
 import { DRAWER, firstShown } from '../../lib/stopDrawer';
 import { timesGrey } from '../../lib/stopView';
 import { legLabel } from '../../lib/tripPlanner';
 import { NoticeBanner } from '../NoticeBanner';
-import { Appear, Reveal } from '../ui/Appear';
+import { Appear } from '../ui/Appear';
 import { Button } from '../ui/Button';
+import { Confirm } from '../ui/Confirm';
 import { Fold } from '../ui/Fold';
-import { Icon } from '../ui/Icons';
+import { Icon, StopSignIcon } from '../ui/Icons';
 import { LoadingDots } from '../ui/Loading';
 import { LegPlate } from '../ui/Plate';
 import { Press } from '../ui/Press';
@@ -71,7 +71,8 @@ export function RideView() {
   const sample = trip?.sample === true;
   const { now: clockNow } = useTripClock(trip);
   const [now, setNow] = useState(clockNow);
-  const [menu, setMenu] = useState(false);
+  // Asking whether to end the trip, and the answer.
+  const [ending, setEnding] = useState<'no' | 'ask' | 'stay' | 'end'>('no');
   // The drawer of other stops and buses, over everything here. It rises to where the header ends.
   const [buses, setBuses] = useState<'closed' | 'open' | 'closing'>('closed');
   const [headerEnd, setHeaderEnd] = useState(0);
@@ -238,22 +239,25 @@ export function RideView() {
             <Text style={[styles.towards, { color: p.mute }]} numberOfLines={1}>to {leg.towards}</Text>
           )}
           <Press
-            onPress={() => { setMenu(false); setBuses('open'); }}
+            onPress={() => setBuses('open')}
             accessibilityRole="button"
             accessibilityLabel="Other buses"
             accessibilityState={{ expanded: buses === 'open' }}
-            style={[styles.search, { backgroundColor: p.panel }]}
+            style={[styles.round, { backgroundColor: p.panel }]}
           >
-            <Icon name="search" size={21} color={p.ink} />
+            <StopSignIcon size={21} color={p.ink} />
           </Press>
-          <Press
-            onPress={() => setMenu(!menu)}
-            accessibilityRole="button"
-            accessibilityLabel="Trip menu"
-            style={styles.menuButton}
-          >
-            <Icon name="more-horizontal" size={24} color={p.ink} />
-          </Press>
+          {/* A ride with no destination has its own buttons to end it. */}
+          {ride ? null : (
+            <Press
+              onPress={() => setEnding('ask')}
+              accessibilityRole="button"
+              accessibilityLabel="End trip"
+              style={[styles.round, { backgroundColor: p.panel }]}
+            >
+              <Icon name="log-out" size={20} color={p.ink} />
+            </Press>
+          )}
         </View>
         <Appear key={summary.nextName} from={10}>
           <Text accessibilityRole="header" style={[styles.next, { color: p.ink }]} numberOfLines={1}>{summary.nextName}</Text>
@@ -264,18 +268,11 @@ export function RideView() {
             ? <BoardTime service={leg.service} code={waitingFor} />
             : <Text style={[styles.soFar, { color: p.ink }]}>{summary.pointsSoFar} XP so far</Text>}
         </View>
-        <Reveal from={-6} style={styles.menuPlace}>{menu ? (
-          <View style={[styles.menu, { backgroundColor: p.card, borderColor: p.line }]}>
-            <MenuItem label="Stats" onPress={() => { setMenu(false); router.push('/stats'); }} />
-            {/* A ride with no destination has its own buttons to end it. */}
-            {ride ? null : <MenuItem label="End trip here" onPress={() => { setMenu(false); endHere(); }} />}
-          </View>
-        ) : null}</Reveal>
       </View>
 
       {waitingFor ? <NoticeBanner style={styles.maintenance} /> : null}
 
-      {/* Below the header, over the top of the map. The header, whose menu hangs down over this, sits above it (zIndex 2). */}
+      {/* Below the header, over the top of the map. */}
       <View style={styles.toastLayer} pointerEvents="none">
         <Toast toast={lastToast} onGone={clearToast} />
       </View>
@@ -355,6 +352,21 @@ export function RideView() {
         ) : null}
       </View>
 
+      {ending === 'no' ? null : (
+        <EndTrip
+          points={summary.pointsSoFar}
+          to={trip.to}
+          // The trip may end by itself meanwhile.
+          closing={ending !== 'ask' || !live}
+          onStay={() => setEnding('stay')}
+          onEnd={() => setEnding('end')}
+          onClose={() => {
+            setEnding('no');
+            if (ending === 'end' && live) endHere();
+          }}
+        />
+      )}
+
       {buses === 'closed' ? null : (
         <OtherBuses
           below={headerEnd}
@@ -381,12 +393,23 @@ function BoardTime({ service, code }: { service: string; code: string }) {
   return <Text style={[styles.noTime, { color: p.mute }]}>{said ? 'No live time' : 'No live time. Your trip still works.'}</Text>;
 }
 
-function MenuItem({ label, onPress }: { label: string; onPress(): void }) {
-  const p = usePalette();
+/** Asks before ending the trip. Its words hold still while it leaves. */
+function EndTrip({ points, to, closing, onStay, onEnd, onClose }: {
+  points: number; to: string; closing: boolean; onStay(): void; onEnd(): void; onClose(): void;
+}) {
+  const [body] = useState(() => endTripBody(points, to));
   return (
-    <Press onPress={onPress} accessibilityRole="button" style={styles.menuItem}>
-      <Text style={[styles.menuText, { color: p.ink }]}>{label}</Text>
-    </Press>
+    <Confirm
+      name="end trip"
+      title="End trip here?"
+      body={body}
+      stay="Keep going"
+      go="End trip"
+      closing={closing}
+      onStay={onStay}
+      onGo={onEnd}
+      onClose={onClose}
+    />
   );
 }
 
@@ -398,19 +421,11 @@ const styles = StyleSheet.create({
   headerTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 28 },
   towards: { flex: 1, fontSize: 18 },
-  next: { marginTop: 2, fontSize: 32, lineHeight: 38, fontWeight: '700' },
+  next: { marginTop: 12, fontSize: 32, lineHeight: 38, fontWeight: '700' },
   nextLabel: { fontSize: 18 },
   noTime: { flexShrink: 1, fontSize: 16, textAlign: 'right' },
   soFar: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  search: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  menuButton: { width: 44, height: 44, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
-  menuPlace: { position: 'absolute', top: 50, right: 16 },
-  menu: {
-    minWidth: 170, paddingVertical: 4, borderWidth: 1, borderRadius: theme.radius,
-    elevation: 4, boxShadow: '0 4px 14px #15223826',
-  },
-  menuItem: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 16 },
-  menuText: { fontSize: 16, fontWeight: '600' },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   // The closed drawer goes on below it.
   stage: { flex: 1, overflow: 'hidden' },
   // Reaches behind the drawer's round corners.

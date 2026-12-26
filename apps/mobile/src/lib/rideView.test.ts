@@ -3,7 +3,7 @@ import {
   type ActiveTrip, type Collection, type Fix, type TripEffect, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
 import { findingStop, resultHeadline,
-  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, fitCamera, followBearing, tripBounds, noFixFallback,
+  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, endTripBody, fitCamera, followBearing, tripBounds, noFixFallback,
   noXpNote, passedLines, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
 
@@ -28,6 +28,11 @@ const run = (t: ActiveTrip, ...events: TripEvent[]) =>
   events.reduce<ActiveTrip>((acc, e) => tripStep(acc, e).trip!, t);
 const start = (c: Collection = emptyCollection(), ...legs: TripLeg[]) =>
   startTrip(plan(...(legs.length ? legs : [bus, mrt, walk])), 'Home', T0, c);
+
+test('ending early says what is kept', () => {
+  expect(endTripBody(75, 'Bugis')).toBe('You keep the 75 XP you’ve earned. Bugis can wait.');
+  expect(endTripBody(0, 'Home')).toBe('No XP earned yet. Home can wait.');
+});
 
 describe('rideSummary', () => {
   it('offers to board the waiting bus by its number', () => {
