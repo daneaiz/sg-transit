@@ -27,9 +27,14 @@ describe("services", () => {
   it("minutesUntil / etaLabel", () => {
     expect(etaLabel("2026-12-20T08:00:40+08:00", now)).toBe("Arr");
     expect(etaLabel("2026-12-20T08:04:10+08:00", now)).toBe("5 min");
-    expect(etaLabel("2026-12-20T07:59:30+08:00", now)).toBeNull();
     expect(minutesUntil("2026-12-20T08:04:10+08:00", now)).toBe(5);
     expect(minutesUntil("2026-12-20T07:59:30+08:00", now)).toBeNull();
+  });
+  it("etaLabel says Arr from before a bus is due until it has had time to leave", () => {
+    expect(etaLabel("2026-12-20T08:01:31+08:00", now)).toBe("2 min");
+    expect(etaLabel("2026-12-20T08:01:30+08:00", now)).toBe("Arr");
+    expect(etaLabel("2026-12-20T07:58:30+08:00", now)).toBe("Arr");
+    expect(etaLabel("2026-12-20T07:58:29+08:00", now)).toBeNull();
   });
   it("returns null for unparseable times", () => {
     expect(minutesUntil("", now)).toBeNull();

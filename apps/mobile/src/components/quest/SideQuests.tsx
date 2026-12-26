@@ -52,13 +52,13 @@ export function SideQuests({ quests, onClose, emptyNote }: Props) {
 
 function Quest({ quest: q, onPress }: { quest: SideQuest; onPress(): void }) {
   const p = usePalette();
-  const arriving = q.minutes <= 1;
+  const arriving = q.label === 'Arr';
   return (
     <Press
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={
-        `Bus ${q.service}, ${arriving ? 'arriving' : `${q.minutes} min`}, at ${q.stopName}. ` +
+        `Bus ${q.service}, ${arriving ? 'arriving' : q.label}, at ${q.stopName}. ` +
         `First ride earns ${POINTS.firstRide} XP`
       }
       style={[styles.quest, { borderTopColor: p.line }]}
@@ -68,7 +68,7 @@ function Quest({ quest: q, onPress }: { quest: SideQuest; onPress(): void }) {
         <Text style={[styles.stop, { color: p.ink }]} numberOfLines={1}>{q.stopName}</Text>
         <Text style={[styles.reward, { color: p.mute }]}>+{POINTS.firstRide} XP first ride</Text>
       </View>
-      <Time label={arriving ? 'Arr' : `${q.minutes} min`} />
+      <Time label={q.label} />
     </Press>
   );
 }

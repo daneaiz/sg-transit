@@ -1,4 +1,4 @@
-import { minutesUntil, type ArrivalsResponse, type BusStop, type Load, type NextBus, type ServiceRow } from '@transport/shared';
+import { etaLabel, type ArrivalsResponse, type BusStop, type Load, type NextBus, type ServiceRow } from '@transport/shared';
 import { ServerError } from '../api';
 import { hourInSingapore } from './notice';
 
@@ -29,11 +29,11 @@ export function staleTimesLabel(now: number, lastSuccess: number | undefined): s
 
 /** A service's next buses as a sentence: "In 6 min", then ", then 20 and 35". null when none are due. */
 export function nextBusesText(row: ServiceRow, now: number): { first: string; rest: string } | null {
-  const [first, ...rest] = (row.operating ? row.next : []).map((b) => minutesUntil(b.eta, now)).filter((m) => m !== null);
+  const [first, ...rest] = (row.operating ? row.next : []).map((b) => etaLabel(b.eta, now)).filter((l) => l !== null);
   if (first === undefined) return null;
   return {
-    first: first <= 1 ? 'Arriving now' : `In ${first} min`,
-    rest: rest.length > 0 ? `, then ${rest.join(' and ')}` : '',
+    first: first === 'Arr' ? 'Arriving now' : `In ${first}`,
+    rest: rest.length > 0 ? `, then ${rest.map((l) => (l === 'Arr' ? '1' : l.replace(' min', ''))).join(' and ')}` : '',
   };
 }
 

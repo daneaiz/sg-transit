@@ -84,6 +84,8 @@ describe('nextBusesText', () => {
     expect(nextBusesText(row(true, 6, 20, 35), 0)).toEqual({ first: 'In 6 min', rest: ', then 20 and 35' });
     expect(nextBusesText(row(true, 1), 0)).toEqual({ first: 'Arriving now', rest: '' });
   });
+  it('keeps a bus that is at the stop', () =>
+    expect(nextBusesText(row(true, -1, 1, 12), 0)).toEqual({ first: 'Arriving now', rest: ', then 1 and 12' }));
   it('is null when none are due', () => expect(nextBusesText(row(false, 6), 0)).toBeNull());
 });
 

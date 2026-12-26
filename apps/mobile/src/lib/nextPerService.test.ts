@@ -2,7 +2,7 @@ import type { ServiceRow } from '@transport/shared';
 import { nextPerService } from './nextPerService';
 
 const NOW = 1_000_000;
-const bus = (offsetMs: number | null) => ({ eta: new Date(NOW + (offsetMs ?? -60_000)).toISOString(), load: 'SEA', wheelchair: false, type: 'SD' });
+const bus = (offsetMs: number | null) => ({ eta: new Date(NOW + (offsetMs ?? -120_000)).toISOString(), load: 'SEA', wheelchair: false, type: 'SD' });
 const row = (service: string, operating: boolean, next: unknown[]): ServiceRow => ({ service, operating, next } as unknown as ServiceRow);
 
 describe('nextPerService', () => {

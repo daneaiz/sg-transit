@@ -36,8 +36,17 @@ export function minutesUntil(eta: string, now: number): number | null {
   return Math.ceil(diff / 60000);
 }
 
+/** A bus counts as arriving from this long before its time, as it may be queuing behind others at the stop. */
+const ARRIVING_BEFORE_MS = 90_000;
+/**
+ * And until this long after, while it stops and people board. LTA lists a bus for about a minute past its time, then
+ * drops it, so this only cuts in when the times are not being refreshed.
+ */
+const ARRIVING_AFTER_MS = 90_000;
+
+/** "Arr" or "5 min". null once the bus has left, or when its time is not known. */
 export function etaLabel(eta: string, now: number): string | null {
-  const m = minutesUntil(eta, now);
-  if (m === null) return null;
-  return m <= 1 ? "Arr" : `${m} min`;
+  const diff = Date.parse(eta) - now;
+  if (!Number.isFinite(diff) || diff < -ARRIVING_AFTER_MS) return null;
+  return diff <= ARRIVING_BEFORE_MS ? "Arr" : `${Math.ceil(diff / 60000)} min`;
 }

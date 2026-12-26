@@ -1,4 +1,4 @@
-import { BADGES, badgeLevel, levelOf, minutesUntil, stations, type Collection, type ServiceRow, type Station } from '@transport/shared';
+import { BADGES, badgeLevel, etaLabel, levelOf, minutesUntil, stations, type Collection, type ServiceRow, type Station } from '@transport/shared';
 import { badgeProgress, todo } from './badges';
 
 /** Reads as one line, "1 more trip to earn the Regular sticker": the lead, the name in bold, then the rest. */
@@ -41,6 +41,8 @@ export function litStations(c: Collection): Station[] {
 export type NearStop = { code: string; name: string; km: number; rows: ServiceRow[] };
 export type SideQuest = {
   key: string; stop: string; stopName: string; service: string; destination?: string; minutes: number;
+  /** "Arr" or "5 min". */
+  label: string;
 };
 
 /** About 16 minutes a km: walking pace, with roads longer than the straight line. */
@@ -50,13 +52,13 @@ const MAX_QUESTS = 8;
 /** Buses at the stops nearby never ridden, and reachable on foot in time. Soonest first, each service at one stop. */
 export function sideQuests(near: NearStop[], rode: string[], now: number): SideQuest[] {
   const all = near.flatMap((s) => s.rows.filter((r) => r.operating && !rode.includes(`bus:${r.service}`)).flatMap((r) => {
-    const minutes = r.next
-      .map((b) => minutesUntil(b.eta, now))
-      .find((m) => m !== null && m >= s.km * WALK_MIN_PER_KM);
-    if (minutes === undefined || minutes === null) return [];
+    const bus = r.next
+      .map((b) => ({ minutes: minutesUntil(b.eta, now), label: etaLabel(b.eta, now) }))
+      .find((b): b is { minutes: number; label: string } => b.minutes !== null && b.minutes >= s.km * WALK_MIN_PER_KM);
+    if (!bus) return [];
     return [{
       key: `${s.code}|${r.service}|${r.destination ?? ''}`,
-      stop: s.code, stopName: s.name, service: r.service, destination: r.destination, minutes,
+      stop: s.code, stopName: s.name, service: r.service, destination: r.destination, ...bus,
     }];
   })).sort((a, b) => a.minutes - b.minutes);
   const offered = new Set<string>();
