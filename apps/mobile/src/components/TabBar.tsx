@@ -48,10 +48,13 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange(tab: Tab): void }
 }
 
 const SIZE = 27;
+/** The compass is drawn shorter than the others, and a circle looks smaller than it is. */
+const COMPASS_SIZE = 30;
 
 /** An outline that fills in when its tab is the one shown. */
 function TabIcon({ icon, on }: { icon: (typeof TABS)[number]['icon']; on: boolean }) {
   const p = usePalette();
+  const size = icon === 'compass' ? COMPASS_SIZE : SIZE;
   const [filled] = useState(() => new Animated.Value(on ? 1 : 0));
   useEffect(() => {
     const run = Animated.timing(filled, { toValue: on ? 1 : 0, duration: QUICK_MS, useNativeDriver: true });
@@ -62,13 +65,13 @@ function TabIcon({ icon, on }: { icon: (typeof TABS)[number]['icon']; on: boolea
     <View>
       <Animated.View style={{ opacity: filled.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }}>
         {icon === 'sticker'
-          ? <StickerIcon size={SIZE} color={p.mute} />
-          : <Ionicons name={`${icon}-outline`} size={SIZE} color={p.mute} />}
+          ? <StickerIcon size={size} color={p.mute} />
+          : <Ionicons name={`${icon}-outline`} size={size} color={p.mute} />}
       </Animated.View>
       <Animated.View style={[styles.over, { opacity: filled }]}>
         {icon === 'sticker'
-          ? <StickerIcon size={SIZE} color={p.ink} filled />
-          : <Ionicons name={icon} size={SIZE} color={p.ink} />}
+          ? <StickerIcon size={size} color={p.ink} filled />
+          : <Ionicons name={icon} size={size} color={p.ink} />}
       </Animated.View>
     </View>
   );
