@@ -70,13 +70,15 @@ function Trip({ trip, when, collection, onOpen, onRemove }: {
   const to = placeName(trip.to);
   const from = trip.from ? `From ${placeName(trip.from)}` : 'From wherever you are';
   const { points } = planReward(trip.plan, collection);
-  const rides = trip.plan.legs.filter((l) => l.mode !== 'walk');
+  // From wherever the rider is, the way there is only known on the day, and the XP is a guess.
+  const rides = trip.from ? trip.plan.legs.filter((l) => l.mode !== 'walk') : [];
+  const xp = trip.from ? `${points} XP` : `About ${points} XP`;
   return (
     <View style={[styles.trip, { borderBottomColor: p.line }]}>
       <Press
         onPress={onOpen}
         accessibilityRole="button"
-        accessibilityLabel={[when, to, from, rides.map(legLabel).join(', '), `${points} XP`].filter(Boolean).join('. ')}
+        accessibilityLabel={[when, to, from, rides.map(legLabel).join(', '), xp].filter(Boolean).join('. ')}
         style={styles.main}
       >
         {when ? <Text style={[styles.when, { color: p.ink }]}>{when}</Text> : null}
@@ -84,31 +86,29 @@ function Trip({ trip, when, collection, onOpen, onRemove }: {
         <Text style={[styles.from, { color: p.mute }]} numberOfLines={1}>{from}</Text>
         <View style={styles.legs}>
           {rides.map((leg, i) => (
-            <View key={i} style={styles.leg}>
+            <View key={i} style={[styles.leg, i === rides.length - 1 && styles.last]}>
               <LegPlate leg={leg} size="small" />
               {i < rides.length - 1 ? <View style={styles.arrow}><Icon name="chevron-right" size={12} color={p.mute} /></View> : null}
             </View>
           ))}
+          <Text style={[styles.xp, { color: p.ink }]}>{xp}</Text>
         </View>
       </Press>
-      <View style={styles.end}>
-        <Text style={[styles.xp, { color: p.ink }]}>{points} XP</Text>
-        <SaveButton name={`trip to ${to}`} on onPress={onRemove} />
-      </View>
+      <SaveButton name={`trip to ${to}`} on onPress={onRemove} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   empty: { marginTop: 20 },
-  trip: { flexDirection: 'row', gap: 12, marginHorizontal: 20, borderBottomWidth: 1 },
+  trip: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, borderBottomWidth: 1 },
   main: { flex: 1, paddingTop: 14, paddingBottom: 16 },
   when: { marginBottom: 3, fontSize: 15, fontWeight: '600' },
   to: { fontSize: 19, lineHeight: 24, fontWeight: '700' },
   from: { fontSize: 15 },
   legs: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 8, marginTop: 9 },
   leg: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  last: { marginRight: 6 },
   arrow: { opacity: 0.6 },
-  end: { alignItems: 'flex-end', justifyContent: 'space-between', paddingTop: 16, paddingBottom: 6 },
-  xp: { fontSize: 17, fontWeight: '700' },
+  xp: { fontSize: 17, lineHeight: 24, fontWeight: '700' },
 });
