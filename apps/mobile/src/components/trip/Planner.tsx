@@ -213,7 +213,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
       </Reveal>
       <View style={{ paddingHorizontal: edge }}>
         <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
-          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Start a quest</Text>
+          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Start a trip quest</Text>
           <Press
             onPress={onClose}
             accessibilityRole="button"

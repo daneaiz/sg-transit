@@ -16,7 +16,7 @@ export const LINERS = [
   'The game is afoot 🔍',
 ];
 
-/** Said on Start a quest until a place is typed. Two lines on a small phone. */
+/** Said on Start a trip quest until a place is typed. Two lines on a small phone. */
 export const QUEST_LINERS = [
   'Light up stops and stations along the way. How many can you get? ✨',
   "Every stop you pass lights up. Gotta light 'em all! 💡",

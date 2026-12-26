@@ -4,7 +4,7 @@ it('are short enough for the button', () => {
   for (const l of LINERS) expect([l, l.replace(/\s\P{ASCII}+$/u, '').length <= 22]).toEqual([l, true]);
 });
 
-it.each([['Where to?', LINERS], ['Start a quest', QUEST_LINERS]])('%s: all different', (_, lines) => {
+it.each([['Where to?', LINERS], ['Start a trip quest', QUEST_LINERS]])('%s: all different', (_, lines) => {
   expect(new Set(lines).size).toBe(lines.length);
 });
 
