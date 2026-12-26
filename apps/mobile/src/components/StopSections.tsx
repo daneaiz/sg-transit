@@ -94,11 +94,11 @@ export function StopsOnMap({ from, location, onLocate, refreshToken }: Pick<Prop
         {picked === null ? (
           <Note text="Tap a stop for its buses, or a station for its exits." />
         ) : 'stop' in picked ? (
-          <Appear key={picked.stop}>
-            <StopCard code={picked.stop} stop={findStop(stops, picked.stop)} refreshToken={refreshToken} />
+          <Appear key={picked.stop} style={styles.card}>
+            <StopCard alone code={picked.stop} stop={findStop(stops, picked.stop)} refreshToken={refreshToken} />
           </Appear>
         ) : (
-          <Appear key={picked.station}><StationCard name={picked.station} me={from} /></Appear>
+          <Appear key={picked.station} style={styles.card}><StationCard name={picked.station} me={from} /></Appear>
         )}
       </View>
     </View>
@@ -111,6 +111,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   // As tall with a stop as without, so the map keeps its size.
   picked: { minHeight: 132, marginTop: -LAP, borderTopLeftRadius: LAP, borderTopRightRadius: LAP, justifyContent: 'center' },
+  // The same room below as the cards have above.
+  card: { paddingBottom: 16 },
   more: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 20 },
   moreText: { fontSize: 17, fontWeight: '600' },
 });

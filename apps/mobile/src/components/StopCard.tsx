@@ -25,12 +25,15 @@ export function StopCard({
   code: codeProp,
   km,
   refreshToken,
+  alone = false,
 }: {
   stop?: BusStop;
   code?: string;
   km?: number;
   /** Change this value to force an immediate refresh (pull-to-refresh). */
   refreshToken?: number;
+  /** Not in a list, so no line below it. */
+  alone?: boolean;
 }) {
   const code = stop?.code ?? codeProp ?? '';
   const title = stopTitle(stop, code);
@@ -94,7 +97,7 @@ export function StopCard({
       {data && error && !missing ? (
         <Text style={{ color: p.mute, fontSize: 14 }}>{couldntUpdateLabel(now, lastSuccess)}</Text>
       ) : null}
-      <View style={[styles.rule, { backgroundColor: p.line }]} />
+      {alone ? null : <View style={[styles.rule, { backgroundColor: p.line }]} />}
     </Press>
   );
 }
