@@ -71,7 +71,7 @@ function morningCommute() {
   return { date: oneMapDate(sg), time: "08:30:00" };
 }
 
-/** Asks OneMap's routing service for a way between two points. */
+/** Asks OneMap's routing service for a way between two points. null: there is none, as at night. */
 async function routing(from, to, params, signal) {
   const token = await getToken();
   const url = new URL(`${BASE}/public/routingsvc/route`);
@@ -82,6 +82,11 @@ async function routing(from, to, params, signal) {
   }).toString();
   const res = await fetch(url, { headers: { Authorization: token }, signal });
   if (res.status === 401 || res.status === 403) cached = null;
+  if (res.status === 404) {
+    // Its way of saying that nothing runs then: "No route found between the specified locations".
+    const answer = await res.json().catch(() => null);
+    if (/^No .*route found/i.test(answer?.error ?? "")) return null;
+  }
   if (!res.ok) throw new Error(`OneMap route failed (${res.status})`);
   return res.json();
 }
@@ -96,7 +101,7 @@ async function itineraries(from, to, { date, time }, count, { mode = "TRANSIT", 
     maxWalkDistance: "1000",
     numItineraries: String(count),
   }, signal);
-  return json.plan?.itineraries ?? [];
+  return json?.plan?.itineraries ?? [];
 }
 
 // "MACPHERSON MRT STATION" → "MacPherson"; bus stop names are kept as given, in title case.
@@ -259,6 +264,7 @@ export function parseTripPlans(json) {
       walkMinutes: Math.round(it.walkTime / 60),
       changes: Math.max(0, rides - 1),
       legs,
+      ...(Number.isFinite(it.startTime) ? { leaveAt: it.startTime } : {}),
     }];
   });
 }
@@ -289,7 +295,7 @@ const WALK_METRES_PER_SECOND = 1.2;
  */
 export async function walkingLeg(from, to, signal) {
   const json = await routing(from, to, { routeType: "walk" }, signal);
-  const distance = json.route_summary?.total_distance;
+  const distance = json?.route_summary?.total_distance;
   const line = decodePolyline(json.route_geometry ?? "");
   if (!Number.isFinite(distance) || line.length < 2) throw new Error("OneMap found no way to walk");
   const km = distance / 1000;

@@ -38,6 +38,8 @@ export function useSavedList<T>(store: ReturnType<typeof createListStore<T>>) {
 // Each saves what is not saved and takes out what is, and is false when the phone would not have it.
 export const toggleBus = (b: SavedBus) => savedBuses.update((l) => toggled(l, b, busKey));
 export const toggleTrip = (t: SavedTrip) => savedTrips.update((l) => toggled(l, t, tripKey));
+/** Saves a trip, in place of one between the same two places. False when the phone would not have it. */
+export const putTrip = (t: SavedTrip) => savedTrips.update((l) => [t, ...l.filter((x) => tripKey(x) !== tripKey(t))]);
 export const togglePlace = (place: PlaceResult) =>
   savedPlaces.update((l) => toggled(l, { place }, (x) => placeKey(x.place)));
 

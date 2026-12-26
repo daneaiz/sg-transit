@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View, type TextInputInstance } from 'react-nati
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { distanceKm, formatKm, inSingapore, nearestStops, planReward, stops, theme } from '@transport/shared';
 import type { BusStop, Collection, PlaceResult, Point, TripPlan } from '@transport/shared';
-import { api } from '../../api';
+import { api, ServerError } from '../../api';
 import { useAddress } from '../../hooks/useAddress';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
 import { usePalette } from '../../hooks/usePalette';
@@ -13,8 +13,10 @@ import { recentPlaces } from '../../hooks/useRecentPlaces';
 import { useRough } from '../../hooks/useRough';
 import { savedPlaces, savedText, togglePlace, useSavedList } from '../../hooks/useSaved';
 import { useToast } from '../../hooks/useToast';
+import { leaveText } from '../../lib/leaveTime';
 import { isRough } from '../../lib/locationCheck';
 import { picker, QUEST_LINERS } from '../../lib/liners';
+import { nightWords } from '../../lib/nightTrips';
 import { placeKey } from '../../lib/savedThings';
 import { calmCase, createRequestGate, placeName, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
 import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
@@ -51,7 +53,12 @@ const ARROW_GAP = 5;
 const ARROW_DOT = 2;
 const ARROW_PITCH = 6;
 
-type Search = { status: 'idle' | 'searching' | 'error' } | { status: 'done'; plans: TripPlan[] };
+type Search =
+  | { status: 'idle' | 'searching' }
+  /** reached: the server was, but had no answer. */
+  | { status: 'error'; reached: boolean }
+  /** night: nothing runs at that time, and the plans are the first ones after it. */
+  | { status: 'done'; plans: TripPlan[]; night?: number };
 
 type Props = {
   /** Opens on this trip, already looking it up. from null: from where the phone is. */
@@ -137,11 +144,16 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
     searchedFrom.current = origin;
     setSearch({ status: 'searching' });
     api.tripPlans(origin, place).then(
-      (plans) => {
-        if (isCurrent()) setSearch({ status: 'done', plans: offerablePlans(plans) });
+      ({ plans, later = [] }) => {
+        if (!isCurrent()) return;
+        const now = offerablePlans(plans);
+        const first = offerablePlans(later).filter((l) => l.leaveAt !== undefined);
+        setSearch(now.length > 0 || first.length === 0
+          ? { status: 'done', plans: now }
+          : { status: 'done', plans: first, night: Date.now() });
       },
-      () => {
-        if (isCurrent()) setSearch({ status: 'error' });
+      (e: unknown) => {
+        if (isCurrent()) setSearch({ status: 'error', reached: e instanceof ServerError });
       },
     );
   }, [fromKey, place, retry, gate]);
@@ -160,9 +172,12 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
     if (!questStore.getTrip()) setStartFailed(true);
   };
 
+  const night = search.status === 'done' ? search.night : undefined;
   // The trip opened stays drawn while its page leaves.
-  const [opened, setOpened] = useState<{ plan: TripPlan; to: PlaceResult } | null>(null);
-  if (chosen && place && opened?.plan !== chosen) setOpened({ plan: chosen, to: place });
+  const [opened, setOpened] = useState<{ plan: TripPlan; to: PlaceResult; later?: number } | null>(null);
+  if (chosen && place && opened?.plan !== chosen) {
+    setOpened({ plan: chosen, to: place, later: night === undefined ? undefined : chosen.leaveAt });
+  }
   const detail = () => (opened ? (
     <PlanDetail
       plan={opened.plan}
@@ -171,6 +186,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
       address={start ? null : address}
       end={opened.to}
       location={device && state === 'ask' ? 'granted' : state}
+      later={opened.later}
       failed={startFailed}
       onAllowLocation={() => void request()}
       onBack={() => setChosen(null)}
@@ -222,19 +238,30 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
     if (choosingStart) return <Note text="Choose where to start from." />;
     if (search.status === 'error') {
       return (
-        <Note boxed title="Couldn't find trips" text="Check your connection, then try again.">
+        <Note
+          boxed title="Couldn't find trips"
+          text={search.reached ? "Trip planning isn't working right now. Try again in a bit." : 'Check your connection, then try again.'}
+        >
           <Button small label="Try again" onPress={() => setRetry((n) => n + 1)} />
         </Note>
       );
     }
     if (search.status !== 'done') return search.status === 'searching' ? <LoadingNote text="Finding trips" /> : null;
     if (search.plans.length === 0) return <Note boxed title="No trips found" text="That one's got us stumped 🤔 Try a nearby place." />;
+    const words = night === undefined ? null : nightWords(placeName(place), search.plans[0].leaveAt!, night);
     return (
       <View style={styles.cards}>
+        {words ? (
+          <Appear style={styles.night}>
+            <Text accessibilityRole="header" style={[styles.nightTitle, { color: p.ink }]}>{words.title}</Text>
+            <Text style={[styles.nightText, { color: p.mute }]}>{words.text}</Text>
+          </Appear>
+        ) : null}
         {search.plans.map((plan, i) => (
           <Appear key={i} from={16} delay={Math.min(i, 5) * 50}>
             <PlanCard
               plan={plan}
+              leave={night === undefined ? undefined : leaveText(plan.leaveAt!, night)}
               collection={collection}
               onPress={() => {
                 setStartFailed(false);
@@ -587,6 +614,9 @@ const styles = StyleSheet.create({
   change: { fontSize: 15, fontWeight: '600' },
   body: { paddingTop: 16, paddingBottom: 24 },
   cards: { paddingHorizontal: 16 },
+  night: { gap: 4, paddingTop: 4, paddingBottom: 16 },
+  nightTitle: { fontSize: 20, fontWeight: '700' },
+  nightText: { fontSize: 16, lineHeight: 22 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, borderBottomWidth: 1 },
   rowMain: { flex: 1, minHeight: 64, justifyContent: 'center', paddingVertical: 10, gap: 1 },
   rowTitle: { fontSize: 17, fontWeight: '600' },

@@ -3,7 +3,7 @@ import { tripPlans } from "@/lib/trips";
 
 // Public transport trip plans leaving now, with every stop and the route lines.
 //   GET /api/onemap/trip?from=1.3145,103.9100&to=1.3540,103.9430
-// Returns { plans: TripPlan[] }.
+// Returns { plans: TripPlan[], later?: TripPlan[] }: with nothing running now, `later` has the next morning's first trips.
 
 const inSingapore = (p: { lat: number; lng: number }) => p.lat > 1.1 && p.lat < 1.5 && p.lng > 103.5 && p.lng < 104.2;
 const parse = (s: string) => {
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   }
   try {
     return NextResponse.json(
-      { plans: await tripPlans(from, to) },
+      await tripPlans(from, to),
       { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=60" } },
     );
   } catch (err) {

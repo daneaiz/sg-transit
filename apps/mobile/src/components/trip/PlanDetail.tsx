@@ -6,8 +6,10 @@ import { useArrivals } from '../../hooks/useArrivals';
 import { useNotice } from '../../hooks/useNotice';
 import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
-import { savedText, savedTrips, toggleTrip, useSavedList } from '../../hooks/useSaved';
+import { putTrip, savedText, savedTrips, toggleTrip, useSavedList } from '../../hooks/useSaved';
 import { useToast } from '../../hooks/useToast';
+import { leaveText } from '../../lib/leaveTime';
+import { firstDay } from '../../lib/nightTrips';
 import { newTrip, tripKey } from '../../lib/savedThings';
 import { placeName } from '../../lib/search';
 import { NO_TIMES, couldntUpdateLabel, nextBusesText, rowLabels, timesMissing } from '../../lib/stopView';
@@ -31,6 +33,8 @@ type Props = {
   address: string | null;
   end: PlaceResult;
   location: LocationState;
+  /** One of the next morning's first trips: when to leave. It can be saved, not started. */
+  later?: number;
   /** The last try to start did not work. */
   failed: boolean;
   onAllowLocation(): void;
@@ -74,7 +78,7 @@ function Strong({ children }: { children: ReactNode }) {
 }
 
 /** One trip in full: what it earns, each step of the way, and the button that starts it. */
-export function PlanDetail({ plan, reward, start, address, end, location, failed, onAllowLocation, onBack, onStart, onSaved }: Props) {
+export function PlanDetail({ plan, reward, start, address, end, location, later, failed, onAllowLocation, onBack, onStart, onSaved }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const firstBus = plan.legs.findIndex((l) => l.mode === 'bus');
@@ -89,11 +93,16 @@ export function PlanDetail({ plan, reward, start, address, end, location, failed
     if (saved) say(savedText('Trip', false));
     else onSaved();
   };
+  const [now] = useState(() => Date.now());
+  const saveLater = async (leaveAt: number) => {
+    if (await putTrip(newTrip(start, end, leaveAt, plan))) onSaved();
+  };
   return (
     <View style={[styles.screen, { backgroundColor: p.bg }]}>
       <View style={styles.side}><BackLink label="All trips" onPress={onBack} /></View>
       <View style={styles.fill}><ScrollView style={styles.fill} contentContainerStyle={[styles.side, styles.content]}>
         <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>{to}</Text>
+        {later ? <Text style={[styles.leave, { color: p.ink }]}>{leaveText(later, now)}</Text> : null}
         <Text style={[styles.summary, { color: p.mute }]}>{planSummary(plan)}</Text>
         <View style={[styles.reward, { borderColor: p.line }]}>
           <Text condensed style={[styles.xp, { color: p.ink }]}>{reward.points} XP</Text>
@@ -105,16 +114,22 @@ export function PlanDetail({ plan, reward, start, address, end, location, failed
           from={start ? placeName(start) : 'Your location'}
           address={address}
           to={to}
-          extra={(leg, i) => (i === firstBus && leg.stops[0]?.code ? (
+          extra={(leg, i) => (!later && i === firstBus && leg.stops[0]?.code ? (
             <NextBuses service={leg.service} code={leg.stops[0].code} />
           ) : null)}
         />
       </ScrollView><Toast low toast={toast} onGone={clear} /></View>
       <View style={[styles.side, styles.actions, { paddingBottom: insets.bottom + 12 }]}>
-        <LocationBanner state={location} onAllow={onAllowLocation} />
-        {failed ? <Text style={[styles.failed, { color: p.ink }]}>Couldn&apos;t start the trip. Try again.</Text> : null}
-        <Button label="Start trip" onPress={onStart} />
-        <SaveForLater on={!!saved} onPress={() => (saved ? void save(null) : setAsking(true))} />
+        {later ? (
+          <Button label={firstDay(later, now) === 'today' ? 'Save for today' : 'Save for tomorrow'} onPress={() => void saveLater(later)} />
+        ) : (
+          <>
+            <LocationBanner state={location} onAllow={onAllowLocation} />
+            {failed ? <Text style={[styles.failed, { color: p.ink }]}>Couldn&apos;t start the trip. Try again.</Text> : null}
+            <Button label="Start trip" onPress={onStart} />
+            <SaveForLater on={!!saved} onPress={() => (saved ? void save(null) : setAsking(true))} />
+          </>
+        )}
       </View>
       {asking ? (
         <WhenDrawer trip={`${to}, ${plan.minutes} min`} onSave={(leaveAt) => void save(leaveAt)} onClose={() => setAsking(false)} />
@@ -129,6 +144,7 @@ const styles = StyleSheet.create({
   side: { paddingHorizontal: 20 },
   content: { paddingBottom: 12 },
   title: { marginTop: 6, fontSize: 32, lineHeight: 36, fontWeight: '700' },
+  leave: { marginTop: 8, fontSize: 17, fontWeight: '600' },
   summary: { marginTop: 4, fontSize: 17 },
   reward: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, marginTop: 18, marginBottom: 22,

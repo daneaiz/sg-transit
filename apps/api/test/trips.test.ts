@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TripPlan } from "@transport/shared";
-import { directBuses, pickPlans, tripPlans } from "@/lib/trips";
+import { directBuses, firstTrips, nextHours, pickPlans, tripPlans } from "@/lib/trips";
 import fixture from "./fixtures/onemap-trip.json";
 
 const LAGOON_VIEW = { lat: 1.31073, lng: 103.93299 };
@@ -51,7 +51,29 @@ describe("pickPlans", () => {
   });
 });
 
+const sg = (day: number, time: string) => new Date(`2026-12-${day}T${time}:00+08:00`);
+
+describe("firstTrips", () => {
+  const at = (leave: string, p: TripPlan) => ({ ...p, leaveAt: sg(27, leave).getTime() });
+  it("has the first of each choice, earliest first, without walks or very slow trips", () => {
+    const found = [at("06:10", plan(40, "43")), at("05:50", plan(42, "43")), at("05:40", plan(50, "NE")), at("05:00", plan(20)), at("05:10", plan(90, "9"))];
+    expect(firstTrips(found).map((p) => [p.legs[0].service, p.minutes])).toEqual([["NE", 50], ["43", 42]]);
+    expect(firstTrips([])).toEqual([]);
+  });
+});
+
+describe("nextHours", () => {
+  const times = (now: Date) => nextHours(now).map((d) => d.toISOString());
+  const morning = ["05:00", "05:30", "06:00", "07:00"];
+  it("is the next morning, or this one when it is still to come", () => {
+    expect(times(sg(26, "23:40"))).toEqual(morning.map((t) => sg(27, t).toISOString()));
+    expect(times(sg(27, "00:30"))).toEqual(morning.map((t) => sg(27, t).toISOString()));
+    expect(times(sg(27, "05:40"))).toEqual([sg(27, "06:00"), sg(27, "07:00"), sg(28, "05:00"), sg(28, "05:30")].map((d) => d.toISOString()));
+  });
+});
+
 describe("tripPlans", () => {
+  const NOON = sg(26, "12:00");
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
   const busLeg = fixture.plan.itineraries.flatMap((i) => i.legs as any[]).find((l) => l.mode === "BUS");
   const bus43 = { plan: { itineraries: [{ duration: busLeg.duration, walkTime: 0, legs: [{ ...busLeg, route: "43" }] }] } };
@@ -71,7 +93,7 @@ describe("tripPlans", () => {
 
   it("adds a direct bus OneMap left out, with the walks at both ends", async () => {
     stub((q) => json(q.get("routeType") === "walk" ? walk : q.get("end") === "1.3237,103.8894" ? fixture : bus43));
-    const direct = (await tripPlans(LAGOON_VIEW, MACPHERSON_SPRING)).find((p) => names([p])[0].split(">").includes("43"))!;
+    const direct = (await tripPlans(LAGOON_VIEW, MACPHERSON_SPRING, NOON)).plans.find((p) => names([p])[0].split(">").includes("43"))!;
     expect(direct.changes).toBe(0);
     expect(direct.legs.at(-1)).toMatchObject({ mode: "walk", minutes: 5, km: 0.36, towards: "Destination" });
     expect(direct.minutes).toBe(direct.legs.reduce((n, l) => n + l.minutes, 0));
@@ -79,8 +101,44 @@ describe("tripPlans", () => {
 
   it("still answers when only one question is answered, and fails when none is", async () => {
     stub((q) => (q.get("mode") === "TRANSIT" && atOrigin(q) ? json(fixture) : json({}, 500)));
-    expect((await tripPlans(LAGOON_VIEW, MACPHERSON_SPRING)).length).toBeGreaterThan(0);
+    expect((await tripPlans(LAGOON_VIEW, MACPHERSON_SPRING, NOON)).plans.length).toBeGreaterThan(0);
     stub(() => json({}, 500));
-    await expect(tripPlans(LAGOON_VIEW, MACPHERSON_SPRING)).rejects.toThrow("500");
+    await expect(tripPlans(LAGOON_VIEW, MACPHERSON_SPRING, NOON)).rejects.toThrow("500");
+  });
+
+  const NONE = { error: "No route found between the specified locations" };
+  const morning = (leave: Date) => ({
+    plan: { itineraries: fixture.plan.itineraries.map((it, i) => ({ ...it, startTime: leave.getTime() + i * 60_000 })) },
+  });
+
+  it("offers the first trips of the morning when nothing runs", async () => {
+    stub((q) => (q.get("time") === "05:00:00" ? json(morning(sg(27, "05:47"))) : json(NONE, 404)));
+    for (const now of [sg(26, "23:40"), sg(27, "00:30"), sg(26, "15:00")]) {
+      const { plans, later } = await tripPlans(LAGOON_VIEW, MACPHERSON_SPRING, now);
+      expect(plans).toEqual([]);
+      expect(later![0].leaveAt).toBe(sg(27, "05:47").getTime());
+    }
+  });
+
+  it("looks later in the morning for buses that start late", async () => {
+    stub((q) => (q.get("time") === "07:00:00" ? json(morning(sg(27, "07:20"))) : json(NONE, 404)));
+    expect((await tripPlans(LAGOON_VIEW, MACPHERSON_SPRING, sg(26, "23:40"))).later![0].leaveAt).toBe(sg(27, "07:20").getTime());
+  });
+
+  it("does not offer the first bus of the day as one for now", async () => {
+    stub((q) => (q.get("routeType") === "pt" ? json(morning(sg(27, "05:47"))) : json(walk)));
+    const before = await tripPlans(LAGOON_VIEW, MACPHERSON_SPRING, sg(27, "04:30"));
+    expect(before.plans).toEqual([]);
+    expect(before.later!.length).toBeGreaterThan(0);
+    expect((await tripPlans(LAGOON_VIEW, MACPHERSON_SPRING, sg(27, "05:30"))).plans.length).toBeGreaterThan(0);
+  });
+
+  it("has nothing when no bus or train ever goes there, and fails when the morning cannot be asked about", async () => {
+    stub(() => json(NONE, 404));
+    expect(await tripPlans(LAGOON_VIEW, MACPHERSON_SPRING, sg(26, "23:40"))).toEqual({ plans: [] });
+    stub((q) => (/^0[567]:[03]0:00$/.test(q.get("time") ?? "") ? json({}, 500) : json(NONE, 404)));
+    await expect(tripPlans(LAGOON_VIEW, MACPHERSON_SPRING, sg(26, "23:40"))).rejects.toThrow("500");
+    stub(() => json({ error: "Not found" }, 404));
+    await expect(tripPlans(LAGOON_VIEW, MACPHERSON_SPRING, sg(26, "23:40"))).rejects.toThrow("404");
   });
 });

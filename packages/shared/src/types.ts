@@ -38,5 +38,7 @@ export type TripLeg = {
   /** A bus ridden with no destination (see ridePlan). Its line runs straight from stop to stop. */
   ride?: true;
 };
-export type TripPlan = { minutes: number; walkMinutes: number; changes: number; legs: TripLeg[] };
-export type TripPlansResponse = { plans: TripPlan[] };
+/** leaveAt: when to set off, in ms, when known. */
+export type TripPlan = { minutes: number; walkMinutes: number; changes: number; legs: TripLeg[]; leaveAt?: number };
+/** later: with no plans for now, the first trips once buses and trains run again. */
+export type TripPlansResponse = { plans: TripPlan[]; later?: TripPlan[] };

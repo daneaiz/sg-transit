@@ -14,9 +14,19 @@ const MAX_EXTRA_MINUTES = 30;
 /** A longer walk to the same buses must save more than this. */
 const WORTH_WALKING_MINUTES = 5;
 const LATER_MS = 15 * 60 * 1000;
-// The app gives up after 10 s.
+// The app gives up after 20 s.
 const PLAN_TIMEOUT_MS = 5500;
+/** OneMap takes longest to say that nothing runs. */
+const ASK_TIMEOUT_MS = 8000;
 const WALK_TIMEOUT_MS = 3000;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+/** Singapore is 8 hours ahead all year. */
+const SG_MS = 8 * HOUR_MS;
+/** When to look for the day's first trips. OneMap looks less than an hour ahead, and some buses start late. */
+const FIRST_HOURS = [5, 5.5, 6, 7];
+/** Before the first buses, a trip that leaves later than this is not one for now. */
+const NOT_NOW_MS = 45 * 60 * 1000;
 /** Already at the stop. */
 const AT_STOP_KM = 0.02;
 
@@ -63,9 +73,12 @@ const choice = (plan: TripPlan) => rides(plan).map((l) => l.service).join(">");
 
 /** The trip on one direct bus, with the walks at both ends, or null when OneMap does not send riders on it now. */
 async function directPlan(from: Point, to: Point, bus: DirectBus, now: Date): Promise<TripPlan | null> {
-  const plans = await planTrips(bus.board, bus.alight, now, { mode: "BUS", signal: AbortSignal.timeout(PLAN_TIMEOUT_MS) });
-  const ride = plans.map(rides).find((legs) => legs.length === 1 && legs[0].service === bus.service)?.[0];
-  if (!ride) return null;
+  // Once the rider has walked to the stop.
+  const there = new Date(now.getTime() + distanceKm(from, bus.board) * WALK_MINUTES_PER_KM * 60 * 1000);
+  const plans = await planTrips(bus.board, bus.alight, there, { mode: "BUS", signal: AbortSignal.timeout(PLAN_TIMEOUT_MS) });
+  const plan = plans.find((p) => rides(p).length === 1 && rides(p)[0].service === bus.service);
+  if (!plan) return null;
+  const [ride] = rides(plan);
   const board = ride.stops[0];
   const alight = ride.stops[ride.stops.length - 1];
   const signal = AbortSignal.timeout(WALK_TIMEOUT_MS);
@@ -80,6 +93,7 @@ async function directPlan(from: Point, to: Point, bus: DirectBus, now: Date): Pr
     walkMinutes,
     changes: 0,
     legs: [before, ride, after].filter((l) => l !== null),
+    ...(plan.leaveAt === undefined ? {} : { leaveAt: plan.leaveAt - (before?.minutes ?? 0) * 60 * 1000 }),
   };
 }
 
@@ -106,17 +120,66 @@ export function pickPlans(plans: TripPlan[]): TripPlan[] {
     .sort(faster);
 }
 
-/** Ways to make a trip by public transport, leaving about now. Fails only when OneMap answers none of the questions. */
-export async function tripPlans(from: Point, to: Point, now = new Date()): Promise<TripPlan[]> {
+/** The first way to leave for each choice, earliest first. */
+export function firstTrips(plans: TripPlan[]): TripPlan[] {
+  const riding = plans.filter((p) => choice(p) && p.leaveAt !== undefined);
+  const fastest = Math.min(...riding.map((p) => p.minutes));
+  const byChoice = new Map<string, TripPlan>();
+  for (const plan of riding.filter((p) => p.minutes <= fastest + MAX_EXTRA_MINUTES).sort((a, b) => a.leaveAt! - b.leaveAt!)) {
+    if (!byChoice.has(choice(plan))) byChoice.set(choice(plan), plan);
+  }
+  return [...byChoice.values()].slice(0, MAX_PLANS);
+}
+
+const hourIn = (at: Date) => new Date(at.getTime() + SG_MS).getUTCHours();
+
+/** The next time it is each of these hours in Singapore, soonest first. */
+export function nextHours(now: Date, hours = FIRST_HOURS): Date[] {
+  const today = Math.floor((now.getTime() + SG_MS) / DAY_MS) * DAY_MS - SG_MS;
+  return hours
+    .map((h) => today + h * HOUR_MS)
+    .map((at) => new Date(at > now.getTime() ? at : at + DAY_MS))
+    .sort((a, b) => a.getTime() - b.getTime());
+}
+
+/**
+ * Ways to make a trip by public transport, leaving about now. When nothing runs, the first trips of the next morning
+ * instead, as `later`. Fails only when OneMap does not answer.
+ */
+export async function tripPlans(from: Point, to: Point, now = new Date()): Promise<{ plans: TripPlan[]; later?: TripPlan[] }> {
   await getToken(); // once, not once for each question
   const ask = (mode: "TRANSIT" | "BUS", when: Date) =>
-    planTrips(from, to, when, { mode, signal: AbortSignal.timeout(PLAN_TIMEOUT_MS) });
+    planTrips(from, to, when, { mode, signal: AbortSignal.timeout(ASK_TIMEOUT_MS) });
+  const askAll = async (questions: Promise<TripPlan[]>[]) => {
+    const results = await Promise.allSettled(questions);
+    const answered = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    return answered.length > 0 ? answered.flat() : (results[0] as PromiseRejectedResult).reason as Error;
+  };
+  const askMorning = () => Promise.all(nextHours(now).map((at) => askAll([ask("TRANSIT", at), ask("BUS", at)])));
+
+  const hour = hourIn(now);
+  // Late at night there may be nothing now, so don't wait for that answer first.
+  const early = hour < 7 || hour >= 22 ? askMorning() : null;
   const [general, direct] = await Promise.all([
-    Promise.allSettled([ask("TRANSIT", now), ask("BUS", now), ask("TRANSIT", new Date(now.getTime() + LATER_MS))]),
+    askAll([ask("TRANSIT", now), ask("BUS", now), ask("TRANSIT", new Date(now.getTime() + LATER_MS))]),
     Promise.allSettled(directBuses(from, to).slice(0, MAX_DIRECT).map((bus) => directPlan(from, to, bus, now))),
   ]);
-  const answered = general.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
-  if (answered.length === 0) throw (general[0] as PromiseRejectedResult).reason;
-  const directs = direct.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []));
-  return pickPlans([...answered.flat(), ...directs]);
+  if (general instanceof Error) throw general;
+  const found = [...general, ...direct.flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : []))];
+
+  // Before dawn, OneMap can offer the first bus of the day as if it left now.
+  const forNow = (p: TripPlan) => hour < 2 || hour >= 7 || p.leaveAt === undefined || p.leaveAt - now.getTime() <= NOT_NOW_MS;
+  const plans = pickPlans(found.filter(forNow));
+  if (plans.length > 0) return { plans };
+
+  let failure: Error | null = null;
+  for (const answer of [found, ...(await (early ?? askMorning()))]) {
+    if (answer instanceof Error) failure = answer;
+    else {
+      const later = firstTrips(answer);
+      if (later.length > 0) return { plans, later };
+    }
+  }
+  if (failure) throw failure;
+  return { plans };
 }
