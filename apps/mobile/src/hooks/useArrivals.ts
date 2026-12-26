@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ArrivalsResponse } from '@transport/shared';
 import { api } from '../api';
 import { useAppActive } from './useAppActive';
+import { useShown } from './useShown';
 
 const POLL_MS = 30_000;
 
@@ -13,6 +14,7 @@ export function useArrivals(code: string | undefined) {
   const [lastSuccess, setLastSuccess] = useState<number>();
   const [focused, setFocused] = useState(false);
   const active = useAppActive();
+  const shown = useShown();
   const seq = useRef(0);
   const inFlight = useRef(false);
 
@@ -48,13 +50,13 @@ export function useArrivals(code: string | undefined) {
   }, [code]);
 
   useEffect(() => {
-    if (!focused || !active) return;
+    if (!focused || !active || !shown) return;
     void refresh();
     const id = setInterval(() => {
       if (!inFlight.current) void refresh(); // skip tick while a request is pending
     }, POLL_MS);
     return () => clearInterval(id);
-  }, [focused, active, refresh]);
+  }, [focused, active, shown, refresh]);
 
   return { data, error, lastSuccess, refresh };
 }

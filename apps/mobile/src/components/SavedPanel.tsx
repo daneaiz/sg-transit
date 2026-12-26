@@ -12,9 +12,8 @@ import { SavedPlaces } from './saved/SavedPlaces';
 import { SavedTrips } from './saved/SavedTrips';
 import { StopCard } from './StopCard';
 import { Toast } from './trip/Toast';
-import { Appear } from './ui/Appear';
 import { Note } from './ui/Note';
-import { Tabs } from './ui/Tabs';
+import { SwipeTabs } from './ui/SwipeTabs';
 import { Text } from './ui/Text';
 
 type Kind = 'stops' | 'buses' | 'trips' | 'places';
@@ -43,34 +42,31 @@ export function SavedPanel({ onPlan }: { /** Opens the planner, on a trip if giv
     await locate();
   });
   const from = device && inSingapore(device) ? device : null;
-  const live = view === 'stops' || view === 'buses';
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
       <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Saved</Text>
-      <Tabs
+      <SwipeTabs
         tabs={VIEWS}
         chosen={view}
         onChoose={(next) => {
           last = next;
           setView(next);
         }}
-      />
-      <View style={styles.fill}>
-        {/* Only the chosen list is mounted, so the others stop asking for times. */}
-        <Appear key={view} from={0} style={styles.fill}>
+        page={(key, shown) => (
           <ScrollView
             style={styles.fill}
             contentContainerStyle={styles.list}
-            refreshControl={live ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} /> : undefined}
+            refreshControl={key === 'stops' || key === 'buses' ? <RefreshControl refreshing={refreshing && shown} onRefresh={onRefresh} /> : undefined}
           >
-            {view === 'stops' ? <SavedStops from={from} refreshToken={token} />
-              : view === 'buses' ? <SavedBuses from={from} refreshToken={token} />
-              : view === 'trips' ? <SavedTrips onPlan={onPlan} say={say} />
+            {key === 'stops' ? <SavedStops from={from} refreshToken={token} />
+              : key === 'buses' ? <SavedBuses from={from} refreshToken={token} />
+              : key === 'trips' ? <SavedTrips onPlan={onPlan} say={say} />
               : <SavedPlaces onPlan={onPlan} say={say} />}
           </ScrollView>
-        </Appear>
+        )}
+      >
         <Toast low toast={toast} onGone={clear} />
-      </View>
+      </SwipeTabs>
     </View>
   );
 }

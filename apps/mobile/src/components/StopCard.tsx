@@ -68,7 +68,13 @@ export function StopCard({
       </View>
       {next.length > 0 ? (
         // Runs to the screen edges, so a cut-off number shows there is more to swipe to.
-        <Appear from={4} style={styles.strip}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.times}>
+        <Appear from={4} style={styles.strip}><ScrollView
+          horizontal
+          // When every time fits, a swipe over them turns the page they are on instead.
+          alwaysBounceHorizontal={false}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.times}
+        >
           {next.map((n) => (
             <BusTime
               key={labels[n.index].key}

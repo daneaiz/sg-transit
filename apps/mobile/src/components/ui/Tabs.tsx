@@ -6,8 +6,10 @@ import { Press } from './Press';
 import { Text } from './Text';
 
 /** Words side by side, with a bar that slides under the one chosen. */
-export function Tabs<K extends string>({ tabs, chosen, onChoose }: {
+export function Tabs<K extends string>({ tabs, chosen, position, onChoose }: {
   tabs: readonly { key: K; label: string }[]; chosen: K; onChoose(key: K): void;
+  /** Where the bar is, counted in tabs, for when a swipe moves it. By itself it slides to the one chosen. */
+  position?: ReturnType<typeof Animated.divide>;
 }) {
   const p = usePalette();
   const [width, setWidth] = useState(0);
@@ -16,7 +18,9 @@ export function Tabs<K extends string>({ tabs, chosen, onChoose }: {
   useEffect(() => {
     Animated.timing(slide, { toValue: at, duration: MOVE_MS, easing: SETTLE, useNativeDriver: true }).start();
   }, [slide, at]);
-  const translateX = slide.interpolate({ inputRange: [0, 1], outputRange: [0, width / tabs.length] });
+  const last = tabs.length - 1;
+  const along = { inputRange: [0, last], outputRange: [0, (width * last) / tabs.length], extrapolate: 'clamp' as const };
+  const translateX = position ? position.interpolate(along) : slide.interpolate(along);
   return (
     <View accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={styles.tabs}>
       {tabs.map(({ key, label }) => (
