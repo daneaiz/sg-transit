@@ -1,6 +1,6 @@
 import type { ImageSourcePropType } from 'react-native';
 
-/** Each badge's pictures. empty: its outline, for a level not earned yet. levels: lowest first. */
+/** Each badge's pictures. empty: its shape in grey, for a level not earned yet. levels: lowest first. */
 type Pictures = { empty: { light: ImageSourcePropType; dark: ImageSourcePropType }; levels: ImageSourcePropType[] };
 
 /** How far each sticker leans once stuck in the book, in degrees, as if by hand. Always the same, so none moves about. */

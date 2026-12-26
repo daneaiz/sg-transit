@@ -2,7 +2,7 @@ import { Image } from 'react-native';
 import { useMode } from '../../hooks/useSettings';
 import { STICKERS } from '../../lib/stickers';
 
-/** A badge's sticker, or its empty outline at level 0. Says nothing to screen readers: the words beside it do. */
+/** A badge's sticker, or its empty shape at level 0. Says nothing to screen readers: the words beside it do. */
 export function Sticker({ id, level, size }: { id: string; level: number; size: number }) {
   const mode = useMode();
   const { empty, levels } = STICKERS[id];
