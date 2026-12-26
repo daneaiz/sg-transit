@@ -65,6 +65,9 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, note, map
   /** How much of the foot of the map the note covers. */
   const covered = guess ? noteHeight : 0;
   const guessed = useFade(guess);
+  const still = useReducedMotion();
+  /** Raises what stands at the foot of the map clear of the note. */
+  const lift = still ? -covered : Animated.multiply(guessed, -noteHeight);
   const lines = useMemo(() => tripLinesGeoJSON(plan, colors), [plan, colors]);
   const dots = useMemo(() => tripStopsGeoJSON(plan), [plan]);
   const done = useMemo(() => linesGeoJSON(passed), [passed]);
@@ -156,19 +159,19 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, note, map
       </Map>
 
       <MapVeil ready={ready} colors={colors} />
-      <View style={styles.controls}>
+      <Animated.View style={[styles.controls, { transform: [{ translateY: lift }] }]}>
         <MapButtons palette={p}>
-          <MapButton label={mode === 'follow' ? 'Show the whole leg' : 'Follow me'} onPress={toggle}>
-            <Icon name={mode === 'follow' ? 'maximize' : 'crosshair'} size={mode === 'follow' ? 20 : 22} color={p.ink} />
-          </MapButton>
           {mode === 'follow' && detached ? (
-            <MapButton label="Back to me" under onPress={() => setDetached(false)}>
+            <MapButton label="Back to me" onPress={() => setDetached(false)}>
               <Icon name="crosshair" color={p.ink} />
             </MapButton>
           ) : null}
+          <MapButton label={mode === 'follow' ? 'Show the whole leg' : 'Follow me'} under={mode === 'follow' && detached} onPress={toggle}>
+            <Icon name={mode === 'follow' ? 'maximize' : 'crosshair'} size={mode === 'follow' ? 20 : 22} color={p.ink} />
+          </MapButton>
         </MapButtons>
-      </View>
-      <Foot note={note} guessed={guessed} height={noteHeight} onHeight={setNoteHeight} />
+      </Animated.View>
+      <Foot note={note} guessed={guessed} lift={lift} onHeight={setNoteHeight} />
     </View>
   );
 }
@@ -185,15 +188,13 @@ function useFade(on: boolean): Animated.Value {
 }
 
 /** Whose map it is, and the note about guessing, which lifts that as it comes. The note is always there, so its height is known. */
-function Foot({ note, guessed, height, onHeight }: {
-  note: string | null; guessed: Animated.Value; height: number; onHeight(height: number): void;
+function Foot({ note, guessed, lift, onHeight }: {
+  note: string | null; guessed: Animated.Value; lift: number | Animated.AnimatedInterpolation<number>; onHeight(height: number): void;
 }) {
   const p = usePalette();
-  const still = useReducedMotion();
   // Its words stay while it fades out.
   const [words, setWords] = useState(note ?? guessNote('granted'));
   if (note !== null && note !== words) setWords(note);
-  const lift = still ? (note === null ? 0 : -height) : Animated.multiply(guessed, -height);
   return (
     <>
       <Animated.View
@@ -234,7 +235,7 @@ const DOT = 20;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  controls: { position: 'absolute', top: 12, right: 16 },
+  controls: { position: 'absolute', bottom: 12, right: 16 },
   label: { maxWidth: 160, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 },
   labelText: { fontSize: 13, fontWeight: '600' },
   note: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingVertical: 11 },
