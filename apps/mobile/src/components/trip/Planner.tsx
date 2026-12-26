@@ -11,8 +11,11 @@ import { usePalette } from '../../hooks/usePalette';
 import { questStore } from '../../hooks/useQuest';
 import { recentPlaces } from '../../hooks/useRecentPlaces';
 import { useRough } from '../../hooks/useRough';
+import { savedPlaces, savedText, togglePlace, useSavedList } from '../../hooks/useSaved';
+import { useToast } from '../../hooks/useToast';
 import { isRough } from '../../lib/locationCheck';
 import { picker, QUEST_LINERS } from '../../lib/liners';
+import { placeKey } from '../../lib/savedThings';
 import { calmCase, createRequestGate, placeName, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
 import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
 import { AlertBanner } from '../AlertBanner';
@@ -25,10 +28,12 @@ import { LoadingLine, LoadingNote } from '../ui/Loading';
 import { Note } from '../ui/Note';
 import { Press } from '../ui/Press';
 import { PulseDot } from '../ui/PulseDot';
+import { SaveButton } from '../ui/SaveButton';
 import { Stage } from '../ui/Stage';
 import { Text, TextInput } from '../ui/Text';
 import { PlanCard } from './PlanCard';
 import { PlanDetail } from './PlanDetail';
+import { Toast } from './Toast';
 import { RoughNote, StopChoice, WhereTo } from './WhereTo';
 
 const DEBOUNCE_MS = 300;
@@ -48,6 +53,8 @@ const ARROW_PITCH = 6;
 type Search = { status: 'idle' | 'searching' | 'error' } | { status: 'done'; plans: TripPlan[] };
 
 type Props = {
+  /** Opens on this trip, already looking it up. from null: from where the phone is. */
+  going?: { from: PlaceResult | null; to: PlaceResult };
   collection: Collection;
   onStart(plan: TripPlan, to: string, now: number): Promise<void>;
   onClose(): void;
@@ -56,16 +63,16 @@ type Props = {
 /** The keyboard still comes up by itself if the phone is found this soon after opening. Later, it would only get in the way. */
 const KEYBOARD_MS = 2000;
 
-export function Planner({ collection, onStart, onClose }: Props) {
+export function Planner({ going, collection, onStart, onClose }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { device, state, request } = useDeviceLocation();
   // Where to start, when it is not where the phone is.
-  const [start, setStart] = useState<PlaceResult | null>(null);
+  const [start, setStart] = useState<PlaceResult | null>(going?.from ?? null);
   const [changingStart, setChangingStart] = useState(false);
   // Goes up with each start picked, to move on to the destination.
   const [starts, setStarts] = useState(0);
-  const [place, setPlace] = useState<PlaceResult | null>(null);
+  const [place, setPlace] = useState<PlaceResult | null>(going?.to ?? null);
   const [fromQuery, setFromQuery] = useState('');
   const [toQuery, setToQuery] = useState('');
   const [liner] = useState(pickLiner);
@@ -77,6 +84,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
   const [startHeight, setStartHeight] = useState(LINE);
   const [endHeight, setEndHeight] = useState(LINE);
   const gate = useRef(createRequestGate()).current;
+  const { toast, say, clear } = useToast();
 
   // A picked start wins over the device position.
   const from: Point | null = start ?? device ?? null;
@@ -154,9 +162,9 @@ export function Planner({ collection, onStart, onClose }: Props) {
     <PlanDetail
       plan={opened.plan}
       reward={planReward(opened.plan, collection)}
-      from={start ? placeName(start) : 'Your location'}
+      start={start}
       address={start ? null : address}
-      to={placeName(opened.to)}
+      end={opened.to}
       location={device && state === 'ask' ? 'granted' : state}
       failed={startFailed}
       onAllowLocation={() => void request()}
@@ -195,7 +203,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
         </>
       );
     }
-    if (!place && toQuery.trim()) return <PlaceResults query={toQuery} onPick={pickPlace} />;
+    if (!place && toQuery.trim()) return <PlaceResults query={toQuery} onPick={pickPlace} say={say} />;
     if (!place && roughAt && !toOpen) {
       return (
         <>
@@ -279,6 +287,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
               <Field
                 key={starts}
                 label="Where to?"
+                placeholder="Place, bus stop or postal code"
                 value={toQuery}
                 onChange={setToQuery}
                 ref={toField}
@@ -305,6 +314,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
         {roughAt && place && !changingStart ? <RoughNote onPage={cards} onPickStop={() => setChangingStart(true)} /> : null}
         {body()}
       </ScrollView>
+      <Toast low inset={insets.bottom} toast={toast} onGone={clear} />
     </View>
   );
 
@@ -401,8 +411,8 @@ export function Field({ ref, label, placeholder = label, value, autoFocus, onCha
 }
 
 /** `onBuses` adds a button that opens the stop instead of picking it. */
-function Result({ title, detail, onPress, onBuses }: {
-  title: string; detail: string; onPress(): void; onBuses?(): void;
+function Result({ title, detail, onPress, onBuses, save }: {
+  title: string; detail: string; onPress(): void; onBuses?(): void; save?: { on: boolean; onToggle(): void };
 }) {
   const p = usePalette();
   return (
@@ -422,6 +432,7 @@ function Result({ title, detail, onPress, onBuses }: {
           <Text style={[styles.busesText, { color: p.ink }]}>Buses</Text>
         </Press>
       ) : null}
+      {save ? <SaveButton name={title} on={save.on} onPress={save.onToggle} /> : null}
     </View>
   );
 }
@@ -478,9 +489,18 @@ function NearbyStarts({ from, onPick }: { from: Point; onPick(pl: PlaceResult): 
 
 const SEARCHING = 'Searching';
 
-/** Places and bus stops matching what was typed. */
-function PlaceResults({ query, onPick }: { query: string; onPick(pl: PlaceResult): void }) {
+/**
+ * Places and bus stops matching what was typed. `say` adds a bookmark to each place, and is told what it did. Without
+ * onPick they are only for saving, so there are no stops, and a tap anywhere on a place saves it.
+ */
+export function PlaceResults({ query, onPick, say }: { query: string; onPick?(pl: PlaceResult): void; say?(text: string): void }) {
   const p = usePalette();
+  const { items: saved } = useSavedList(savedPlaces);
+  const isSaved = (pl: PlaceResult) => saved.some((s) => placeKey(s.place) === placeKey(pl));
+  const toggle = async (pl: PlaceResult) => {
+    const on = !isSaved(pl);
+    if (await togglePlace(pl)) say?.(savedText(placeName(pl), on));
+  };
   const stopResults = useMemo(() => localStopResults(query), [query]);
   const [places, setPlaces] = useState<PlaceResult[]>([]);
   const [message, setMessage] = useState('');
@@ -519,13 +539,14 @@ function PlaceResults({ query, onPick }: { query: string; onPick(pl: PlaceResult
           key={`${pl.postcode}-${pl.lat}-${pl.lng}-${i}`}
           title={placeName(pl)}
           detail={calmCase(pl.address)}
-          onPress={() => onPick(pl)}
+          onPress={() => (onPick ? onPick(pl) : void toggle(pl))}
+          save={say && { on: isSaved(pl), onToggle: () => void toggle(pl) }}
         />
       ))}
-      {stopResults.length > 0 ? (
+      {onPick && stopResults.length > 0 ? (
         <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>Bus stops</Text>
       ) : null}
-      {stopResults.map((s) => (
+      {onPick && stopResults.map((s) => (
         <Result
           key={s.code}
           title={s.name}

@@ -15,7 +15,7 @@ export type Tab = 'quest' | 'explore' | 'saved' | 'badges' | 'me';
 const TABS = [
   { key: 'quest', name: 'Quest', icon: 'flag' },
   { key: 'explore', name: 'Explore', icon: 'compass' },
-  { key: 'saved', name: 'My Stops', icon: 'bookmark' },
+  { key: 'saved', name: 'Saved', icon: 'bookmark' },
   { key: 'badges', name: 'Stickers', icon: 'sticker' },
   { key: 'me', name: 'Me', icon: 'person' },
 ] as const satisfies { key: Tab; name: string; icon: string }[];

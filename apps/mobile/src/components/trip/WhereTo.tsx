@@ -4,9 +4,11 @@ import { stops, type BusStop, type PlaceResult, type Point } from '@transport/sh
 import { useFavourites } from '../../hooks/useFavourites';
 import { usePalette } from '../../hooks/usePalette';
 import { recentPlaces, useRecentPlaces } from '../../hooks/useRecentPlaces';
+import { savedPlaces, useSavedList } from '../../hooks/useSaved';
 import { stopsWithin, type Located } from '../../lib/locationCheck';
 import { savedToOffer } from '../../lib/recentPlaces';
 import { savedEntries } from '../../lib/saved';
+import { byVisit, placeKey } from '../../lib/savedThings';
 import { placeDetail, placeName, stopAsPlace } from '../../lib/search';
 import { Appear } from '../ui/Appear';
 import { Button } from '../ui/Button';
@@ -15,7 +17,7 @@ import { Note } from '../ui/Note';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 
-/** Where to go, before anything is typed: the places last picked, then My Stops. A line of cheer when there are neither. */
+/** Where to go, before anything is typed: the places last picked, then what is saved: places to visit and stops. A line of cheer when there are neither. */
 export function WhereTo({ from, liner, onPick }: {
   /** Where the trip starts, once that is known well enough. */
   from: Point | null; liner: string; onPick(pl: PlaceResult): void;
@@ -27,8 +29,13 @@ export function WhereTo({ from, liner, onPick }: {
     () => savedToOffer(savedEntries(codes, stops).flatMap((e) => (e.stop ? [e.stop] : [])), from, recent ?? []),
     [codes, from, recent],
   );
-  if (!recent) return null;
-  if (recent.length === 0 && codes.length === 0) return <Note text={liner} />;
+  const { items, ready } = useSavedList(savedPlaces);
+  const places = useMemo(() => {
+    const listed = new Set((recent ?? []).map(placeKey));
+    return byVisit(items).toVisit.map((s) => s.place).filter((pl) => !listed.has(placeKey(pl)));
+  }, [items, recent]);
+  if (!recent || !ready) return null;
+  if (recent.length === 0 && codes.length === 0 && places.length === 0) return <Note text={liner} />;
   return (
     <Appear key={recent.length > 0 ? 'recent' : 'saved'}>
       {recent.length > 0 ? (
@@ -40,15 +47,18 @@ export function WhereTo({ from, liner, onPick }: {
             </Press>
           </View>
           {recent.map((pl) => (
-            <Row key={`${pl.building}|${pl.address}`} icon="clock" title={placeName(pl)} detail={placeDetail(pl)} onPress={() => onPick(pl)} />
+            <Row key={placeKey(pl)} icon="clock" title={placeName(pl)} detail={placeDetail(pl)} onPress={() => onPick(pl)} />
           ))}
         </View>
       ) : null}
-      {saved.length > 0 ? (
+      {saved.length + places.length > 0 ? (
         <View style={styles.section}>
           <View style={styles.head}>
-            <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>My Stops</Text>
+            <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>Saved</Text>
           </View>
+          {places.map((pl) => (
+            <Row key={placeKey(pl)} icon="map-pin" title={placeName(pl)} detail={placeDetail(pl)} onPress={() => onPick(pl)} />
+          ))}
           {saved.map((s) => (
             <Row key={s.code} icon="bookmark" title={s.name} detail={`Stop ${s.code}, ${s.road}`} onPress={() => onPick(stopAsPlace(s))} />
           ))}

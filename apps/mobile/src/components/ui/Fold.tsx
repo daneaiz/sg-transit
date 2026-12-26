@@ -3,11 +3,14 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { MOVE_MS, SETTLE } from '../../lib/motion';
 
-/** Makes room for its content when it is given some, and closes up when that becomes null, so what is around it glides. */
-export function Fold({ children }: { children: ReactNode | null }) {
+/**
+ * Makes room for its content when it is given some, and closes up when that becomes null, so what is around it glides.
+ * `already`: starts open, for what was there from the start.
+ */
+export function Fold({ children, already = false }: { children: ReactNode | null; already?: boolean }) {
   const still = useReducedMotion();
   const shown = children !== null;
-  const [open] = useState(() => new Animated.Value(0));
+  const [open] = useState(() => new Animated.Value(already ? 1 : 0));
   const [height, setHeight] = useState(0);
   const measured = height > 0;
   // What was there stays while it folds away.
@@ -23,12 +26,14 @@ export function Fold({ children }: { children: ReactNode | null }) {
     return () => run.stop();
   }, [open, shown, measured, still]);
   if (kept === null) return null;
+  // Takes its own height until that is known.
+  const free = already && !measured;
   return (
     <Animated.View
       pointerEvents={shown ? 'auto' : 'none'}
-      style={[styles.fold, { opacity: open, height: open.interpolate({ inputRange: [0, 1], outputRange: [0, height] }) }]}
+      style={[styles.fold, !free && { opacity: open, height: open.interpolate({ inputRange: [0, 1], outputRange: [0, height] }) }]}
     >
-      <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={styles.content}>{kept}</View>
+      <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={!free && styles.content}>{kept}</View>
     </Animated.View>
   );
 }

@@ -4,9 +4,9 @@ import { ActivityIndicator, BackHandler, Platform, StyleSheet, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BadgesPanel } from './BadgesPanel';
 import { ExplorePanel } from './ExplorePanel';
-import { MyStopsPanel } from './MyStopsPanel';
 import { QuestHome } from './quest/QuestHome';
 import { StickerPack } from './quest/StickerPack';
+import { SavedPanel, type Going } from './SavedPanel';
 import { StatsPanel } from './StatsPanel';
 import { TabBar, type Tab } from './TabBar';
 import { Planner } from './trip/Planner';
@@ -32,6 +32,8 @@ export function HomeScreen() {
   const [waited, setWaited] = useState(false);
   const [tab, setTab] = useState<Tab>('quest');
   const [planning, setPlanning] = useState(false);
+  // A saved trip or place the planner opens on.
+  const [going, setGoing] = useState<Going>();
   // The level the last trip reached, shown over the map for a moment once back on it.
   const [newLevel, setNewLevel] = useState<number | null>(null);
   // The stickers the last trip earned: in a pack to open, then landing among the others.
@@ -56,6 +58,11 @@ export function HomeScreen() {
   useEffect(() => {
     if (riding) setPlanning(false);
   }, [riding]);
+
+  const plan = (to?: Going) => {
+    setGoing(to);
+    setPlanning(true);
+  };
 
   // Android's back button leaves the planner rather than the app.
   useEffect(() => {
@@ -108,7 +115,7 @@ export function HomeScreen() {
       return (
         <QuestHome
           collection={collection}
-          onPlan={() => setPlanning(true)}
+          onPlan={() => plan()}
           onProfile={() => choose('me')}
           newLevel={newLevel}
           // Its place is at the top of Me.
@@ -120,7 +127,7 @@ export function HomeScreen() {
     return (
       <View style={[styles.fill, { paddingTop: insets.top + 12, backgroundColor: p.bg }]}>
         {shown === 'explore' ? <ExplorePanel onSample={() => void startSample(Date.now())} /> : null}
-        {shown === 'saved' ? <MyStopsPanel /> : null}
+        {shown === 'saved' ? <SavedPanel onPlan={plan} /> : null}
         {shown === 'badges' ? <BadgesPanel landing={stickers} /> : null}
         {shown === 'me' ? <StatsPanel onSettings={() => router.push('/settings')} /> : null}
       </View>
@@ -142,7 +149,7 @@ export function HomeScreen() {
             onDone={() => closeResult(result)}
             onPlan={() => {
               // A pack comes first, and leads to the stickers.
-              if (!closeResult(result)) setPlanning(true);
+              if (!closeResult(result)) plan();
             }}
           />
         ) : null;
@@ -151,7 +158,7 @@ export function HomeScreen() {
       case 'ride':
         return <RideView />;
       case 'planner':
-        return <Planner collection={collection} onStart={start} onClose={() => setPlanning(false)} />;
+        return <Planner going={going} collection={collection} onStart={start} onClose={() => setPlanning(false)} />;
       case 'home':
         return (
           <View style={[styles.fill, { backgroundColor: p.bg }]}>

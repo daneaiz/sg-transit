@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ComponentProps, ComponentType } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { findStop, inSingapore, nearestStops, stops, type Point } from '@transport/shared';
 import { usePalette } from '../hooks/usePalette';
 import { inExpoGo } from '../lib/expoGo';
-import { MOVE_MS, SETTLE } from '../lib/motion';
 import { openSettings } from '../lib/openSettings';
 import { getStopsView, setStopsView, type StopsView } from '../lib/stopsView';
 import type { LocationState } from '../lib/tripLocation';
@@ -16,6 +15,7 @@ import { LoadingNote } from './ui/Loading';
 import { Note } from './ui/Note';
 import { PulseDot } from './ui/PulseDot';
 import { Press } from './ui/Press';
+import { Tabs } from './ui/Tabs';
 import { Text } from './ui/Text';
 
 const StopMap: ComponentType<ComponentProps<typeof StopMapType>> | null = inExpoGo
@@ -43,15 +43,7 @@ type Props = {
 
 /** Tabs of bus stops: Nearby and Map. */
 export function StopSections({ from, location, onAllow, refreshToken }: Props) {
-  const p = usePalette();
   const [view, setShown] = useState(getStopsView);
-  const [width, setWidth] = useState(0);
-  const at = VIEWS.findIndex((v) => v.key === view);
-  const [slide] = useState(() => new Animated.Value(at));
-  useEffect(() => {
-    Animated.timing(slide, { toValue: at, duration: MOVE_MS, easing: SETTLE, useNativeDriver: true }).start();
-  }, [slide, at]);
-  const translateX = slide.interpolate({ inputRange: [0, 1], outputRange: [0, width / VIEWS.length] });
 
   const choose = (next: StopsView) => {
     setStopsView(next);
@@ -60,21 +52,7 @@ export function StopSections({ from, location, onAllow, refreshToken }: Props) {
 
   return (
     <View>
-      <View accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={styles.tabs}>
-        {VIEWS.map(({ key, label }) => (
-          <Press
-            key={key}
-            onPress={() => choose(key)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: key === view }}
-            style={styles.tab}
-          >
-            <Text style={[styles.tabText, { color: key === view ? p.ink : p.mute, fontWeight: key === view ? '700' : '500' }]}>{label}</Text>
-          </Press>
-        ))}
-        <View style={[styles.under, { backgroundColor: p.line }]} />
-        <Animated.View style={[styles.line, { backgroundColor: p.ink, transform: [{ translateX }] }]} />
-      </View>
+      <Tabs tabs={VIEWS} chosen={view} onChoose={choose} />
       {/* Only the chosen view is mounted, so the others stop polling. */}
       <Appear key={view} from={0}>
         {view === 'nearby' ? <NearbyStops from={from} location={location} onAllow={onAllow} refreshToken={refreshToken} />
@@ -142,12 +120,6 @@ function MapView({ refreshToken }: { refreshToken: number }) {
 }
 
 const styles = StyleSheet.create({
-  tabs: { flexDirection: 'row', marginHorizontal: 20 },
-  tab: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingBottom: 3 },
-  // Under every tab, with the bar of the chosen one on it.
-  under: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 1 },
-  line: { position: 'absolute', left: 0, bottom: 0, width: `${100 / VIEWS.length}%`, height: 3 },
-  tabText: { fontSize: 16 },
   off: { marginTop: 20, marginBottom: 24 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingHorizontal: 24 },
   headingText: { fontSize: 16, lineHeight: 20, fontWeight: '500' },

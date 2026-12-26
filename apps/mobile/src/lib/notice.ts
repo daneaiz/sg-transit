@@ -11,7 +11,7 @@ const EVENING = 18 * 60 * MINUTE;
 const MORNING = 6 * 60 * MINUTE;
 
 /** Midnight in Singapore at the start of the day that `at` falls on. */
-const dayStart = (at: number) => Math.floor((at + SG) / DAY) * DAY - SG;
+export const dayStart = (at: number) => Math.floor((at + SG) / DAY) * DAY - SG;
 
 export const hourInSingapore = (at: number) => Math.floor((at - dayStart(at)) / (60 * MINUTE));
 
@@ -22,7 +22,7 @@ export function clockText(at: number): string {
   return `${hour % 12 || 12}:${String(minutes % 60).padStart(2, '0')}\u00a0${hour < 12 ? 'am' : 'pm'}`;
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** The time, with its date when it is a day or more after `since`. */
 function endText(until: number, since: number): string {

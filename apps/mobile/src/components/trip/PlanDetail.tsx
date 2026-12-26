@@ -1,28 +1,35 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { mergeServices, stopServices, stops, type planReward, type TripPlan } from '@transport/shared';
+import { mergeServices, stopServices, stops, type planReward, type PlaceResult, type TripPlan } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useNotice } from '../../hooks/useNotice';
 import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
+import { savedText, savedTrips, toggleTrip, useSavedList } from '../../hooks/useSaved';
+import { useToast } from '../../hooks/useToast';
+import { newTrip, tripKey } from '../../lib/savedThings';
+import { placeName } from '../../lib/search';
 import { NO_TIMES, couldntUpdateLabel, nextBusesText, rowLabels, timesMissing } from '../../lib/stopView';
 import { newOnTheWay, planSummary } from '../../lib/tripPlanner';
 import type { LocationState } from '../../lib/tripLocation';
 import { AlertBanner } from '../AlertBanner';
 import { BackLink, Button } from '../ui/Button';
 import { LoadingLine } from '../ui/Loading';
+import { SaveButton } from '../ui/SaveButton';
 import { Text } from '../ui/Text';
 import { JourneyTimeline } from './JourneyTimeline';
 import { LocationBanner } from './LocationBanner';
+import { Toast } from './Toast';
+import { WhenDrawer } from './WhenDrawer';
 
 type Props = {
   plan: TripPlan;
   reward: ReturnType<typeof planReward>;
-  /** Where the journey starts and ends. */
-  from: string;
+  /** Where the journey starts: null for where the phone is, at `address`. */
+  start: PlaceResult | null;
   address: string | null;
-  to: string;
+  end: PlaceResult;
   location: LocationState;
   /** The last try to start did not work. */
   failed: boolean;
@@ -65,16 +72,27 @@ function Strong({ children }: { children: ReactNode }) {
 }
 
 /** One trip in full: what it earns, each step of the way, and the button that starts it. */
-export function PlanDetail({ plan, reward, from, address, to, location, failed, onAllowLocation, onBack, onStart }: Props) {
+export function PlanDetail({ plan, reward, start, address, end, location, failed, onAllowLocation, onBack, onStart }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const firstBus = plan.legs.findIndex((l) => l.mode === 'bus');
   const fresh = newOnTheWay(reward);
+  const to = placeName(end);
+  const { toast, say, clear } = useToast();
+  const [asking, setAsking] = useState(false);
+  const key = tripKey({ from: start, to: end });
+  const saved = useSavedList(savedTrips).items.find((t) => tripKey(t) === key);
+  const save = async (leaveAt: number | null) => {
+    if (await toggleTrip(saved ?? newTrip(start, end, leaveAt, plan))) say(savedText('Trip', !saved));
+  };
   return (
     <View style={[styles.screen, { backgroundColor: p.bg }]}>
       <View style={styles.side}><BackLink label="All trips" onPress={onBack} /></View>
-      <ScrollView style={styles.fill} contentContainerStyle={[styles.side, styles.content]}>
-        <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>{to}</Text>
+      <View style={styles.fill}><ScrollView style={styles.fill} contentContainerStyle={[styles.side, styles.content]}>
+        <View style={styles.top}>
+          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>{to}</Text>
+          <SaveButton name={`trip to ${to}`} on={!!saved} onPress={() => (saved ? void save(null) : setAsking(true))} />
+        </View>
         <Text style={[styles.summary, { color: p.mute }]}>{planSummary(plan)}</Text>
         <View style={[styles.reward, { borderColor: p.line }]}>
           <Text condensed style={[styles.xp, { color: p.ink }]}>{reward.points} XP</Text>
@@ -83,19 +101,22 @@ export function PlanDetail({ plan, reward, from, address, to, location, failed, 
         <AlertBanner />
         <JourneyTimeline
           legs={plan.legs}
-          from={from}
+          from={start ? placeName(start) : 'Your location'}
           address={address}
           to={to}
           extra={(leg, i) => (i === firstBus && leg.stops[0]?.code ? (
             <NextBuses service={leg.service} code={leg.stops[0].code} />
           ) : null)}
         />
-      </ScrollView>
+      </ScrollView><Toast low toast={toast} onGone={clear} /></View>
       <View style={[styles.side, styles.actions, { paddingBottom: insets.bottom + 12 }]}>
         <LocationBanner state={location} onAllow={onAllowLocation} />
         {failed ? <Text style={[styles.failed, { color: p.ink }]}>Couldn&apos;t start the trip. Try again.</Text> : null}
         <Button label="Start trip" onPress={onStart} />
       </View>
+      {asking ? (
+        <WhenDrawer trip={`${to}, ${plan.minutes} min`} onSave={(leaveAt) => void save(leaveAt)} onClose={() => setAsking(false)} />
+      ) : null}
     </View>
   );
 }
@@ -105,7 +126,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   side: { paddingHorizontal: 20 },
   content: { paddingBottom: 12 },
-  title: { marginTop: 6, fontSize: 32, lineHeight: 36, fontWeight: '700' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
+  title: { flex: 1, fontSize: 32, lineHeight: 36, fontWeight: '700' },
   summary: { marginTop: 4, fontSize: 17 },
   reward: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, marginTop: 18, marginBottom: 22,

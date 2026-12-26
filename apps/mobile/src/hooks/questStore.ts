@@ -1,6 +1,6 @@
 import {
   applyLeg, catchUp, closeTrip, emptyCollection, levelOf, startTrip, tripStep,
-  type ActiveTrip, type Collection, type TripEffect, type TripEvent, type TripLogEntry, type TripPlan,
+  type ActiveTrip, type Collection, type Point, type TripEffect, type TripEvent, type TripLogEntry, type TripPlan,
 } from '@transport/shared';
 import { resultFacts, riddenParts, type ResultFacts } from '../lib/rideView';
 import { SAMPLE_PLAN } from '../lib/samplePlan';
@@ -17,11 +17,12 @@ const BACKUP_KEYS: Record<string, string> = {
 /**
  * What the trip just closed earned. newBadges: the keys of the badge levels this close earned.
  * ridden: the parts of the trip ridden, for the map. level: the new level, when this trip reached one.
+ * end: where the plan led to.
  * sample: a sample trip, whose earnings were shown but never saved.
  */
 export type TripResultData = {
   entry: TripLogEntry; facts: ResultFacts; ridden: ReturnType<typeof riddenParts>; newBadges: string[];
-  level?: { from: number; to: number }; sample?: true;
+  end?: Point; level?: { from: number; to: number }; sample?: true;
 };
 
 /** The stored object, or null if the value is missing, corrupt or another version. */
@@ -119,10 +120,12 @@ export function createQuestStore(storage: KeyValueStorage) {
         // The legs' points went in as each one ended.
         const from = levelOf(collection.points - effect.entry.points).level;
         const to = levelOf(collection.points).level;
+        const last = plan.legs.at(-1)?.stops.at(-1);
         lastResult = {
           entry: effect.entry,
           facts: resultFacts(effects),
           ridden: riddenParts(plan, effects),
+          ...(last && { end: { lat: last.lat, lng: last.lng } }),
           ...(!sample && to > from && { level: { from, to } }),
           newBadges: collection.badges.filter((id) => !had.includes(id)),
           ...(sample && { sample: true as const }),

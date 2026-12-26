@@ -1,15 +1,17 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { findStop, findRoute, mergeServices, stopServices, stops, theme, type ServiceRow as ServiceRowData } from '@transport/shared';
 import { AlertBanner } from '../../components/AlertBanner';
 import { ServiceRow } from '../../components/ServiceRow';
-import { Appear, Pop } from '../../components/ui/Appear';
+import { Toast } from '../../components/trip/Toast';
+import { Appear } from '../../components/ui/Appear';
 import { BackLink } from '../../components/ui/Button';
-import { BookmarkIcon } from '../../components/ui/Icons';
 import { LoadingNote } from '../../components/ui/Loading';
 import { Note } from '../../components/ui/Note';
 import { Press } from '../../components/ui/Press';
+import { SaveButton } from '../../components/ui/SaveButton';
 import { Text } from '../../components/ui/Text';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useFavourites } from '../../hooks/useFavourites';
@@ -18,6 +20,8 @@ import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
 import { useQuest } from '../../hooks/useQuest';
 import { usePins } from '../../hooks/usePins';
+import { savedText } from '../../hooks/useSaved';
+import { useToast } from '../../hooks/useToast';
 import { goBack } from '../../lib/goBack';
 import { openRide } from '../../lib/openRide';
 import { pinnedFirst } from '../../lib/pins';
@@ -34,6 +38,8 @@ function StopScreen({ code }: { code: string }) {
   const { data, error, lastSuccess, refresh } = useArrivals(code);
   const { isSaved, toggle, add } = useFavourites();
   const { trip, collection } = useQuest();
+  const { toast, say, clear } = useToast();
+  const insets = useSafeAreaInsets();
   const now = useNow();
   const [refreshing, setRefreshing] = useState(false);
   const stop = findStop(stops, code);
@@ -46,7 +52,7 @@ function StopScreen({ code }: { code: string }) {
   const { pinned, togglePin } = usePins(code, rows);
   const listed = pinnedFirst(rows.map((row, i) => ({ row, ...labels[i], pinned: pinned(row) })), (x) => x.pinned);
 
-  // A pinned bus is one to keep an eye on, so its stop goes to My Stops. Unpinning leaves the stop there.
+  // A pinned bus is one to keep an eye on, so its stop goes to Saved. Unpinning leaves the stop there.
   const onPin = (row: ServiceRowData, on: boolean) => {
     if (!on) add(code);
     void togglePin(row);
@@ -70,15 +76,14 @@ function StopScreen({ code }: { code: string }) {
         <BackLink label="Back" onPress={goBack} />
         <View style={styles.titleRow}>
           <Text accessibilityRole="header" style={[styles.name, { color: p.ink }]}>{stopTitle(stop, code)}</Text>
-          <Press
-            onPress={() => toggle(code)}
-            accessibilityRole="button"
-            accessibilityLabel={saved ? 'Remove from My Stops' : 'Save to My Stops'}
-            hitSlop={6}
-            style={styles.bookmark}
-          >
-            <Pop on={saved}><BookmarkIcon size={26} color={p.ink} filled={saved} /></Pop>
-          </Press>
+          <SaveButton
+            name={stopTitle(stop, code)}
+            on={saved}
+            onPress={() => {
+              toggle(code);
+              say(savedText(stop?.name ?? `Stop ${code}`, !saved));
+            }}
+          />
         </View>
         {stop ? <Text style={[styles.where, { color: p.mute }]}>{stop.road}, stop {code}</Text> : null}
         {failed || missing ? (
@@ -119,6 +124,7 @@ function StopScreen({ code }: { code: string }) {
         ListFooterComponent={footer ? <Text style={[styles.foot, { color: p.mute }]}>{footer}</Text> : undefined}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       />
+      <Toast low inset={insets.bottom} toast={toast} onGone={clear} />
     </View>
   );
 }
@@ -128,7 +134,6 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: 20 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { flex: 1, fontSize: 29, lineHeight: 34, fontWeight: '700' },
-  bookmark: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   where: { marginTop: 2, fontSize: 17 },
   rule: { height: 1, marginTop: 14 },
   failed: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, paddingLeft: 14, borderRadius: theme.radius },
