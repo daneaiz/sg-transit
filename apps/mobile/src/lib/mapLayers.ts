@@ -1,5 +1,5 @@
 import { theme, type MapColors } from '@transport/shared';
-import { STREETS_FROM, STREETS_FULL } from './osmStyle';
+import { STREETS_FROM, STREETS_FULL, type MapMode } from './osmStyle';
 
 // How the line map is drawn, shared by the maps that use it. Values are MapLibre style expressions.
 
@@ -49,5 +49,67 @@ export const lineLook = (m: MapColors) => ({
 } as const);
 
 export type LineLook = ReturnType<typeof lineLook>;
-/** For the bus stop map, light in both modes. */
-export const LINE_LOOK = lineLook(theme.map);
+
+/** From here in, the Explore map names stations with their numbers. */
+export const NUMBERS_FROM = 14.5;
+/** From here in, it shows stops as dots to tap, and further in the station exits. */
+export const STOPS_FROM = 14.3;
+const EXITS_FROM = 15.3;
+/** Until here, stops are drawn as on the home map. */
+export const FAR_STOPS_UNTIL = 15;
+
+const FADE = { duration: 250, delay: 0 };
+const FADED = 0.45;
+const BOLD = ['Noto Sans Bold'];
+const STATION_NAME = 13;
+const NUMBER = 12;
+/** Points between the middles of two number plates, and how far above the station they are. */
+const PLATE_GAP = 41;
+const PLATE_UP = 25;
+const anyway = { iconAllowOverlap: true, textAllowOverlap: true } as const;
+/** Picks one of a few values by a feature's `key`. */
+const pick = (key: string, cases: [match: string | number, value: unknown][], other: unknown) =>
+  ['match', ['get', key], ...cases.flat(), other] as unknown as any;
+
+/** What the Explore map adds. `faded`: a station is picked, so all but its exits step back. */
+export function exploreLook(mode: MapMode, m: MapColors, faded: boolean) {
+  const on = mode === 'dark' ? theme.map.ink : '#ffffff';
+  const strength = faded ? FADED : 1;
+  const dimmed = {
+    circleOpacity: strength, circleStrokeOpacity: strength, circleOpacityTransition: FADE, circleStrokeOpacityTransition: FADE,
+  };
+  // Half a plate to the side per slot: -1 and 1 for two plates, -2, 0 and 2 for three.
+  const beside = (points: number) =>
+    pick('slot', [-3, -2, -1, 1, 2, 3].map((s) => [s, ['literal', [(s * PLATE_GAP) / 2 / points, -PLATE_UP / points]]]), ['literal', [0, -PLATE_UP / points]]);
+  const lit = ['case', ['get', 'lit'], theme.accent, '#ffffff'] as unknown as string;
+  const badge = (size: number) => ({ textField: ['get', 'code'] as unknown as string, textFont: BOLD, textSize: size, ...anyway });
+  return {
+    glow: { circleOpacity: faded ? 0.25 : light.circleOpacity, circleOpacityTransition: FADE },
+    dimmed,
+    stop: {
+      circleColor: lit, circleStrokeColor: m.edge,
+      circleRadius: byZoom([STOPS_FROM, 0], [15, 5], [16, 7]), circleStrokeWidth: byZoom([STOPS_FROM, 0], [15, 2.2], [16, 3]), ...dimmed,
+    },
+    station: {
+      circleColor: lit, circleStrokeColor: m.edge,
+      circleRadius: byZoom([10.8, 0], [12, 4], [15, 8]), circleStrokeWidth: byZoom([10.8, 0], [12, 1.8], [15, 3]),
+    },
+    picked: { circleColor: m.ink, circleRadius: 10, circleStrokeColor: on, circleStrokeWidth: 3 },
+    exit: {
+      ...badge(11), iconImage: `exit-${mode}`, textColor: mode === 'dark' ? '#0f1928' : '#ffffff',
+      iconOpacity: strength, textOpacity: strength, iconOpacityTransition: FADE, textOpacityTransition: FADE,
+    },
+    pickedExit: { ...badge(15), iconImage: `picked-exit-${mode}`, textColor: on },
+    name: {
+      textField: ['get', 'name'] as unknown as string, textFont: BOLD, textSize: STATION_NAME, textAnchor: 'bottom' as const,
+      // Above the plates, or the station where it has none.
+      textOffset: ['case', ['get', 'numbered'], ['literal', [0, -2.75]], ['literal', [0, -1]]] as any,
+      textColor: m.ink, textHaloColor: m.ground, textHaloWidth: 1.8, ...anyway,
+    },
+    number: {
+      ...badge(NUMBER), textColor: ['get', 'ink'] as unknown as string, iconImage: ['concat', 'plate-', ['get', 'line'], `-${mode}`] as unknown as string,
+      iconOffset: beside(1), textOffset: beside(NUMBER), textPadding: 6,
+    },
+    exitsFrom: EXITS_FROM,
+  };
+}

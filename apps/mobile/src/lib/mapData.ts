@@ -55,8 +55,6 @@ export function networkPairs(routes: BusRoutes, stops: BusStop[]): [BusStop, Bus
   return [...pairs.values()];
 }
 
-export const ONEMAP_ATTRIBUTION = '© OneMap © Singapore Land Authority';
-
 /** Singapore from Tuas to Changi: [west, south, east, north]. */
 export const ISLAND: [number, number, number, number] = [103.6, 1.2, 104.04, 1.48];
 
@@ -70,24 +68,6 @@ const ISLAND_SHAPE = (ISLAND[3] - ISLAND[1]) / (ISLAND[2] - ISLAND[0]);
 export function islandPadding(map: { width: number; height: number }, top: number) {
   const spare = Math.max(0, map.height - top - map.width * ISLAND_SHAPE);
   return { top: top + spare / 3, right: 0, bottom: (spare * 2) / 3, left: 0 };
-}
-
-const ONEMAP_SOURCE = {
-  type: 'raster' as const,
-  tiles: ['https://www.onemap.gov.sg/maps/tiles/Grey/{z}/{x}/{y}.png'],
-  tileSize: 256,
-  minzoom: 10,
-  maxzoom: 19,
-  attribution: ONEMAP_ATTRIBUTION,
-};
-
-/** Streets and buildings, in grey so that lines and stops stand out. */
-export function oneMapStyle() {
-  return {
-    version: 8 as const,
-    sources: { onemap: ONEMAP_SOURCE },
-    layers: [{ id: 'onemap', type: 'raster' as const, source: 'onemap' }],
-  };
 }
 
 const SG_CENTRE: [number, number] = [103.8198, 1.3521];

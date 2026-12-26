@@ -42,7 +42,7 @@ export default function ResultMap({ ridden, top }: ResultMapProps) {
         </GeoJSONSource>
       </Map>
       <MapVeil ready={ready} colors={colors} />
-      <MapCredit osm />
+      <MapCredit />
     </View>
   );
 }

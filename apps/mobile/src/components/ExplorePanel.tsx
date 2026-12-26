@@ -66,7 +66,7 @@ export function ExplorePanel({ onSample }: { /** Starts the sample trip. */ onSa
           <>
             <AlertBanner style={styles.alert} />
             <NoticeBanner style={[styles.alert, styles.overMap]} />
-            <StopsOnMap refreshToken={token} />
+            <StopsOnMap from={device} location={state} onLocate={() => locate(true)} refreshToken={token} />
           </>
         ) : (
           <ScrollView style={styles.fill} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>

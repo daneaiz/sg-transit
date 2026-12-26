@@ -67,7 +67,7 @@ export function MapControls({ me, location, onLocate, onNear, onIsland }: Props)
     <>
       {/* Moves up to make way for the bar. */}
       <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { transform: [{ translateY }] }]}>
-      <MapCredit osm bottom={SHEET + 6} />
+      <MapCredit bottom={SHEET + 6} />
       <View pointerEvents="box-none" style={styles.controls}>
         <MapButtons palette={p}>
           <MapButton label={off ? 'Near me. Location is off' : 'Near me'} faint={off} onPress={() => void near()}>

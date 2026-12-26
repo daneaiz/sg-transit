@@ -164,14 +164,15 @@ function Erase({ onClose }: { onClose(): void }) {
 /** Whose data it is, each name leading to its own page: the maps only have room for the names. */
 const CREDITS: { what: string; who: [name: string, url: string][] }[] = [
   {
-    what: 'Home and trip maps',
+    what: 'Maps',
     who: [
       ['OpenFreeMap', 'https://openfreemap.org'],
       ['OpenMapTiles', 'https://openmaptiles.org'],
       ['OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright'],
     ],
   },
-  { what: 'Stop maps, places and trip planning', who: [['OneMap, Singapore Land Authority', 'https://www.onemap.gov.sg']] },
+  { what: 'Stations, places and trip planning', who: [['OneMap, Singapore Land Authority', 'https://www.onemap.gov.sg']] },
+  { what: 'Station exits', who: [['Land Transport Authority, data.gov.sg', 'https://data.gov.sg/datasets/d_b39d3a0871985372d7e1637193335da5/view']] },
   { what: 'Bus times, bus stops and train alerts', who: [['LTA DataMall, Land Transport Authority', 'https://datamall.lta.gov.sg']] },
 ];
 

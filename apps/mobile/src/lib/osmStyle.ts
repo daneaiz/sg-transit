@@ -1,9 +1,8 @@
 import type { StyleSpecification } from '@maplibre/maplibre-gl-style-spec';
 import { stations, theme, type MapColors } from '@transport/shared';
 
-// OpenStreetMap in the app's own colours, for the home and ride maps. The bus stop map stays on OneMap, which shows station
-// exits and lifts. The two are only ever drawn over each other: never merge OpenStreetMap data into ours, or its licence
-// asks for the result to be shared.
+// OpenStreetMap in the app's own colours, for every map. LTA's and OneMap's stops, stations and exits are only ever drawn over
+// it: never merge OpenStreetMap data into ours, or its licence asks for the result to be shared.
 
 export const OSM_ATTRIBUTION = 'OpenFreeMap © OpenMapTiles © OpenStreetMap';
 
@@ -41,7 +40,8 @@ const ROADS: { id: string; classes: string[]; from: number; widths: Widths }[] =
   { id: 'motorway', classes: ['motorway'], from: 12, widths: [[12, 2.6], [13, 3.6], [15, 10], [17, 24]] },
 ];
 
-export function osmStyle(mode: MapMode): StyleSpecification {
+/** `namesUntil`: how far in the station names go, for a map that draws its own from there. */
+export function osmStyle(mode: MapMode, namesUntil = 24): StyleSpecification {
   const m = mapColors(mode);
   const g = GROUND[mode];
   const osm = { source: 'osm' } as const;
@@ -121,7 +121,7 @@ export function osmStyle(mode: MapMode): StyleSpecification {
         paint: { 'text-color': m.ink, 'text-halo-color': g.halo, 'text-halo-width': 1.6 },
       },
       {
-        id: 'station-name', type: 'symbol', source: 'station-names', minzoom: 13,
+        id: 'station-name', type: 'symbol', source: 'station-names', minzoom: 13, maxzoom: namesUntil,
         layout: {
           'text-field': ['to-string', ['get', 'name']], 'text-font': ['Noto Sans Bold'], 'text-size': 13,
           'text-anchor': 'bottom', 'text-offset': [0, -0.9],

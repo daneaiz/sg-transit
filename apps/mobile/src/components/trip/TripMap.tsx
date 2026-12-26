@@ -237,7 +237,7 @@ function Foot({ foot, note, guessed, lift, onHeight }: {
         <Text style={[styles.noteText, { color: p.mute }]}>{words}</Text>
       </Animated.View>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateY: lift }] }]}>
-        <MapCredit osm bottom={foot + 8} />
+        <MapCredit bottom={foot + 8} />
       </Animated.View>
     </>
   );

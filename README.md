@@ -2,7 +2,7 @@
 
 A Singapore bus app. Search for a bus stop or a place, see live arrival times for every bus service that calls at the stop (services not running are marked "Not operating now"), browse stops on a map, save favourites under "My Stops", and see MRT/LRT service alerts at the top of every screen.
 
-Live data comes from LTA DataMall; search and map tiles come from OneMap (map © OneMap © Singapore Land Authority).
+Live data comes from LTA DataMall; search, stations and trip plans come from OneMap (© OneMap © Singapore Land Authority), station exits from LTA on data.gov.sg, and maps from OpenFreeMap (© OpenMapTiles © OpenStreetMap).
 
 The project has two parts: a small **API server** (hosts the secret keys and talks to LTA and OneMap) and the **phone app** (Android and iPhone, built with Expo).
 
@@ -79,7 +79,7 @@ Your XP is saved **only on this phone**: there is no account, so deleting the ap
 - `apps/mobile/.env` or `.env.local` (see `.env.example`): `EXPO_PUBLIC_API_URL`. Required: the app has no default and shows errors if it is missing. `.env.local` is what `eas env:pull` writes.
 
 ### Stop data (refresh monthly)
-`npm run stops` regenerates `packages/shared/data/*.json` from LTA DataMall (reads `apps/api/.env.local`). Commit the result. `npm run stations` does the same for train stations, from OneMap; run it when a line opens (about a minute), after taking its stations off `NOT_SERVED` in `scripts/build-stations.mjs`.
+`npm run stops` regenerates `packages/shared/data/*.json` from LTA DataMall (reads `apps/api/.env.local`). Commit the result. `npm run stations` does the same for train stations, from OneMap, and their exits, from data.gov.sg; run it when a line opens (about a minute), after taking its stations off `NOT_SERVED` in `scripts/build-stations.mjs`.
 
 ### Run locally
 ```

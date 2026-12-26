@@ -1,121 +1,183 @@
-import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
+import { Camera, GeoJSONSource, Images, Layer, Map } from '@maplibre/maplibre-react-native';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
-import * as Location from 'expo-location';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { stops, theme, type Point } from '@transport/shared';
-import { getDeviceLocation, refineDeviceLocation } from '../lib/deviceLocation';
-import { locateTarget, oneMapStyle, pointsGeoJSON, stopsGeoJSON } from '../lib/mapData';
+import { findStop, inSingapore, stations, stops, type Point } from '@transport/shared';
+import { locateTarget, pointsGeoJSON, stopsGeoJSON } from '../lib/mapData';
 import { useMapLoaded } from '../hooks/useMapLoaded';
-import { LINE_LOOK } from '../lib/mapLayers';
+import { useMapLook } from '../hooks/useMapLook';
+import { usePalette } from '../hooks/usePalette';
+import { useQuest } from '../hooks/useQuest';
+import { MAP_ICONS } from '../lib/mapIcons';
+import { exploreLook, FAR_STOPS_UNTIL, NUMBERS_FROM, STOPS_FROM } from '../lib/mapLayers';
+import { litStations, litStops } from '../lib/questHome';
+import { openSettings } from '../lib/openSettings';
+import { osmStyle } from '../lib/osmStyle';
+import { closestTo, exitDots, findStation, stationBounds, stationDots, stationNumbers, stopDots } from '../lib/stationMap';
+import type { LocationState } from '../lib/tripLocation';
+import { Streets } from './quest/Network';
 import { Icon } from './ui/Icons';
 import { MapButton, MapButtons } from './ui/MapButton';
 import { MapCredit } from './ui/MapCredit';
 import { MapVeil } from './ui/MapVeil';
 
-const mapStyle = oneMapStyle();
-const SG = locateTarget(null);
+/** A stop, by its code, or a station, by its name. */
+export type Picked = { stop: string } | { station: string } | null;
 
-/** `selected` is the code of the stop shown filled in; `onSelect` gets the tapped stop, or null for the bare map. */
-export default function StopMap({ selected, onSelect }: { selected: string | null; onSelect(code: string | null): void }) {
+type Props = {
+  picked: Picked;
+  /** Gets what was tapped, or null for the bare map. */
+  onPick(picked: Picked): void;
+  me: Point | null;
+  location: LocationState;
+  /** Looks for the phone, asking for permission if need be. */
+  onLocate(): Promise<Point | null>;
+  /** How much of the map's foot is covered, in points. */
+  foot: number;
+};
+
+type SourcePress = NonNullable<ComponentProps<typeof GeoJSONSource>['onPress']>;
+
+const ALL_NUMBERS = stationNumbers(stations);
+const ALL_EXITS = exitDots(stations.map((s) => s.name));
+const FINGER = { top: 12, right: 12, bottom: 12, left: 12 };
+const EXACT = { top: 2, right: 2, bottom: 2, left: 2 };
+
+/** Every stop, station and exit to tap, on the same map as the home screen's. Opens close in on the rider if they are known. */
+export default function StopMap(props: Props) {
+  const map = useMapLook();
+  return <Board key={map.mode} {...props} map={map} />;
+}
+
+function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { map: ReturnType<typeof useMapLook> }) {
+  const p = usePalette();
+  const { mode, colors, look } = map;
+  const { collection } = useQuest();
   const camera = useRef<CameraRef>(null);
-  const data = useMemo(() => stopsGeoJSON(stops), []);
-  const stopRefining = useRef<() => void>(() => {});
-  const { ready, onFinished } = useMapLoaded();
+  const { ready, finished, onFinished } = useMapLoaded();
   const [locating, setLocating] = useState(false);
-  const [me, setMe] = useState<Point | null>(null);
+  const lastPress = useRef(0);
+
+  const stationName = picked && 'station' in picked ? picked.station : null;
+  const stopCode = picked && 'stop' in picked ? picked.stop : null;
+  const style = useMemo(() => osmStyle(mode, NUMBERS_FROM), [mode]);
+  const more = useMemo(() => exploreLook(mode, colors, stationName !== null), [mode, colors, stationName]);
+
+  const lit = useMemo(() => litStops(collection), [collection]);
+  const trains = useMemo(() => litStations(collection), [collection]);
+  const stopData = useMemo(() => stopDots(stops, lit), [lit]);
+  const litStopData = useMemo(() => stopsGeoJSON(stops.filter((s) => lit.has(s.code))), [lit]);
+  const stationData = useMemo(() => stationDots(new Set(trains.map((s) => s.name))), [trains]);
+  const litStationData = useMemo(() => pointsGeoJSON(trains), [trains]);
   const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
-  const lastStopPress = useRef(0);
+  const pickedPoint = useMemo(() => {
+    const at = stationName !== null ? findStation(stationName) : stopCode !== null ? findStop(stops, stopCode) : undefined;
+    return pointsGeoJSON(at ? [at] : []);
+  }, [stationName, stopCode]);
+  const pickedExits = useMemo(() => exitDots(stationName !== null ? [stationName] : []), [stationName]);
 
-  // Centre on the user at start, only if permission was already granted (never prompts here).
+  // Goes to the rider once, when they are first found, unless they have started looking around.
+  const [start] = useState(() => locateTarget(me));
+  const settled = useRef(!!me && inSingapore(me));
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const perm = await Location.getForegroundPermissionsAsync();
-        if (perm.status !== 'granted') return;
-        const loc = await getDeviceLocation();
-        if (cancelled || !loc) return;
-        setMe(loc);
-        stopRefining.current = refineDeviceLocation(setMe);
-        const target = locateTarget(loc);
-        camera.current?.flyTo({ center: target.center, zoom: target.zoom, duration: 1000 });
-      } catch {
-        // stay on the Singapore overview
-      }
-    })();
-    return () => {
-      cancelled = true;
-      stopRefining.current();
-    };
-  }, []);
+    if (!ready || settled.current || !me || !inSingapore(me)) return;
+    settled.current = true;
+    camera.current?.flyTo({ ...locateTarget(me), duration: 1000 });
+  }, [ready, me]);
 
-  async function locate() {
+  const off = location === 'ask' || location === 'denied';
+  async function near() {
     if (locating) return;
+    if (!me && location === 'denied') return openSettings();
     setLocating(true);
-    const loc = await getDeviceLocation();
-    if (loc) {
-      setMe(loc);
-      stopRefining.current();
-      stopRefining.current = refineDeviceLocation(setMe);
-    }
-    const target = locateTarget(loc);
+    const at = await onLocate();
     setLocating(false);
-    camera.current?.flyTo({ center: target.center, zoom: target.zoom, duration: 1500 });
+    settled.current = true;
+    camera.current?.flyTo({ ...locateTarget(at ?? me), duration: 1500 });
   }
 
+  const pickStation = (name: string) => {
+    const station = findStation(name);
+    if (!station) return;
+    settled.current = true;
+    onPick({ station: name });
+    // Room for the station's name above, the button on the right, and the panel below.
+    camera.current?.fitBounds(stationBounds(station, me), {
+      padding: { top: 64, right: 72, bottom: foot + 40, left: 40 }, duration: 700,
+    });
+  };
+  const pressed = (key: 'station' | 'code'): SourcePress => (e) => {
+    const { features, lngLat } = e.nativeEvent;
+    const value = closestTo(features, lngLat as [number, number])?.properties?.[key];
+    if (value === undefined || value === null) return;
+    lastPress.current = Date.now();
+    if (key === 'station') return pickStation(String(value));
+    settled.current = true;
+    onPick({ stop: String(value) });
+  };
+
   return (
-    <View style={styles.fill}>
+    <View style={[styles.fill, { backgroundColor: colors.ground }]}>
       <Map
         style={styles.fill}
-        mapStyle={mapStyle}
+        mapStyle={style}
         attribution={false}
         logo={false}
         onDidFinishLoadingMap={onFinished}
+        onRegionWillChange={(e) => {
+          if (e.nativeEvent.userInteraction) settled.current = true;
+        }}
         onPress={() => {
-          // A stop tap can also reach the map; don't let it clear the stop just picked.
-          if (Date.now() - lastStopPress.current > 300) onSelect(null);
+          // A tap on a stop can also reach the map; don't let it clear what was just picked.
+          if (Date.now() - lastPress.current > 300) onPick(null);
         }}
       >
-        <Camera ref={camera} initialViewState={{ center: SG.center, zoom: SG.zoom }} />
-        <GeoJSONSource id="me" data={here}>
-          <Layer id="me-halo" type="circle" style={LINE_LOOK.halo} />
-          <Layer id="me-dot" type="circle" style={LINE_LOOK.me} />
+        <Camera ref={camera} initialViewState={start} />
+        <Images images={MAP_ICONS[mode]} />
+        <Streets look={look} alone={ready && !finished} stopsUntil={FAR_STOPS_UNTIL} />
+        <GeoJSONSource id="station-light" data={litStationData}>
+          <Layer id="station-glow" type="circle" style={{ ...look.bigGlow, ...more.glow }} />
         </GeoJSONSource>
-        <GeoJSONSource
-          id="stops"
-          data={data}
-          hitbox={{ top: 12, right: 12, bottom: 12, left: 12 }}
-          onPress={(e) => {
-            const props = e.nativeEvent.features[0]?.properties;
-            if (!props) return;
-            lastStopPress.current = Date.now();
-            onSelect(String(props.code));
-          }}
-        >
-          <Layer
-            id="stop-dots"
-            type="circle"
-            minzoom={16}
-            style={{
-              circleRadius: 7,
-              circleColor: ['case', ['==', ['get', 'code'], selected ?? ''], theme.map.ink, '#ffffff'],
-              circleStrokeColor: theme.map.ink,
-              circleStrokeWidth: 3,
-            }}
-          />
+        <GeoJSONSource id="lit-stops" data={litStopData}>
+          <Layer id="stop-glow" type="circle" style={{ ...look.glow, ...more.glow }} />
+          <Layer id="lit-stop" type="circle" maxzoom={FAR_STOPS_UNTIL} style={{ ...look.litDot, ...more.dimmed }} />
+        </GeoJSONSource>
+        <GeoJSONSource id="exits" data={ALL_EXITS} hitbox={EXACT} onPress={pressed('station')}>
+          <Layer id="exit" type="symbol" minzoom={more.exitsFrom} filter={['!=', ['get', 'station'], stationName ?? '']} style={more.exit} />
+        </GeoJSONSource>
+        <GeoJSONSource id="stops" data={stopData} hitbox={FINGER} onPress={pressed('code')}>
+          <Layer id="stop-dot" type="circle" minzoom={STOPS_FROM} style={more.stop} />
+        </GeoJSONSource>
+        <GeoJSONSource id="station-dots" data={stationData} hitbox={FINGER} onPress={pressed('station')}>
+          <Layer id="station-dot" type="circle" style={more.station} />
+        </GeoJSONSource>
+        <GeoJSONSource id="picked" data={pickedPoint}>
+          <Layer id="picked-dot" type="circle" style={more.picked} />
+        </GeoJSONSource>
+        <GeoJSONSource id="me" data={here}>
+          <Layer id="me-halo" type="circle" style={look.halo} />
+          <Layer id="me-dot" type="circle" style={look.me} />
+        </GeoJSONSource>
+        <GeoJSONSource id="station-numbers" data={ALL_NUMBERS} hitbox={EXACT} onPress={pressed('station')}>
+          <Layer id="station-number" type="symbol" minzoom={NUMBERS_FROM} style={more.number} />
+        </GeoJSONSource>
+        <GeoJSONSource id="station-titles" data={stationData}>
+          <Layer id="station-title" type="symbol" minzoom={NUMBERS_FROM} style={more.name} />
+        </GeoJSONSource>
+        <GeoJSONSource id="picked-exits" data={pickedExits}>
+          <Layer id="picked-exit" type="symbol" minzoom={NUMBERS_FROM} style={more.pickedExit} />
         </GeoJSONSource>
       </Map>
 
-      <MapVeil ready={ready} colors={theme.map} />
+      <MapVeil ready={ready} colors={colors} />
       <View style={styles.controls}>
-        <MapButtons>
-          <MapButton label="Near me" onPress={() => void locate()}>
-            {locating ? <ActivityIndicator color={theme.map.ink} /> : <Icon name="crosshair" color={theme.map.ink} />}
+        <MapButtons palette={p}>
+          <MapButton label={off ? 'Near me. Location is off' : 'Near me'} faint={off} onPress={() => void near()}>
+            {locating ? <ActivityIndicator color={p.ink} /> : <Icon name="crosshair" color={p.ink} />}
           </MapButton>
         </MapButtons>
       </View>
-      <MapCredit />
+      <MapCredit bottom={foot + 6} />
     </View>
   );
 }

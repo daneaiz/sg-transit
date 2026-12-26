@@ -7,7 +7,9 @@ import { inExpoGo } from '../lib/expoGo';
 import { openSettings } from '../lib/openSettings';
 import type { LocationState } from '../lib/tripLocation';
 import { StopCard } from './StopCard';
+import { StationCard } from './StationCard';
 import type StopMapType from './StopMap';
+import type { Picked } from './StopMap';
 import { Appear } from './ui/Appear';
 import { Button } from './ui/Button';
 import { LoadingNote } from './ui/Loading';
@@ -72,20 +74,31 @@ export function NearbyStops({ from, location, onAllow, refreshToken, titled }: P
   );
 }
 
-/** Every stop on a map that fills its place, with the buses of the one tapped under it. */
-export function StopsOnMap({ refreshToken }: { refreshToken: number }) {
-  const [code, setCode] = useState<string | null>(null);
+/** How far the panel's rounded top lies over the map. */
+const LAP = 16;
+
+/** Every stop and station on a map that fills its place. Under it, the buses of the stop tapped or the exits of the station. */
+export function StopsOnMap({ from, location, onLocate, refreshToken }: Pick<Props, 'from' | 'location' | 'refreshToken'> & {
+  /** Looks for the phone, asking for permission if need be. */
+  onLocate(): Promise<Point | null>;
+}) {
+  const p = usePalette();
+  const [picked, setPicked] = useState<Picked>(null);
   if (!StopMap) return <Note text="The map needs the full app. Expo Go can't show it." />;
   return (
     <View style={styles.fill}>
       <View style={styles.fill}>
-        <StopMap selected={code} onSelect={setCode} />
+        <StopMap picked={picked} onPick={setPicked} me={from ?? null} location={location} onLocate={onLocate} foot={LAP} />
       </View>
-      <View style={styles.picked}>
-        {code ? (
-          <Appear key={code}><StopCard code={code} stop={findStop(stops, code)} refreshToken={refreshToken} /></Appear>
+      <View style={[styles.picked, { backgroundColor: p.bg }]}>
+        {picked === null ? (
+          <Note text="Tap a stop for its buses, or a station for its exits." />
+        ) : 'stop' in picked ? (
+          <Appear key={picked.stop}>
+            <StopCard code={picked.stop} stop={findStop(stops, picked.stop)} refreshToken={refreshToken} />
+          </Appear>
         ) : (
-          <Note text="Zoom in and tap a stop to see its buses." />
+          <Appear key={picked.station}><StationCard name={picked.station} me={from} /></Appear>
         )}
       </View>
     </View>
@@ -97,7 +110,7 @@ const styles = StyleSheet.create({
   heading: { paddingTop: 10 },
   fill: { flex: 1 },
   // As tall with a stop as without, so the map keeps its size.
-  picked: { minHeight: 132, justifyContent: 'center' },
+  picked: { minHeight: 132, marginTop: -LAP, borderTopLeftRadius: LAP, borderTopRightRadius: LAP, justifyContent: 'center' },
   more: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 20 },
   moreText: { fontSize: 17, fontWeight: '600' },
 });

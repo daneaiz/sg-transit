@@ -1,5 +1,8 @@
 export type BusStop = { code: string; name: string; road: string; lat: number; lng: number };
-export type Station = { name: string; lat: number; lng: number };
+/** codes: its number on each line, such as "CC10". None for the Sentosa Express. */
+export type Station = { name: string; lat: number; lng: number; codes: string[] };
+/** code: the letter or number on its sign. */
+export type StationExit = { code: string; lat: number; lng: number };
 export type StopServices = Record<string, string[]>;
 /** One direction of a bus service. km: how far along the route each stop is. */
 export type BusRoute = { stops: string[]; km: number[] };

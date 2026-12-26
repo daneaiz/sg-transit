@@ -1,4 +1,4 @@
-import { islandPadding, locateTarget, networkPairs, oneMapStyle, stopsGeoJSON } from './mapData';
+import { islandPadding, locateTarget, networkPairs, stopsGeoJSON } from './mapData';
 
 const stop = (code: string, lat: number, lng: number) => ({ code, name: `Stop ${code}`, road: 'Road', lat, lng });
 
@@ -28,29 +28,6 @@ describe('stopsGeoJSON', () => {
   it('keeps code as a string incl. leading zero', () => {
     expect(fc.features[0].properties).toEqual({ code: '01012', name: 'Stop 01012' });
     expect(typeof fc.features[0].properties?.code).toBe('string');
-  });
-});
-
-describe('oneMapStyle', () => {
-  const s = oneMapStyle() as any;
-  it('has one raster source with the OneMap tiles', () => {
-    const srcs = Object.values(s.sources) as any[];
-    expect(srcs).toHaveLength(1);
-    expect(srcs[0]).toMatchObject({
-      type: 'raster',
-      tiles: ['https://www.onemap.gov.sg/maps/tiles/Grey/{z}/{x}/{y}.png'],
-      tileSize: 256,
-      minzoom: 10,
-      maxzoom: 19,
-    });
-    expect(srcs[0].attribution).toContain('OneMap');
-    expect(srcs[0].attribution).toContain('Singapore Land Authority');
-  });
-  it('has one raster layer on that source', () => {
-    expect(s.version).toBe(8);
-    expect(s.layers).toHaveLength(1);
-    expect(s.layers[0].type).toBe('raster');
-    expect(s.layers[0].source).toBe(Object.keys(s.sources)[0]);
   });
 });
 
