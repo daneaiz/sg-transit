@@ -291,7 +291,7 @@ export function RideView() {
               />
             </ScrollView>
           ) : (
-            <StopTimeline stops={timelineStops(trip, collection)} color={color} riding={riding} earning={!trip.noPoints} />
+            <StopTimeline stops={timelineStops(trip, collection)} color={color} riding={riding} earning={!trip.noPoints} guess={guess} />
           )}
         </Appear>
       </View>

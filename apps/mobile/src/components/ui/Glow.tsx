@@ -6,7 +6,7 @@ import { Appear } from './Appear';
 export function Glow({ size }: { size: number }) {
   return (
     <Appear from={0} style={styles.glow}>
-      <View style={{ width: size, height: size, borderRadius: size / 2, boxShadow: `0 0 ${size * 0.7}px ${size * 0.25}px ${theme.accent}` }} />
+      <View style={{ width: size, height: size, borderRadius: size / 2, boxShadow: `0 0 ${size * 0.4}px ${size * 0.1}px ${theme.accent}` }} />
     </Appear>
   );
 }

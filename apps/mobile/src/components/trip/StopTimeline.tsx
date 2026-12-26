@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { theme } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import type { TimelineStop } from '../../lib/rideView';
@@ -16,10 +17,12 @@ type Props = {
   riding?: boolean;
   /** The ride earns XP, so its stops light up. */
   earning?: boolean;
+  /** Where the rider is comes from the time, not from location: the next stop blinks grey, like the dot on the map. */
+  guess?: boolean;
 };
 
 /** The current leg's stops: reached ones in yellow and ticked, new ones marked, scrolled to where the rider is. */
-export function StopTimeline({ stops, color, riding = false, earning = true }: Props) {
+export function StopTimeline({ stops, color, riding = false, earning = true, guess = false }: Props) {
   const p = usePalette();
   const scroll = useRef<ScrollViewInstance>(null);
   const rows = useRef<number[]>([]);
@@ -55,6 +58,7 @@ export function StopTimeline({ stops, color, riding = false, earning = true }: P
                     { borderColor: reached || s.current ? p.ink : p.mute, backgroundColor: lit ? theme.accent : p.bg },
                   ]}
                 />
+                {riding && i === current + 1 ? <Blink color={guess ? theme.light.mute : theme.alert} /> : null}
               </Pop>
             </View>
             <Text
@@ -76,8 +80,22 @@ export function StopTimeline({ stops, color, riding = false, earning = true }: P
   );
 }
 
+/** Fills the next stop's dot, on and off at once. Steady with Reduce Motion. */
+function Blink({ color }: { color: string }) {
+  const still = useReducedMotion();
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    if (still) return;
+    const id = setInterval(() => setOn((was) => !was), BLINK_MS);
+    return () => clearInterval(id);
+  }, [still]);
+  return <View style={[styles.blink, { backgroundColor: color, opacity: on || still ? 1 : 0 }]} />;
+}
+
+const BLINK_MS = 600;
 const ROW = 38;
 const DOT = 15;
+const EDGE = 3;
 
 const styles = StyleSheet.create({
   list: { flex: 1 },
@@ -86,7 +104,10 @@ const styles = StyleSheet.create({
   rail: { width: 16, height: ROW, alignItems: 'center', justifyContent: 'center' },
   above: { position: 'absolute', top: 0, height: ROW / 2, width: 3 },
   below: { position: 'absolute', bottom: 0, height: ROW / 2, width: 3 },
-  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 3 },
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: EDGE },
+  blink: {
+    position: 'absolute', left: EDGE, top: EDGE, width: DOT - EDGE * 2, height: DOT - EDGE * 2, borderRadius: DOT / 2 - EDGE,
+  },
   name: { flex: 1, fontSize: 17 },
   lit: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   label: { fontSize: 15, fontWeight: '500', fontVariant: ['tabular-nums'] },
