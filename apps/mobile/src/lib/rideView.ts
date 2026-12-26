@@ -8,7 +8,7 @@ import type { LocationState } from './tripLocation';
 // What the riding and result screens show, worked out from the trip. Pure, so it can be tested without a phone.
 
 export type RideSummary = {
-  nextLabel: string; nextName: string; kmSoFar: number; pointsSoFar: number;
+  nextLabel: string; nextName: string; pointsSoFar: number;
   boardText: string | null; boardEnabled: boolean;
 };
 
@@ -35,9 +35,6 @@ export function rideSummary(t: ActiveTrip, c: Collection, boardingReady: boolean
     nextName = leg.stops[Math.min(s.reached + 1, leg.stops.length - 1)].name;
   }
 
-  const km = t.plan.legs.reduce(
-    (sum, l, i) => sum + (isVehicle(l) && t.legs[i].status !== 'waiting' ? l.stops[t.legs[i].reached].km : 0), 0);
-
   let points = 0;
   if (!t.noPoints) {
     points = t.legs.reduce((sum, l) => sum + (l.award?.points ?? 0), 0);
@@ -50,7 +47,7 @@ export function rideSummary(t: ActiveTrip, c: Collection, boardingReady: boolean
 
   const boardText = !waiting ? null : leg.mode === 'bus' ? `I've boarded bus ${leg.service}` : "I've boarded the train";
   return {
-    nextLabel, nextName, kmSoFar: Math.round(km * 10) / 10, pointsSoFar: points,
+    nextLabel, nextName, pointsSoFar: points,
     boardText, boardEnabled: boardText !== null && boardingReady,
   };
 }
@@ -238,6 +235,11 @@ export function passedLines(t: ActiveTrip, km: number): Point[][] {
     return line.length > 1 ? [line] : [];
   });
 }
+
+/** How far the trip has ridden: whole legs, then the current one up to km. Walks do not count. */
+export const kmRidden = (t: ActiveTrip, km: number): number =>
+  t.plan.legs.slice(0, t.leg + 1).reduce((sum, leg, i) =>
+    sum + (!isVehicle(leg) || t.legs[i].status === 'waiting' ? 0 : i < t.leg ? leg.stops[t.legs[i].reached].km : km), 0);
 
 /** The stops lit so far. A leg ridden without location lights none. */
 export function tripLit(t: ActiveTrip): Point[] {

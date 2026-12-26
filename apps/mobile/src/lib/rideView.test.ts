@@ -4,7 +4,7 @@ import {
 } from '@transport/shared';
 import { findingStop, resultHeadline,
   advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, fitCamera, followBearing, tripBounds, noFixFallback,
-  noXpNote, passedLines, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
+  noXpNote, passedLines, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
 
 // Stops 1 km apart heading north from (1.30, 103.80).
@@ -65,9 +65,15 @@ describe('rideSummary', () => {
     t = run(t, { type: 'board', at: T0 + 120_000, evidence: 'moving' }, { type: 'devAdvance' });
     const s = rideSummary(t, emptyCollection(), false);
     expect(s.pointsSoFar).toBe(54 + 55);
-    expect(s.kmSoFar).toBe(4);
+    // To where the train is now, past the station: 3 km by bus, 1.4 by train.
+    expect(kmRidden(t, 1.4)).toBeCloseTo(4.4);
     expect(s.nextLabel).toBe('Next station');
     expect(s.nextName).toBe('Kembangan');
+  });
+
+  it('has ridden nothing while walking or waiting', () => {
+    expect(kmRidden(start(), 0)).toBe(0);
+    expect(kmRidden(start(emptyCollection(), walk, bus), 0.5)).toBe(0);
   });
 
   it('does not count again stops the collection already has', () => {

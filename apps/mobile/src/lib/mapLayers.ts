@@ -7,7 +7,8 @@ type Stops = [zoom: number, value: number][];
 const byZoom = (...stops: Stops) => ['interpolate', ['linear'], ['zoom'], ...stops.flat()] as unknown as number;
 
 const round = { lineCap: 'round', lineJoin: 'round' } as const;
-const light = { circleColor: theme.accent, circleBlur: 1, circleOpacity: 0.75 } as const;
+// Lies on the ground, so it flattens as the map tilts.
+const light = { circleColor: theme.accent, circleBlur: 1, circleOpacity: 0.75, circlePitchAlignment: 'map' } as const;
 
 export const lineLook = (m: MapColors) => ({
   /** Our bus lines, straight from stop to stop, until the real streets come in. */

@@ -21,32 +21,44 @@ type Props = {
   guess?: boolean;
 };
 
-/** The current leg's stops: reached ones in yellow and ticked, new ones marked, scrolled to where the rider is. */
-export function StopTimeline({ stops, color, riding = false, earning = true, guess = false }: Props) {
-  const p = usePalette();
+/** The current leg's stops, scrolled to where the rider is. */
+export function StopTimeline(props: Props) {
   const scroll = useRef<ScrollViewInstance>(null);
-  const rows = useRef<number[]>([]);
-  const current = stops.findIndex((s) => s.current);
+  const current = props.stops.findIndex((s) => s.current);
+  const y = Math.max(current - 1, 0) * ROW;
+  const laidOut = useRef(false);
 
   useEffect(() => {
-    const y = rows.current[current];
-    if (y !== undefined) scroll.current?.scrollTo({ y: Math.max(y - ROW, 0), animated: true });
-  }, [current]);
+    if (laidOut.current) scroll.current?.scrollTo({ y, animated: true });
+  }, [y]);
 
   return (
-    <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.content}>
+    <ScrollView
+      ref={scroll}
+      style={styles.list}
+      contentContainerStyle={styles.content}
+      onContentSizeChange={() => {
+        laidOut.current = true;
+        scroll.current?.scrollTo({ y, animated: false });
+      }}
+    >
+      <StopRows {...props} />
+    </ScrollView>
+  );
+}
+
+/** Reached stops in yellow and ticked, new ones marked, the next one blinking. Each is ROW high. */
+export function StopRows({ stops, color, riding = false, earning = true, guess = false }: Props) {
+  const p = usePalette();
+  const current = stops.findIndex((s) => s.current);
+  return (
+    <>
       {stops.map((s, i) => {
         const reached = riding && (s.passed || s.current);
         const lit = reached && earning;
+        const next = riding && i === current + 1;
         return (
-          <View
-            key={i}
-            style={styles.row}
-            onLayout={(e) => {
-              rows.current[i] = e.nativeEvent.layout.y;
-              if (i === current) scroll.current?.scrollTo({ y: Math.max(e.nativeEvent.layout.y - ROW, 0) });
-            }}
-          >
+          <View key={i} style={styles.row}>
             <View style={styles.rail}>
               {i > 0 ? <View style={[styles.above, { backgroundColor: reached ? color : p.line }]} /> : null}
               {i < stops.length - 1 ? <View style={[styles.below, { backgroundColor: riding && s.passed ? color : p.line }]} /> : null}
@@ -55,10 +67,10 @@ export function StopTimeline({ stops, color, riding = false, earning = true, gue
                 <View
                   style={[
                     styles.dot,
-                    { borderColor: reached || s.current ? p.ink : p.mute, backgroundColor: lit ? theme.accent : p.bg },
+                    { borderColor: next && !guess ? theme.alertDeep : reached || s.current ? p.ink : p.mute, backgroundColor: lit ? theme.accent : p.bg },
                   ]}
                 />
-                {riding && i === current + 1 ? <Blink color={guess ? theme.light.mute : theme.alert} /> : null}
+                {next ? <Blink color={guess ? theme.light.mute : theme.alert} /> : null}
               </Pop>
             </View>
             <Text
@@ -76,7 +88,7 @@ export function StopTimeline({ stops, color, riding = false, earning = true, gue
           </View>
         );
       })}
-    </ScrollView>
+    </>
   );
 }
 
@@ -93,7 +105,7 @@ function Blink({ color }: { color: string }) {
 }
 
 const BLINK_MS = 600;
-const ROW = 38;
+export const ROW = 38;
 const DOT = 15;
 const EDGE = 3;
 

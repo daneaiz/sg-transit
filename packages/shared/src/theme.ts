@@ -29,6 +29,8 @@ export const theme = {
   accentDeep: "#c98a10",
   /** The rider, the destination, and service disruptions. */
   alert: "#e14535",
+  /** The edge of the next stop, which blinks red. */
+  alertDeep: "#9e2a1f",
   /** A bus that is arriving. Too faint for text on white: use it as a fill with onArriving text. */
   arriving: "#5fc756",
   onArriving: "#14231a",

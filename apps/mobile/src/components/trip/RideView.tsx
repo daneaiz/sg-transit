@@ -17,9 +17,10 @@ import { useSampleLocation } from '../../hooks/useSampleLocation';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, findingStop, followBearing, guessing, guessKm, guessNote, passedLines, rideButtons, rideSummary,
+  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, passedLines, rideButtons, rideSummary,
   timelineStops, tripLit, walkOver, wayNotice,
 } from '../../lib/rideView';
+import { DRAWER, firstShown } from '../../lib/stopDrawer';
 import { timesGrey } from '../../lib/stopView';
 import { legLabel } from '../../lib/tripPlanner';
 import { NoticeBanner } from '../NoticeBanner';
@@ -36,7 +37,8 @@ import { BoardButton } from './BoardButton';
 import { LocationBanner } from './LocationBanner';
 import { OtherBuses } from './OtherBuses';
 import { JourneyTimeline } from './JourneyTimeline';
-import { StopTimeline } from './StopTimeline';
+import { DrawerFade, StopDrawer } from './StopDrawer';
+import { ROW, StopRows, StopTimeline } from './StopTimeline';
 import { Toast } from './Toast';
 import { TripNotice } from './TripNotice';
 import type { TripMapLabel, TripMapProps } from './TripMap';
@@ -73,6 +75,8 @@ export function RideView() {
   // The drawer of other stops and buses, over everything here. It rises to where the header ends.
   const [buses, setBuses] = useState<'closed' | 'open' | 'closing'>('closed');
   const [headerEnd, setHeaderEnd] = useState(0);
+  /** The height of the map and the drawer of stops over it. */
+  const [room, setRoom] = useState(0);
   const [wasUrgent, setWasUrgent] = useState(false);
   // The boarding gate for the leg it was started on (the waiting vehicle leg, or the one after the walk under way);
   // a new leg starts it afresh.
@@ -209,6 +213,17 @@ export function RideView() {
   if (legEnd) addLabel('leg-end', legEnd.name, legEnd);
   if (tripEnd) addLabel('trip-end', trip.to, tripEnd);
 
+  // A walk has no stops of its own: what comes after it says more.
+  const stops = leg.mode === 'walk' ? [] : timelineStops(trip, collection);
+  const timeline = { stops, color, riding, earning: !trip.noPoints, guess };
+  const ahead = leg.mode === 'walk' ? (
+    <JourneyTimeline
+      legs={trip.plan.legs.slice(trip.leg)}
+      from={trip.leg === 0 ? 'Start' : leg.stops[0].name}
+      to={trip.to}
+    />
+  ) : <StopRows {...timeline} />;
+
   return (
     <View style={[styles.fill, { backgroundColor: p.bg, paddingTop: insets.top }]}>
       <View
@@ -265,38 +280,36 @@ export function RideView() {
         <Toast toast={lastToast} onGone={clearToast} />
       </View>
       {TripMap ? (
-        <View style={styles.map}>
-          <TripMap
-            plan={trip.plan}
-            legIndex={trip.leg}
-            marker={marker}
-            bearing={followBearing(leg, km, fix, now)}
-            passed={passed}
-            lit={lit}
-            labels={labels}
-            note={guess ? guessNote(state) : null}
-          />
+        <View style={styles.stage} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+          <View style={styles.map}>
+            <TripMap
+              plan={trip.plan}
+              legIndex={trip.leg}
+              marker={marker}
+              bearing={followBearing(leg, km, fix, now)}
+              passed={passed}
+              lit={lit}
+              labels={labels}
+              note={guess ? guessNote(state) : null}
+              km={kmRidden(trip, km)}
+              foot={DRAWER.radius}
+            />
+          </View>
+          <StopDrawer key={trip.leg} room={room} from={firstShown(stops.findIndex((s) => s.current), stops.length) * ROW}>
+            <Appear from={0} style={leg.mode === 'walk' ? styles.journeyInDrawer : styles.stops}>{ahead}</Appear>
+          </StopDrawer>
+          <DrawerFade />
         </View>
-      ) : guess ? (
-        <Text style={[styles.note, { color: p.mute, backgroundColor: p.panel }]}>{guessNote(state)}</Text>
-      ) : null}
-
-      <View style={TripMap ? styles.timelineWithMap : styles.fill}>
-        <Appear key={trip.leg} from={0} style={styles.fill}>
-          {leg.mode === 'walk' ? (
-            // A walk has no stops of its own: what comes after it says more.
-            <ScrollView style={styles.fill} contentContainerStyle={styles.journey}>
-              <JourneyTimeline
-                legs={trip.plan.legs.slice(trip.leg)}
-                from={trip.leg === 0 ? 'Start' : leg.stops[0].name}
-                to={trip.to}
-              />
-            </ScrollView>
-          ) : (
-            <StopTimeline stops={timelineStops(trip, collection)} color={color} riding={riding} earning={!trip.noPoints} guess={guess} />
-          )}
-        </Appear>
-      </View>
+      ) : (
+        <>
+          {guess ? <Text style={[styles.note, { color: p.mute, backgroundColor: p.panel }]}>{guessNote(state)}</Text> : null}
+          <Appear key={trip.leg} from={0} style={styles.fill}>
+            {leg.mode === 'walk'
+              ? <ScrollView style={styles.fill} contentContainerStyle={styles.journey}>{ahead}</ScrollView>
+              : <StopTimeline {...timeline} />}
+          </Appear>
+        </>
+      )}
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + 10 }]}>
         {sample ? null : <LocationBanner state={boardGate.noFixes ? 'denied' : state} onAllow={location.request} />}
@@ -398,9 +411,13 @@ const styles = StyleSheet.create({
   },
   menuItem: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 16 },
   menuText: { fontSize: 16, fontWeight: '600' },
-  map: { flex: 3 },
+  // The closed drawer goes on below it.
+  stage: { flex: 1, overflow: 'hidden' },
+  // Reaches behind the drawer's round corners.
+  map: { position: 'absolute', left: 0, right: 0, top: 0, bottom: DRAWER.closed - DRAWER.radius },
   note: { paddingHorizontal: 20, paddingVertical: 12, fontSize: 15, lineHeight: 20 },
-  timelineWithMap: { flex: 2 },
+  stops: { paddingHorizontal: 20 },
+  journeyInDrawer: { paddingHorizontal: 20, paddingTop: 6 },
   journey: { paddingHorizontal: 20, paddingVertical: 14 },
   actions: { paddingHorizontal: 20, paddingTop: 10 },
   hint: { marginTop: 8, textAlign: 'center', fontSize: 15 },
