@@ -34,10 +34,12 @@ export function StatsPanel({ onSettings }: { /** Opens the settings, from a gear
 
   return (
     <FlatList
+      // The gear is taller than the title, and the list would cut its top off.
+      style={styles.list}
       data={c.trips}
       keyExtractor={(t, i) => `${t.at}-${i}`}
       renderItem={({ item }) => <TripRow trip={item} />}
-      contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 + insets.bottom }}
+      contentContainerStyle={{ paddingTop: OVER, paddingHorizontal: 20, paddingBottom: 24 + insets.bottom }}
       ListHeaderComponent={
         <View>
           {onSettings ? (
@@ -115,10 +117,14 @@ function TripRow({ trip }: { trip: TripLogEntry }) {
   );
 }
 
+/** How far the gear reaches above the title. */
+const OVER = 3;
+
 const styles = StyleSheet.create({
+  list: { marginTop: -OVER },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
   title: { fontSize: 32, lineHeight: 38, fontWeight: '700' },
-  gear: { width: 44, height: 44, marginVertical: -3, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  gear: { width: 44, height: 44, marginVertical: -OVER, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   edit: {
     position: 'absolute', right: -4, bottom: -2, width: 28, height: 28, alignItems: 'center', justifyContent: 'center',

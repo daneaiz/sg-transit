@@ -9,6 +9,7 @@ import { MOVE_MS, SETTLE } from '../../lib/motion';
 import { TILT } from '../../lib/stickers';
 import { Drawer } from '../ui/Drawer';
 import { Press } from '../ui/Press';
+import { Sparkles, type Spark } from '../ui/Sparkles';
 import { Text } from '../ui/Text';
 import { Sticker } from './Sticker';
 
@@ -19,6 +20,18 @@ const LAND_WAIT_MS = 120;
 const LAND_MS = 560;
 /** Between one landing and the next. */
 const TURN_MS = 260;
+/** How long a sticker stays lit once it has landed, and then takes to go out. */
+const LIT_MS = 2000;
+const FADE_MS = 500;
+
+// Darker than the yellow of the glow, to show on a white page.
+const SPARKS: Spark[] = [
+  { x: -46, y: -28, size: 18, color: '#e9ae00', turn: 0 },
+  { x: 44, y: -40, size: 14, color: '#f2be0a', turn: 0.3 },
+  { x: 52, y: 14, size: 18, color: '#e9ae00', turn: 0.55 },
+  { x: -49, y: 20, size: 13, color: '#f2be0a', turn: 0.75 },
+  { x: 0, y: -54, size: 12, color: '#e9ae00', turn: 0.15 },
+];
 
 const leaning = (id: string) => ({ transform: [{ rotate: `${TILT[id]}deg` }] });
 
@@ -67,44 +80,50 @@ export function BadgeGrid({ collection: c, onOpen, landing, onPlaced }: {
   );
 }
 
-/** A sticker coming down into its place, big at first, and lighting up once there. With Reduce Motion on it only fades in. */
+/** A sticker coming down into its place, big at first, and lighting up for a moment once there. With Reduce Motion on it only fades in. */
 function Landing({ id, level, turn, spot }: { id: string; level: number; turn: number; /** Its number in the grid, from 0. */ spot: number }) {
   const still = useReducedMotion();
   const [down] = useState(() => new Animated.Value(0));
   const [lit] = useState(() => new Animated.Value(0));
+  const [out] = useState(() => new Animated.Value(1));
+  const [over, setOver] = useState(false);
   useEffect(() => {
     const wait = LAND_WAIT_MS + turn * TURN_MS;
     const land = still ? MOVE_MS : LAND_MS;
     const run = Animated.parallel([
       Animated.timing(down, { toValue: 1, delay: wait, duration: land, easing: still ? SETTLE : Easing.inOut(Easing.cubic), useNativeDriver: true }),
       Animated.timing(lit, { toValue: 1, delay: wait + land - 60, duration: MOVE_MS, easing: SETTLE, useNativeDriver: true }),
+      Animated.timing(out, { toValue: 0, delay: wait + land + LIT_MS, duration: FADE_MS, useNativeDriver: true }),
     ]);
-    run.start();
+    run.start(({ finished }) => {
+      if (finished) setOver(true);
+    });
     const landed = setTimeout(tick, wait + land - 40);
     return () => {
       run.stop();
       clearTimeout(landed);
     };
-  }, [down, lit, still, turn]);
+  }, [down, lit, out, still, turn]);
 
   // It comes from about the middle of the screen, where the pack left it.
   const fromX = (1 - (spot % COLUMNS)) * 115;
   const fromY = (2 - Math.floor(spot / COLUMNS)) * 105;
-  const over = (outputRange: number[], inputRange = [0, 1]) => down.interpolate({ inputRange, outputRange });
+  const falling = (outputRange: number[], inputRange = [0, 1]) => down.interpolate({ inputRange, outputRange });
   return (
     <View style={styles.place}>
-      <Animated.View style={[styles.glow, { opacity: lit, transform: [{ scale: still ? 1 : lit.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
+      {over ? null : <Animated.View style={[styles.glow, { opacity: Animated.multiply(lit, out), transform: [{ scale: still ? 1 : lit.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}>
         <View style={[styles.ring, styles.outer]} />
         <View style={[styles.ring, styles.inner]} />
-      </Animated.View>
+        <Sparkles sparks={SPARKS} />
+      </Animated.View>}
       <Animated.View
         style={{
           // The first carries straight on from the pack; the others come in from nothing.
-          opacity: turn === 0 && !still ? 1 : over([0, 1, 1], [0, 0.25, 1]),
+          opacity: turn === 0 && !still ? 1 : falling([0, 1, 1], [0, 0.25, 1]),
           transform: still ? leaning(id).transform : [
-            { translateX: over([fromX, 0]) },
-            { translateY: over([fromY, 0]) },
-            { scale: over([2.6, 0.88, 1], [0, 0.85, 1]) },
+            { translateX: falling([fromX, 0]) },
+            { translateY: falling([fromY, 0]) },
+            { scale: falling([2.6, 0.88, 1], [0, 0.85, 1]) },
             { rotate: down.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', `${TILT[id]}deg`] }) },
           ],
         }}

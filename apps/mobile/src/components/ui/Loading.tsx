@@ -11,13 +11,15 @@ import { Text } from './Text';
 const WAIT_MS = 250;
 
 /** Goes from 0 to 1 over and over. */
-function useLoop(duration: number): Animated.Value {
+/** From 0 to 1 over and over, while on. */
+export function useLoop(duration: number, on = true): Animated.Value {
   const [at] = useState(() => new Animated.Value(0));
   useEffect(() => {
+    if (!on) return;
     const run = Animated.loop(Animated.timing(at, { toValue: 1, duration, easing: Easing.linear, useNativeDriver: true }));
     run.start();
     return () => run.stop();
-  }, [at, duration]);
+  }, [at, duration, on]);
   return at;
 }
 

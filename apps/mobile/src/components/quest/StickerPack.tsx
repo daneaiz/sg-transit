@@ -10,6 +10,7 @@ import { MOVE_MS, QUICK_MS, SETTLE } from '../../lib/motion';
 import { Sticker } from '../trip/Sticker';
 import { Appear } from '../ui/Appear';
 import { Press } from '../ui/Press';
+import { Sparkles, type Spark } from '../ui/Sparkles';
 import { Text } from '../ui/Text';
 import { Confetti } from './Confetti';
 
@@ -97,7 +98,7 @@ export function StickerPack({ stickers: given, replay, onDone }: Props) {
       {phase === 'closed' || still ? null : (
         <View pointerEvents="none" style={styles.middle}>
           {/* From the mouth of the pack, then from behind each later sticker. */}
-          <View style={index === 0 && styles.mouth}><Confetti key={index} wait={index === 0 ? 100 : 0} /></View>
+          <View style={index === 0 && styles.mouth}><Confetti key={index} around wait={index === 0 ? 100 : 0} /></View>
         </View>
       )}
       {/* The words go while the pack is torn, and come back about the sticker. */}
@@ -256,7 +257,18 @@ function Prize({ sticker, phase, packed, label, onPress }: {
 
 const RINGS = [{ radius: 185, opacity: 0.08 }, { radius: 155, opacity: 0.1 }, { radius: 125, opacity: 0.14 }];
 
-/** Soft rings of light behind the sticker. */
+const PALE = theme.accentPale;
+const SPARKS: Spark[] = [
+  { x: -115, y: -90, size: 34, color: '#ffffff', turn: 0 },
+  { x: 119, y: -118, size: 26, color: PALE, turn: 0.3 },
+  { x: 135, y: 42, size: 36, color: '#ffffff', turn: 0.55 },
+  { x: -129, y: 46, size: 22, color: PALE, turn: 0.75 },
+  { x: -75, y: 130, size: 26, color: '#ffffff', turn: 0.4 },
+  { x: 73, y: 138, size: 18, color: PALE, turn: 0.15 },
+  { x: 1, y: -140, size: 18, color: '#ffffff', turn: 0.65 },
+];
+
+/** Soft rings of light behind the sticker, and stars twinkling around it. */
 function Halo() {
   const still = useReducedMotion();
   const [at] = useState(() => new Animated.Value(0));
@@ -277,6 +289,7 @@ function Halo() {
           }}
         />
       ))}
+      <Sparkles sparks={SPARKS} />
     </Animated.View>
   );
 }

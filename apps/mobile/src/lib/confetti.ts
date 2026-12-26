@@ -13,6 +13,39 @@ export const STEPS = Array.from({ length: 13 }, (_, i) => i / 12);
 /** Fast at first, then held back by the air. */
 const thrown = (t: number) => (1 - Math.exp(-5 * t)) / (1 - Math.exp(-5));
 
+/** Turns and looks, the same for every burst. */
+function look(i: number, colors: readonly string[], random: () => number) {
+  const between = (from: number, to: number) => from + (to - from) * random();
+  const long = random() < 0.6;
+  return {
+    spin: between(-360, 360),
+    tumble: between(360, 1080),
+    width: long ? 7 : 9,
+    height: long ? 13 : 9,
+    color: colors[i % colors.length],
+  };
+}
+
+/** Steps around by this share of a turn never line up, so pieces fill a circle without bunching. */
+const GOLDEN = 0.618034;
+
+/** A burst out of one point, as far on every side, that then flutters down. reach: how far the farthest pieces fly. */
+export function burstAround(count: number, reach: number, colors: readonly string[], random: () => number = Math.random): Piece[] {
+  const between = (from: number, to: number) => from + (to - from) * random();
+  return Array.from({ length: count }, (_, i) => {
+    const angle = ((i + between(-0.3, 0.3)) / count) * Math.PI * 2;
+    const far = reach * (0.35 + 0.65 * ((i * GOLDEN) % 1));
+    const fall = between(300, 520);
+    const sway = between(4, 12);
+    const phase = between(0, Math.PI * 2);
+    return {
+      x: STEPS.map((t) => far * Math.cos(angle) * thrown(t) + sway * t * Math.sin(phase + t * 9)),
+      y: STEPS.map((t) => far * Math.sin(angle) * thrown(t) + fall * t * t),
+      ...look(i, colors, random),
+    };
+  });
+}
+
 /** A burst thrown up and out of a card this wide, that then flutters down. random: from 0 up to 1. */
 export function burst(count: number, cardWidth: number, colors: readonly string[], random: () => number = Math.random): Piece[] {
   const between = (from: number, to: number) => from + (to - from) * random();
@@ -25,15 +58,10 @@ export function burst(count: number, cardWidth: number, colors: readonly string[
     const fall = between(300, 620);
     const sway = between(4, 12);
     const phase = between(0, Math.PI * 2);
-    const long = random() < 0.6;
     return {
       x: STEPS.map((t) => start + out * thrown(t) + sway * t * Math.sin(phase + t * 9)),
       y: STEPS.map((t) => fall * t * t - up * thrown(t)),
-      spin: between(-360, 360),
-      tumble: between(360, 1080),
-      width: long ? 7 : 9,
-      height: long ? 13 : 9,
-      color: colors[i % colors.length],
+      ...look(i, colors, random),
     };
   });
 }
