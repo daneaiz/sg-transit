@@ -55,7 +55,7 @@ export function SavedTrips({ onPlan, say }: { onPlan(going?: Going): void; say(t
       />
       {items.length === 0 ? (
         <View style={styles.empty}>
-          <Note boxed title="No trips saved yet" text="Find a trip, tap its bookmark and pick a day. Future you says thanks." />
+          <Note boxed title="No trips saved yet" text="Find a trip, tap “Save for later” and pick a day. Future you says thanks." />
         </View>
       ) : null}
       <AddButton label="Plan a trip" onPress={() => onPlan()} />

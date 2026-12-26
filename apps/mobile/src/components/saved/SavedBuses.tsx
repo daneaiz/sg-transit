@@ -8,12 +8,13 @@ import { savedBuses, useSavedList } from '../../hooks/useSaved';
 import { openRide } from '../../lib/openRide';
 import { busKey, whereToCatch, type SavedBus } from '../../lib/savedThings';
 import { timesGrey } from '../../lib/stopView';
+import { Appear } from '../ui/Appear';
 import { LoadingDots } from '../ui/Loading';
-import { Note } from '../ui/Note';
 import { Plate } from '../ui/Plate';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 import { Time } from '../ui/Time';
+import { BusSteps, HowToSaveBus } from './BusSteps';
 
 /** The saved buses, each with its next time at the stop closest to the rider. */
 export function SavedBuses({ from, refreshToken }: { from: Point | null; refreshToken: number }) {
@@ -22,9 +23,11 @@ export function SavedBuses({ from, refreshToken }: { from: Point | null; refresh
   if (!ready) return null;
   if (items.length === 0) {
     return (
-      <View style={styles.empty}>
-        <Note boxed title="No buses saved yet" text="Got a favourite? Tap “Ride this bus” at any stop, then the bookmark, and it parks here." />
-      </View>
+      <Appear style={[styles.empty, { borderColor: p.line }]}>
+        <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>No buses saved yet</Text>
+        <Text style={[styles.text, { color: p.mute }]}>Got a favourite? Three taps and it parks here.</Text>
+        <BusSteps />
+      </Appear>
     );
   }
   return (
@@ -33,6 +36,7 @@ export function SavedBuses({ from, refreshToken }: { from: Point | null; refresh
       <Text style={[styles.foot, { color: p.mute }]}>
         {from ? 'Times are for the stop closest to you.' : 'Times are for the stop where you saved each bus.'}
       </Text>
+      <HowToSaveBus />
     </View>
   );
 }
@@ -73,7 +77,9 @@ function Bus({ bus, from, refreshToken }: { bus: SavedBus; from: Point | null; r
 }
 
 const styles = StyleSheet.create({
-  empty: { marginTop: 20 },
+  empty: { margin: 20, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 14, borderWidth: 1, borderRadius: 10 },
+  title: { fontSize: 20, fontWeight: '700' },
+  text: { marginTop: 4, marginBottom: 10, fontSize: 16, lineHeight: 22 },
   side: { paddingHorizontal: 20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 70, paddingVertical: 12, borderBottomWidth: 1 },
   plate: { minWidth: 58, alignItems: 'flex-start' },
