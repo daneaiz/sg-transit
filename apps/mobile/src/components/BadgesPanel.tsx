@@ -5,7 +5,7 @@ import { usePalette } from '../hooks/usePalette';
 import { useQuest } from '../hooks/useQuest';
 import { stickerCount, type EarnedSticker } from '../lib/badges';
 import { BadgeDrawer, BadgeGrid } from './trip/BadgeGrid';
-import { Note } from './ui/Note';
+import { LoadingNote } from './ui/Loading';
 import { Text } from './ui/Text';
 
 /** How far down the screen a row must be before it is scrolled up to, and where it is scrolled to. */
@@ -29,7 +29,7 @@ export function BadgesPanel({ landing }: { /** Stickers just out of the pack, to
     if (y > 0) page.current?.scrollTo({ y, animated: false });
   };
   // Empty outlines before the saved collection has loaded would look like it was lost.
-  if (!ready) return <Note text="Loading your stickers…" />;
+  if (!ready) return <LoadingNote text="Loading your stickers" />;
 
   const { held, all } = stickerCount(c);
   return (

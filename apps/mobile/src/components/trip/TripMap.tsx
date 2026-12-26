@@ -141,7 +141,7 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, map }: Tr
         <Rider at={marker} />
       </Map>
 
-      <MapVeil ready={ready} ground={colors.ground} />
+      <MapVeil ready={ready} colors={colors} />
       <View style={styles.controls}>
         <MapButtons palette={p}>
           <MapButton label={mode === 'follow' ? 'Show the whole leg' : 'Follow me'} onPress={toggle}>

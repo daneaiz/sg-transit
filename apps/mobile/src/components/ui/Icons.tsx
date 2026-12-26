@@ -27,6 +27,26 @@ export function BusIcon({ size = 22, color }: Drawn) {
   );
 }
 
+/** A bus stop's sign: a pole with a small board on it. */
+export function StopSignIcon({ size = 22, color }: Drawn) {
+  const u = size / 24;
+  const w = Math.max(2, 2 * u);
+  const bar = { position: 'absolute' as const, height: w, borderRadius: w / 2, backgroundColor: color };
+  return (
+    <View style={{ width: size, height: size }}>
+      <View
+        style={[styles.abs, {
+          left: 6.5 * u, top: 4 * u, width: 13 * u, height: 9.5 * u, borderWidth: w, borderColor: color,
+          borderTopRightRadius: 2.5 * u, borderBottomRightRadius: 2.5 * u,
+        }]}
+      />
+      <View style={[styles.abs, { left: 6.5 * u, top: 0.8 * u, width: w, height: 22 * u, borderRadius: w / 2, backgroundColor: color }]} />
+      <View style={[bar, { left: 10.8 * u, top: 8.75 * u - w / 2, width: 4.8 * u }]} />
+      <View style={[bar, { left: 3.5 * u, top: 23 * u - w, width: 6 * u + w }]} />
+    </View>
+  );
+}
+
 /** The front of a train, on its rails. */
 export function TrainIcon({ size = 22, color }: Drawn) {
   const u = size / 24;

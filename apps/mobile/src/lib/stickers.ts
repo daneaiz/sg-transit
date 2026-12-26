@@ -3,6 +3,12 @@ import type { ImageSourcePropType } from 'react-native';
 /** Each badge's pictures. empty: its outline, for a level not earned yet. levels: lowest first. */
 type Pictures = { empty: { light: ImageSourcePropType; dark: ImageSourcePropType }; levels: ImageSourcePropType[] };
 
+/** How far each sticker leans once stuck in the book, in degrees, as if by hand. Always the same, so none moves about. */
+export const TILT: Record<string, number> = {
+  first: -3, regular: 2.5, explore: 3.5, buff: -2, line: -3.5, both: 2.5, km50: 3, haul: -2.5, quick: 4, free: -3,
+  early: 3, owl: -3.5, rain: 2.5, fly: -2.5, tree: 3.5,
+};
+
 // Metro needs each path written out.
 /* eslint-disable @typescript-eslint/no-require-imports */
 export const STICKERS: Record<string, Pictures> = {

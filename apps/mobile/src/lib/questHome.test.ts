@@ -67,7 +67,7 @@ describe('sideQuestNotes', () => {
   });
   it('counts, looks and asks for location as before', () => {
     expect(sideQuestNotes({ ...base, count: 8 }).side).toBe('8 nearby');
-    expect(sideQuestNotes({ ...base, looking: true, located: false }).side).toBe('Looking…');
+    expect(sideQuestNotes({ ...base, looking: true, located: false }).side).toBe('Looking');
     expect(sideQuestNotes({ ...base, located: false }).side).toBe('Needs location');
   });
 });

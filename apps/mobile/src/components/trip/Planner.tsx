@@ -17,7 +17,8 @@ import { NoticeBanner } from '../NoticeBanner';
 import { Appear, Reveal } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { Fold } from '../ui/Fold';
-import { BusIcon, Icon } from '../ui/Icons';
+import { BusIcon, Icon, StopSignIcon } from '../ui/Icons';
+import { LoadingDots, LoadingLine, LoadingNote } from '../ui/Loading';
 import { Note } from '../ui/Note';
 import { Press } from '../ui/Press';
 import { PulseDot } from '../ui/PulseDot';
@@ -181,7 +182,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
         </Note>
       );
     }
-    if (search.status !== 'done') return search.status === 'searching' ? <Note text="Finding trips…" /> : null;
+    if (search.status !== 'done') return search.status === 'searching' ? <LoadingNote text="Finding trips" /> : null;
     if (search.plans.length === 0) return <Note boxed title="No trips found" text="That one's got us stumped 🤔 Try a nearby place." />;
     return (
       <View style={styles.cards}>
@@ -230,7 +231,8 @@ export function Planner({ collection, onStart, onClose }: Props) {
               <Field label="Where from?" placeholder="Stop name, number or place" value={fromQuery} onChange={setFromQuery} autoFocus={changingStart} />
             ) : (
               <Start
-                name={start ? placeName(start) : device ? 'Your location' : 'Finding your location…'}
+                name={start ? placeName(start) : device ? 'Your location' : 'Finding your location'}
+                finding={!start && !device}
                 detail={start || !device ? null : state === 'imprecise' ? 'Not exact: Precise Location is off' : address}
                 stop={nearStop}
                 onChange={() => setChangingStart(true)}
@@ -296,8 +298,8 @@ function WayArrow({ length, top }: { length: number; top: number }) {
 }
 
 /** Where the trip starts, with the bus stop closest to it when that is the phone's position. A tap changes it. */
-function Start({ name, detail, stop, onChange }: {
-  name: string; detail: string | null; stop: (BusStop & { km: number }) | null; onChange(): void;
+function Start({ name, finding, detail, stop, onChange }: {
+  name: string; /** The phone's position is not known yet. */ finding: boolean; detail: string | null; stop: (BusStop & { km: number }) | null; onChange(): void;
 }) {
   const p = usePalette();
   return (
@@ -308,12 +310,15 @@ function Start({ name, detail, stop, onChange }: {
       style={styles.picked}
     >
       <View style={styles.here}>
-        <Text style={[styles.lineText, { color: p.ink }]} numberOfLines={1}>{name}</Text>
+        <View style={styles.hereName}>
+          <Text style={[styles.lineText, styles.hereText, { color: p.ink }]} numberOfLines={1}>{name}</Text>
+          {finding ? <LoadingDots /> : null}
+        </View>
         <Fold>{detail ? <Text style={{ color: p.mute, fontSize: 15 }} numberOfLines={1}>{detail}</Text> : null}</Fold>
         <Fold>
           {stop ? (
             <View style={styles.hereStop}>
-              <BusIcon size={18} color={p.ink} />
+              <StopSignIcon size={18} color={p.ink} />
               <Text style={[styles.hereStopName, { color: p.ink }]} numberOfLines={1}>{stop.name}</Text>
               <Text style={{ color: p.mute, fontSize: 15 }}>{formatKm(stop.km)}</Text>
             </View>
@@ -438,6 +443,8 @@ function NearbyStarts({ from, onPick }: { from: Point; onPick(pl: PlaceResult): 
   );
 }
 
+const SEARCHING = 'Searching';
+
 /** Places and bus stops matching what was typed. */
 function PlaceResults({ query, onPick }: { query: string; onPick(pl: PlaceResult): void }) {
   const p = usePalette();
@@ -452,7 +459,7 @@ function PlaceResults({ query, onPick }: { query: string; onPick(pl: PlaceResult
     setMessage('');
     if (!shouldSearchPlaces(query)) return;
     const timer = setTimeout(() => {
-      setMessage('Searching…');
+      setMessage(SEARCHING);
       api.searchPlaces(query.trim()).then(
         (r) => {
           if (!isCurrent()) return;
@@ -472,7 +479,8 @@ function PlaceResults({ query, onPick }: { query: string; onPick(pl: PlaceResult
       {places.length > 0 || message ? (
         <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>Places</Text>
       ) : null}
-      {message ? <Text style={[styles.message, { color: p.mute }]}>{message}</Text> : null}
+      {message === SEARCHING ? <LoadingLine text={message} style={styles.searching} />
+        : message ? <Text style={[styles.message, { color: p.mute }]}>{message}</Text> : null}
       {places.map((pl, i) => (
         <Result
           key={`${pl.postcode}-${pl.lat}-${pl.lng}-${i}`}
@@ -513,6 +521,8 @@ const styles = StyleSheet.create({
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 4 },
   endDot: { borderColor: theme.alert },
   here: { flex: 1, paddingVertical: 9 },
+  hereName: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  hereText: { flexShrink: 1 },
   hereStop: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 6 },
   hereStopName: { flexShrink: 1, fontSize: 15, fontWeight: '600' },
   lineText: { fontSize: 17, fontWeight: '600' },
@@ -539,4 +549,5 @@ const styles = StyleSheet.create({
   tag: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: 999 },
   tagText: { fontSize: 13, fontWeight: '600' },
   message: { marginHorizontal: 20, marginVertical: 12, fontSize: 16 },
+  searching: { marginHorizontal: 20, marginVertical: 12 },
 });

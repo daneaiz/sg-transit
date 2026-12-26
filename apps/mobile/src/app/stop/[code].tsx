@@ -7,6 +7,7 @@ import { ServiceRow } from '../../components/ServiceRow';
 import { Appear, Pop } from '../../components/ui/Appear';
 import { BackLink } from '../../components/ui/Button';
 import { BookmarkIcon } from '../../components/ui/Icons';
+import { LoadingNote } from '../../components/ui/Loading';
 import { Note } from '../../components/ui/Note';
 import { Press } from '../../components/ui/Press';
 import { Text } from '../../components/ui/Text';
@@ -113,7 +114,7 @@ function StopScreen({ code }: { code: string }) {
           missing ? undefined
             : data ? <Note text="No buses due right now." />
             : error ? <Note title="Couldn't load bus times" text="Check your connection, then pull down to try again." />
-              : <Note text="Loading…" />
+              : <LoadingNote text="Loading bus times" />
         }
         ListFooterComponent={footer ? <Text style={[styles.foot, { color: p.mute }]}>{footer}</Text> : undefined}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}

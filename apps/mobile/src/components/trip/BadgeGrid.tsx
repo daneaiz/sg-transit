@@ -6,6 +6,7 @@ import { usePalette } from '../../hooks/usePalette';
 import { amount, badgeProgress, barShare, nextLevel, type EarnedSticker } from '../../lib/badges';
 import { tick } from '../../lib/haptics';
 import { MOVE_MS, SETTLE } from '../../lib/motion';
+import { TILT } from '../../lib/stickers';
 import { Drawer } from '../ui/Drawer';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
@@ -18,6 +19,8 @@ const LAND_WAIT_MS = 120;
 const LAND_MS = 560;
 /** Between one landing and the next. */
 const TURN_MS = 260;
+
+const leaning = (id: string) => ({ transform: [{ rotate: `${TILT[id]}deg` }] });
 
 /** Every badge, three to a row: its highest sticker, or an empty outline, and how far along the next is. */
 export function BadgeGrid({ collection: c, onOpen, landing, onPlaced }: {
@@ -48,7 +51,9 @@ export function BadgeGrid({ collection: c, onOpen, landing, onPlaced }: {
             // Over its neighbours as it lands.
             style={[styles.badge, turn >= 0 && { zIndex: landing.length - turn }]}
           >
-            {turn >= 0 ? <Landing id={b.id} level={level} turn={turn} spot={i} /> : <Sticker id={b.id} level={level} size={SIZE} />}
+            {turn >= 0 ? <Landing id={b.id} level={level} turn={turn} spot={i} /> : (
+              <View style={level > 0 && leaning(b.id)}><Sticker id={b.id} level={level} size={SIZE} /></View>
+            )}
             <Text style={[styles.name, { color: level > 0 ? p.ink : p.mute }]}>{b.name}</Text>
             {share === null ? null : (
               <View style={[styles.under, { backgroundColor: p.line }]}>
@@ -96,11 +101,11 @@ function Landing({ id, level, turn, spot }: { id: string; level: number; turn: n
         style={{
           // The first carries straight on from the pack; the others come in from nothing.
           opacity: turn === 0 && !still ? 1 : over([0, 1, 1], [0, 0.25, 1]),
-          transform: still ? [] : [
+          transform: still ? leaning(id).transform : [
             { translateX: over([fromX, 0]) },
             { translateY: over([fromY, 0]) },
             { scale: over([2.6, 0.88, 1], [0, 0.85, 1]) },
-            { rotate: down.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '0deg'] }) },
+            { rotate: down.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', `${TILT[id]}deg`] }) },
           ],
         }}
       >

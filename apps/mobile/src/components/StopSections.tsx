@@ -12,6 +12,7 @@ import { StopCard } from './StopCard';
 import type StopMapType from './StopMap';
 import { Appear } from './ui/Appear';
 import { Button } from './ui/Button';
+import { LoadingNote } from './ui/Loading';
 import { Note } from './ui/Note';
 import { PulseDot } from './ui/PulseDot';
 import { Press } from './ui/Press';
@@ -71,6 +72,7 @@ export function StopSections({ from, location, onAllow, refreshToken }: Props) {
             <Text style={[styles.tabText, { color: key === view ? p.ink : p.mute, fontWeight: key === view ? '700' : '500' }]}>{label}</Text>
           </Press>
         ))}
+        <View style={[styles.under, { backgroundColor: p.line }]} />
         <Animated.View style={[styles.line, { backgroundColor: p.ink, transform: [{ translateX }] }]} />
       </View>
       {/* Only the chosen view is mounted, so the others stop polling. */}
@@ -93,7 +95,7 @@ export function NearbyStops({ from, location, onAllow, refreshToken, titled }: P
     [lat, lng],
   );
   if (near.length === 0) {
-    if (from === undefined) return <Note text="Finding stops near you…" />;
+    if (from === undefined) return <LoadingNote text="Finding stops near you" />;
     if (from) return <Note title="No stops here" text="This app covers Singapore only." />;
     const ask = location === 'ask';
     return (
@@ -142,6 +144,8 @@ function MapView({ refreshToken }: { refreshToken: number }) {
 const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', marginHorizontal: 20 },
   tab: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingBottom: 3 },
+  // Under every tab, with the bar of the chosen one on it.
+  under: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 1 },
   line: { position: 'absolute', left: 0, bottom: 0, width: `${100 / VIEWS.length}%`, height: 3 },
   tabText: { fontSize: 16 },
   off: { marginTop: 20, marginBottom: 24 },

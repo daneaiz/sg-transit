@@ -11,6 +11,7 @@ import { newOnTheWay, planSummary } from '../../lib/tripPlanner';
 import type { LocationState } from '../../lib/tripLocation';
 import { AlertBanner } from '../AlertBanner';
 import { BackLink, Button } from '../ui/Button';
+import { LoadingLine } from '../ui/Loading';
 import { Text } from '../ui/Text';
 import { JourneyTimeline } from './JourneyTimeline';
 import { LocationBanner } from './LocationBanner';
@@ -36,7 +37,7 @@ function NextBuses({ service, code }: { service: string; code: string }) {
   const now = useNow();
   const maintenance = useNotice(now)?.on ?? false;
   if (timesMissing({ data, error }, stopServices[code], now, maintenance)) return <Soft>{NO_TIMES}</Soft>;
-  if (!data) return <Soft>{error ? "Couldn't load bus times." : 'Loading bus times…'}</Soft>;
+  if (!data) return error ? <Soft>Couldn&apos;t load bus times.</Soft> : <LoadingLine text="Loading bus times" />;
   const rows = mergeServices(data.services, stopServices[code]).filter((r) => r.service === service);
   if (rows.length === 0) return <Soft>No times for bus {service}.</Soft>;
   const labels = rowLabels(rows, stops);

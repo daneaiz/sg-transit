@@ -41,7 +41,7 @@ export default function ResultMap({ ridden, top }: ResultMapProps) {
           <Layer id="end-dot" type="circle" style={look.me} />
         </GeoJSONSource>
       </Map>
-      <MapVeil ready={ready} ground={colors.ground} />
+      <MapVeil ready={ready} colors={colors} />
       <MapCredit osm />
     </View>
   );

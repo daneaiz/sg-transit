@@ -80,7 +80,7 @@ export function sideQuestNotes({ count, looking, located, unavailable }: {
   const empty = !located ? 'Turn on location to find buses near you.'
     : unavailable ? "Can't check buses right now. It's not you, it's us. Try again in a few minutes."
       : 'No new buses nearby right now. Grab a kopi ☕ and check back in a few minutes.';
-  const side = looking ? 'Looking…' : !located ? 'Needs location' : count > 0 ? `${count} nearby`
+  const side = looking ? 'Looking' : !located ? 'Needs location' : count > 0 ? `${count} nearby`
     : unavailable ? "Can't check buses right now" : 'None nearby';
   return { side, empty };
 }

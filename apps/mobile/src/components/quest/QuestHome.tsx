@@ -23,6 +23,7 @@ import { Reveal } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { Emoji } from '../ui/Emoji';
 import { BusIcon, Icon, TrainIcon } from '../ui/Icons';
+import { LoadingDots } from '../ui/Loading';
 import { Press } from '../ui/Press';
 import { LevelBar } from '../ui/Progress';
 import { Text } from '../ui/Text';
@@ -65,8 +66,9 @@ export function QuestHome({ collection: c, onPlan, onProfile, newLevel, onNewLev
   const goal = nextGoal(c);
   const here = device && inSingapore(device) ? device : null;
   const { quests, looking, unavailable } = useSideQuests(here, c.rode);
+  const searching = looking || (device === undefined && state !== 'ask');
   const notes = sideQuestNotes({
-    count: quests.length, looking: looking || (device === undefined && state !== 'ask'), located: !!device, unavailable,
+    count: quests.length, looking: searching, located: !!device, unavailable,
   });
   const lastPlace = useLastPlace();
   const [drawer, setDrawer] = useState(false);
@@ -136,6 +138,7 @@ export function QuestHome({ collection: c, onPlan, onProfile, newLevel, onNewLev
         >
           <Text style={[styles.sideText, { color: p.ink }]}>Side quests</Text>
           <View style={styles.sideEnd}>
+            {searching ? <View style={styles.sideDots}><LoadingDots /></View> : null}
             <Text style={[styles.sideCount, { color: p.mute }]}>{notes.side}</Text>
             <View style={styles.sideArrow}><Icon name="chevron-right" size={16} color={p.mute} /></View>
           </View>
@@ -300,6 +303,7 @@ const styles = StyleSheet.create({
   sideText: { fontSize: 17, fontWeight: '600' },
   sideCount: { flexShrink: 1, fontSize: 17, textAlign: 'right', fontWeight: '500', fontVariant: ['tabular-nums'] },
   sideEnd: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: -4 },
+  sideDots: { marginRight: 5 },
   sideArrow: { opacity: 0.55 },
   goal: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 14, paddingBottom: 16, borderTopWidth: 1 },
   goalText: { flex: 1, fontSize: 16, lineHeight: 21 },

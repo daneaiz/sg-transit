@@ -107,7 +107,7 @@ export default function StopMap({ selected, onSelect }: { selected: string | nul
         </GeoJSONSource>
       </Map>
 
-      <MapVeil ready={ready} ground={theme.map.ground} />
+      <MapVeil ready={ready} colors={theme.map} />
       <View style={styles.controls}>
         <MapButtons>
           <MapButton label="Near me" onPress={() => void locate()}>

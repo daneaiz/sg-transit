@@ -9,7 +9,7 @@ import { rideLabels } from '../lib/rideView';
 import { EmojiPicker } from './EmojiPicker';
 import { Emoji } from './ui/Emoji';
 import { Icon } from './ui/Icons';
-import { Note } from './ui/Note';
+import { LoadingNote } from './ui/Loading';
 import { Press } from './ui/Press';
 import { LevelBar } from './ui/Progress';
 import { Text } from './ui/Text';
@@ -23,7 +23,7 @@ export function StatsPanel({ onSettings }: { /** Opens the settings, from a gear
   const [picking, setPicking] = useState(false);
   const donePicking = useCallback(() => setPicking(false), []);
   // Zeros before the saved collection has loaded would look like it was lost.
-  if (!ready) return <Note text="Loading your stats…" />;
+  if (!ready) return <LoadingNote text="Loading your stats" />;
 
   const { level, into, toNext } = levelOf(c.points);
   const stats = [

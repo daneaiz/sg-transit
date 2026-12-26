@@ -27,6 +27,7 @@ import { Appear, Reveal } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { Fold } from '../ui/Fold';
 import { Icon } from '../ui/Icons';
+import { LoadingDots } from '../ui/Loading';
 import { LegPlate } from '../ui/Plate';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
@@ -319,7 +320,7 @@ export function RideView() {
           <Appear from={12}>
             {ride ? (
               <>
-                <Button label={finding ? 'Finding your stop…' : 'I got off'} disabled={finding} onPress={endHere} />
+                <Button label={finding ? 'Finding your stop' : 'I got off'} disabled={finding} after={finding ? <LoadingDots color={p.mute} /> : null} onPress={endHere} />
                 <Text style={[styles.hint, styles.lock, { color: p.mute }]}>Lock your phone, enjoy the view, tap when you get off.</Text>
               </>
             ) : null}
@@ -351,7 +352,7 @@ export function RideView() {
   );
 }
 
-/** When the bus to board comes, or that this is not known. Nothing until asked. */
+/** When the bus to board comes, or that this is not known. Dots until asked. */
 function BoardTime({ service, code }: { service: string; code: string }) {
   const p = usePalette();
   const { data, error, lastSuccess } = useArrivals(code);
@@ -360,7 +361,7 @@ function BoardTime({ service, code }: { service: string; code: string }) {
   const label = row?.operating ? row.next.map((b) => etaLabel(b.eta, now)).find((l) => l !== null) : undefined;
   const notice = useNotice(now);
   if (label) return <Time strong big label={label} old={timesGrey(now, lastSuccess, error)} />;
-  if (!data && !error) return null;
+  if (!data && !error) return <View accessible accessibilityLabel="Loading bus time"><LoadingDots /></View>;
   // The banner about maintenance already says that trips still work.
   const said = notice?.on && !notice.hidden;
   return <Text style={[styles.noTime, { color: p.mute }]}>{said ? 'No live time' : 'No live time. Your trip still works.'}</Text>;

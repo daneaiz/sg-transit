@@ -8,6 +8,7 @@ import {
 import { BusTimes } from '../../../components/BusTimes';
 import { StopTimeline } from '../../../components/trip/StopTimeline';
 import { BackLink, Button } from '../../../components/ui/Button';
+import { LoadingLine } from '../../../components/ui/Loading';
 import { Plate } from '../../../components/ui/Plate';
 import { Text } from '../../../components/ui/Text';
 import { useArrivals } from '../../../hooks/useArrivals';
@@ -92,7 +93,8 @@ function NextBuses({ stop, service, destination }: { stop: string; service: stri
     <View style={[styles.times, { borderColor: p.line }]}>
       {missing ? <Text style={{ color: p.mute, fontSize: 16 }}>{NO_TIMES}</Text>
         : row ? <BusTimes wide row={row} now={now} stale={timesGrey(now, lastSuccess, error)} />
-        : <Text style={{ color: p.mute, fontSize: 16 }}>{error ? "Couldn't load bus times." : data ? 'No times for this bus.' : 'Loading bus times…'}</Text>}
+        : !data && !error ? <LoadingLine text="Loading bus times" />
+        : <Text style={{ color: p.mute, fontSize: 16 }}>{error ? "Couldn't load bus times." : 'No times for this bus.'}</Text>}
     </View>
   );
 }

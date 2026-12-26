@@ -13,6 +13,7 @@ import { pinnedFirst } from '../lib/pins';
 import { NO_TIMES, couldntUpdateLabel, rowLabels, stopTitle, timesGrey, timesMissing } from '../lib/stopView';
 import { Appear } from './ui/Appear';
 import { PinIcon } from './ui/Icons';
+import { LoadingLine } from './ui/Loading';
 import { Plate } from './ui/Plate';
 import { Press } from './ui/Press';
 import { Text } from './ui/Text';
@@ -50,13 +51,13 @@ export function StopCard({
   const spoken = next.map((n) => `${n.pinned ? 'pinned ' : ''}${n.service} ${n.label === 'Arr' ? 'arriving' : n.label}`).join(', ');
   const side = km !== undefined ? formatKm(km) : stop?.road;
   const missing = timesMissing({ data, error }, stopServices[code], now, useNotice(now)?.on ?? false);
-  const message = missing ? NO_TIMES : data ? 'No buses due right now' : error ? "Couldn't load arrivals." : 'Loading…';
+  const message = missing ? NO_TIMES : data ? 'No buses due right now' : error ? "Couldn't load arrivals." : null;
 
   return (
     <Press
       onPress={() => router.push(`/stop/${code}`)}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, stop ${code}${km !== undefined ? `, ${formatKm(km)} away` : ''}. ${spoken || message}`}
+      accessibilityLabel={`${title}, stop ${code}${km !== undefined ? `, ${formatKm(km)} away` : ''}. ${spoken || (message ?? 'Loading')}`}
       style={styles.card}
     >
       <View style={styles.head}>
@@ -79,6 +80,8 @@ export function StopCard({
             />
           ))}
         </ScrollView></Appear>
+      ) : message === null ? (
+        <LoadingLine text="Loading" style={styles.loading} />
       ) : (
         <Text style={[styles.message, { color: p.mute }]}>{message}</Text>
       )}
@@ -119,5 +122,6 @@ const styles = StyleSheet.create({
   to: { fontSize: 13, lineHeight: 16 },
   // As tall as a number and its time, so the list does not jump when they arrive.
   message: { minHeight: 57, fontSize: 16 },
+  loading: { height: 57 },
   rule: { height: 1, marginTop: 8 },
 });

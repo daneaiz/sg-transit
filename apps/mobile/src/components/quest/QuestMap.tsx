@@ -126,7 +126,7 @@ function Board({ lit, stations, me, lastPlace, top, location, onLocate, map }: Q
           </GeoJSONSource>
         </Map>
       ) : null}
-      <MapVeil ready={ready} ground={colors.ground} />
+      <MapVeil ready={ready} colors={colors} top={top} />
       <MapControls me={me} location={location} onLocate={onLocate} onNear={nearMe} onIsland={wholeIsland} />
     </View>
   );
