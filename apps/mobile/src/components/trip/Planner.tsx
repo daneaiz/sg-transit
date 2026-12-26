@@ -56,6 +56,8 @@ type Search = { status: 'idle' | 'searching' | 'error' } | { status: 'done'; pla
 type Props = {
   /** Opens on this trip, already looking it up. from null: from where the phone is. */
   going?: { from: PlaceResult | null; to: PlaceResult };
+  /** Opened to plan for later, not to leave now. */
+  ahead: boolean;
   collection: Collection;
   onStart(plan: TripPlan, to: string, now: number): Promise<void>;
   onClose(): void;
@@ -66,7 +68,7 @@ type Props = {
 /** The keyboard still comes up by itself if the phone is found this soon after opening. Later, it would only get in the way. */
 const KEYBOARD_MS = 2000;
 
-export function Planner({ going, collection, onStart, onClose, onSaved }: Props) {
+export function Planner({ going, ahead, collection, onStart, onClose, onSaved }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { device, state, request } = useDeviceLocation();
@@ -256,7 +258,7 @@ export function Planner({ going, collection, onStart, onClose, onSaved }: Props)
       </Reveal>
       <View style={{ paddingHorizontal: edge }}>
         <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
-          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Start a trip quest</Text>
+          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>{ahead ? 'Plan a trip quest' : 'Start a trip quest'}</Text>
           <Press
             onPress={onClose}
             accessibilityRole="button"

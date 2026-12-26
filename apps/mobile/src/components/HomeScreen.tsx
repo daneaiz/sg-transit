@@ -34,6 +34,8 @@ export function HomeScreen() {
   const [planning, setPlanning] = useState(false);
   // A saved trip or place the planner opens on.
   const [going, setGoing] = useState<Going>();
+  // The planner was opened to save a trip, rather than to leave now.
+  const [ahead, setAhead] = useState(false);
   const [tripAdded, setTripAdded] = useState(false);
   // The level the last trip reached, shown over the map for a moment once back on it.
   const [newLevel, setNewLevel] = useState<number | null>(null);
@@ -60,8 +62,9 @@ export function HomeScreen() {
     if (riding) setPlanning(false);
   }, [riding]);
 
-  const plan = (to?: Going) => {
+  const plan = (to?: Going, later = false) => {
     setGoing(to);
+    setAhead(later);
     setTripAdded(false);
     setPlanning(true);
   };
@@ -137,7 +140,7 @@ export function HomeScreen() {
     return (
       <View style={[styles.fill, { paddingTop: insets.top + 12, backgroundColor: p.bg }]}>
         {shown === 'explore' ? <ExplorePanel onSample={() => void startSample(Date.now())} /> : null}
-        {shown === 'saved' ? <SavedPanel added={tripAdded} onPlan={plan} /> : null}
+        {shown === 'saved' ? <SavedPanel added={tripAdded} onPlan={(to) => plan(to, !to)} /> : null}
         {shown === 'badges' ? <BadgesPanel landing={stickers} /> : null}
         {shown === 'me' ? <StatsPanel onSettings={() => router.push('/settings')} /> : null}
       </View>
@@ -168,7 +171,7 @@ export function HomeScreen() {
       case 'ride':
         return <RideView />;
       case 'planner':
-        return <Planner going={going} collection={collection} onStart={start} onClose={() => setPlanning(false)} onSaved={showSaved} />;
+        return <Planner going={going} ahead={ahead} collection={collection} onStart={start} onClose={() => setPlanning(false)} onSaved={showSaved} />;
       case 'home':
         return (
           <View style={[styles.fill, { backgroundColor: p.bg }]}>
