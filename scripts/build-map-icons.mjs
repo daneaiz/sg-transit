@@ -13,8 +13,8 @@ const lines = [...mrt.matchAll(/code: "(\w+)", name: "[^"]+", color: "(#\w+)"/g)
 if (lines.length === 0) throw new Error("no line colours found");
 
 const MODES = {
-  light: { edge: "#ffffff", exit: "#566575", picked: "#152238", pickedEdge: "#ffffff" },
-  dark: { edge: "#0f1928", exit: "#a3b3c2", picked: "#edf2f6", pickedEdge: "#152238" },
+  light: { edge: "#ffffff", exit: "#566575", picked: "#fed415", pickedEdge: "#152238" },
+  dark: { edge: "#0f1928", exit: "#a3b3c2", picked: "#fed415", pickedEdge: "#0f1928" },
 };
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

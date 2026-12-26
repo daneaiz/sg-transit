@@ -99,7 +99,7 @@ export function exploreLook(mode: MapMode, m: MapColors, faded: boolean) {
       ...badge(11), iconImage: `exit-${mode}`, textColor: mode === 'dark' ? '#0f1928' : '#ffffff',
       iconOpacity: strength, textOpacity: strength, iconOpacityTransition: FADE, textOpacityTransition: FADE,
     },
-    pickedExit: { ...badge(15), iconImage: `picked-exit-${mode}`, textColor: on },
+    pickedExit: { ...badge(15), iconImage: `picked-exit-${mode}`, textColor: theme.map.ink },
     name: {
       textField: ['get', 'name'] as unknown as string, textFont: BOLD, textSize: STATION_NAME, textAnchor: 'bottom' as const,
       // Above the plates, or the station where it has none.

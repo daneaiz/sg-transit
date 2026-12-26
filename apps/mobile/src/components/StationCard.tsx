@@ -1,5 +1,5 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { formatKm, type Point } from '@transport/shared';
+import { formatKm, theme, type Point } from '@transport/shared';
 import { usePalette } from '../hooks/usePalette';
 import { exitsFrom, findStation } from '../lib/stationMap';
 import { LineTag } from './ui/Plate';
@@ -32,8 +32,8 @@ export function StationCard({ name, me }: { name: string; me: Point | null | und
               key={e.code} style={e.km !== undefined && styles.exit} accessible
               accessibilityLabel={`Exit ${e.code}${e.km !== undefined ? `, ${formatKm(e.km)} away` : ''}`}
             >
-              <View style={[styles.badge, { backgroundColor: p.button }]}>
-                <Text style={[styles.letter, { color: p.onButton }]}>{e.code}</Text>
+              <View style={[styles.badge, { backgroundColor: theme.accent }]}>
+                <Text style={[styles.letter, { color: theme.map.ink }]}>{e.code}</Text>
               </View>
               {e.km !== undefined ? <Text style={[styles.far, { color: p.ink }]}>{formatKm(e.km)}</Text> : null}
             </View>
