@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Point } from '@transport/shared';
-import { getDeviceLocation, refineDeviceLocation } from '../lib/deviceLocation';
+import { getDeviceLocation, recentDevicePlace, refineDeviceLocation } from '../lib/deviceLocation';
 import { useAppActive } from './useAppActive';
 import { useTripLocation } from './useTripLocation';
 
@@ -10,13 +10,13 @@ let askedOnce = false;
 
 /**
  * Where the phone is, looked up whenever the screen or app comes to the front.
- * A quick position first, then closer ones for a little while.
+ * Starts from one found a moment ago, if any. Then a quick position, and closer ones for a little while.
  * device is undefined until the first answer, and null when there is no position to use.
  */
 export function useDeviceLocation() {
   // Permission only: this never watches the position.
   const { state, request } = useTripLocation(false);
-  const [device, setDevice] = useState<Point | null>();
+  const [device, setDevice] = useState<Point | null | undefined>(recentDevicePlace);
   const active = useAppActive();
   const seq = useRef(0);
   const stopRefining = useRef<() => void>(() => {});

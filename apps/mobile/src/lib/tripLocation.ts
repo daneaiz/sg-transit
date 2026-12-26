@@ -39,6 +39,19 @@ const CLOSE_M = 30;
 export const isBetterFix = (best: Pick<Fix, 'accuracy'> | null, f: Fix, now: number): boolean =>
   now - f.at < OLD_MS && f.accuracy <= Math.max(best?.accuracy ?? Infinity, CLOSE_M) && f.accuracy <= IMPRECISE_M;
 
+/** For this long, where the phone was still tells more than a rougher position now. */
+const KEEP_MS = 60_000;
+
+/** The closest position found so far, while it is recent enough to go by; otherwise null. */
+export const stillGood = <F extends Pick<Fix, 'at'>>(last: F | null, now: number): F | null =>
+  last && now - last.at < KEEP_MS ? last : null;
+
+/** Which to go by when a quick position comes in: it can be hundreds of metres out, so a closer recent one stays. */
+export const quickOrLast = <F extends Fix>(last: F | null, quick: F, now: number): F => {
+  const kept = stillGood(last, now);
+  return kept && !isBetterFix(kept, quick, now) ? kept : quick;
+};
+
 const UNREADABLE: LocationPermission = { status: 'denied', canAskAgain: false };
 
 /** Reads the permission; a read that fails counts as denied, so the trip screen is never stuck waiting. */

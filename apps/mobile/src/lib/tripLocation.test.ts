@@ -1,4 +1,4 @@
-import { isBetterFix, coarseSince, permissionState, readPermission, toFix } from './tripLocation';
+import { isBetterFix, coarseSince, permissionState, quickOrLast, readPermission, stillGood, toFix } from './tripLocation';
 
 const granted = { status: 'granted', canAskAgain: true };
 
@@ -86,5 +86,24 @@ describe('isBetterFix', () => {
   it('ignores one the phone remembered from before, or too rough to help', () => {
     expect(isBetterFix(null, fix(10), 60_000)).toBe(false);
     expect(isBetterFix(null, fix(3000), 0)).toBe(false);
+  });
+});
+
+describe('quickOrLast', () => {
+  const fix = (accuracy: number, at: number) => ({ lat: 1.3, lng: 103.8, accuracy, speed: null, at });
+  it('keeps a close position from a moment ago over a rough new one', () => {
+    const last = fix(10, 0);
+    expect(quickOrLast(last, fix(400, 5000), 5000)).toBe(last);
+  });
+  it('takes the new one when it is close too, or the last is old or missing', () => {
+    const close = fix(25, 5000);
+    expect(quickOrLast(fix(10, 0), close, 5000)).toBe(close);
+    const rough = fix(400, 60_000);
+    expect(quickOrLast(fix(10, 0), rough, 60_000)).toBe(rough);
+    expect(quickOrLast(null, rough, 60_000)).toBe(rough);
+  });
+  it('stillGood lets a position go after a minute', () => {
+    expect(stillGood(fix(10, 0), 59_999)).not.toBeNull();
+    expect(stillGood(fix(10, 0), 60_000)).toBeNull();
   });
 });

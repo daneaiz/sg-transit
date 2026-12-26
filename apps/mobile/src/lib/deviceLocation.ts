@@ -1,8 +1,19 @@
 import * as Location from 'expo-location';
 import type { Point } from '@transport/shared';
-import { isBetterFix, toFix, type TripFix } from './tripLocation';
+import { isBetterFix, quickOrLast, stillGood, toFix, type TripFix } from './tripLocation';
 
 const LOCATION_TIMEOUT_MS = 10_000;
+
+// Shared by every screen, so that opening one does not start again from a rough position.
+let closest: TripFix | null = null;
+
+const pointOf = (f: TripFix): Point => ({ lat: f.lat, lng: f.lng });
+
+/** The position found a moment ago, on whichever screen; undefined when there is none recent enough. */
+export function recentDevicePlace(): Point | undefined {
+  const fix = stillGood(closest, Date.now());
+  return fix ? pointOf(fix) : undefined;
+}
 
 /** Device position, or null on denial, timeout or error. Pass `{ ask: false }` to never prompt. */
 export async function getDeviceLocation(opts: { ask?: boolean } = {}): Promise<Point | null> {
@@ -17,7 +28,9 @@ export async function getDeviceLocation(opts: { ask?: boolean } = {}): Promise<P
       Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), LOCATION_TIMEOUT_MS)),
     ]);
-    return pos ? { lat: pos.coords.latitude, lng: pos.coords.longitude } : null;
+    if (!pos) return null;
+    closest = quickOrLast(closest, toFix(pos), Date.now());
+    return pointOf(closest);
   } catch {
     return null;
   }
@@ -37,16 +50,15 @@ export async function lastDevicePlace(): Promise<Point | null> {
   }
 }
 
-const REFINE_MS = 20_000;
+const REFINE_MS = 60_000;
 /** As close as a phone gets among buildings: no need to look on. */
 const ENOUGH_M = 12;
 
 /**
- * Follows up a quick position, which can be 100 m out, with closer ones as GPS finds them. Gives up after 20 s.
+ * Follows up a quick position, which can be 100 m out, with closer ones as GPS finds them. Gives up after a minute.
  * Never prompts. Returns a function that stops it.
  */
 export function refineDeviceLocation(onBetter: (at: Point) => void): () => void {
-  let best: TripFix | null = null;
   let stopped = false;
   let subscription: Location.LocationSubscription | undefined;
   const stop = () => {
@@ -63,9 +75,9 @@ export function refineDeviceLocation(onBetter: (at: Point) => void): () => void 
         { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 },
         (location) => {
           const f = toFix(location);
-          if (stopped || !isBetterFix(best, f, Date.now())) return;
-          best = f;
-          onBetter({ lat: f.lat, lng: f.lng });
+          if (stopped || !isBetterFix(stillGood(closest, Date.now()), f, Date.now())) return;
+          closest = f;
+          onBetter(pointOf(f));
           if (f.accuracy <= ENOUGH_M) stop();
         },
       );
