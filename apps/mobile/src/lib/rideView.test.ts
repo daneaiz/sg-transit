@@ -4,7 +4,7 @@ import {
 } from '@transport/shared';
 import { findingStop, resultHeadline,
   advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, followBearing, legBounds, noFixFallback,
-  noXpNote, passedLines, resultFacts, riddenParts, rideSummary, stripWindow, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
+  noXpNote, passedLines, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
 
 // Stops 1 km apart heading north from (1.30, 103.80).
@@ -45,7 +45,6 @@ describe('rideSummary', () => {
   it('offers to board the train on an MRT leg', () => {
     const s = rideSummary(start(emptyCollection(), mrt), emptyCollection(), false);
     expect(s.boardText).toBe("I've boarded the train");
-    expect(s.underground).toBe(false);
   });
 
   it('has no board button while riding, and names the next stop', () => {
@@ -83,14 +82,9 @@ describe('rideSummary', () => {
     expect(rideSummary(t, emptyCollection(), false).pointsSoFar).toBe(0);
   });
 
-  it('is underground while riding the train', () => {
-    const t = run(start(emptyCollection(), mrt), { type: 'board', at: T0, evidence: 'underground' });
-    expect(rideSummary(t, emptyCollection(), false).underground).toBe(true);
-  });
-
   it('walks to the destination on the last leg', () => {
     const s = rideSummary(start(emptyCollection(), walk), emptyCollection(), false);
-    expect(s).toMatchObject({ nextLabel: 'Walk to', nextName: 'Home', boardText: null, underground: false });
+    expect(s).toMatchObject({ nextLabel: 'Walk to', nextName: 'Home', boardText: null });
   });
 });
 
@@ -349,16 +343,37 @@ describe('tripLit', () => {
   });
 });
 
-describe('stripWindow', () => {
-  const long = leg('mrt', 'EW', ['A', 'B', 'C', 'D', 'E', 'F', 'G']);
-  it('shows five stations with the train among them', () => {
-    const w = stripWindow(long, 3.5, 3);
-    expect(w.shown.map((s) => s.name)).toEqual(['C', 'D', 'E', 'F', 'G']);
-    expect(w.at).toBeCloseTo(1.5);
+describe('guessing where a train is', () => {
+  const MIN = 60_000;
+  const long = leg('mrt', 'EW', ['A', 'B', 'C', 'D', 'E'], 8); // 1 km every 2 minutes
+  const board = (evidence: 'moving' | 'underground', l = long) => run(start(emptyCollection(), l), { type: 'board', at: T0, evidence });
+  const fixAt = (km: number, at: number): TripEvent =>
+    ({ type: 'fix', fix: { lat: 1.3 + km * KM_LAT, lng: 103.8, accuracy: 10, speed: 15, at }, now: at });
+
+  it('guesses at once when boarded underground, and only on a train', () => {
+    expect(guessing(start(emptyCollection(), long), T0)).toBe(false);
+    expect(guessing(board('underground'), T0)).toBe(true);
+    expect(guessing(board('moving', bus), T0 + 5 * MIN)).toBe(false);
   });
-  it('copes with a short leg, and its last station', () => {
-    expect(stripWindow(mrt, 0, 0)).toMatchObject({ from: 0, at: 0 });
-    expect(stripWindow(mrt, 2, 2).at).toBe(2);
+  it('waits half a minute without location before guessing', () => {
+    expect(guessing(board('moving'), T0 + 29_000)).toBe(false);
+    expect(guessing(board('moving'), T0 + 30_000)).toBe(true);
+    const seen = run(board('underground'), fixAt(1.5, T0 + 5 * MIN));
+    expect(guessing(seen, T0 + 5 * MIN + 29_000)).toBe(false);
+    expect(guessing(seen, T0 + 5 * MIN + 30_000)).toBe(true);
+  });
+  it('moves on by the time since boarding, not past the next station', () => {
+    expect(guessKm(board('underground'), T0 + MIN)).toBeCloseTo(0.5);
+    expect(guessKm(board('underground'), T0 + 7 * MIN)).toBe(1);
+  });
+  it('goes on from the last place seen', () => {
+    // Five minutes in the timetable says 2.5 km, but the train was seen at 1.2.
+    const seen = run(board('underground'), fixAt(1.2, T0 + 5 * MIN));
+    expect(guessKm(seen, T0 + 6 * MIN)).toBeCloseTo(1.7);
+  });
+  it('says why', () => {
+    expect(guessNote('granted')).toContain('No GPS down here');
+    expect(guessNote('denied')).toContain('Location is off');
   });
 });
 

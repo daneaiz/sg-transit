@@ -266,7 +266,16 @@ describe("the time estimate", () => {
     const { trip } = run(boarded(), { type: "fix", fix: fixOn(bus, 0.1, T0 + 10 * MIN), now: T0 + 10 * MIN },
       { type: "tick", now: T0 + 10 * MIN + 29_000 });
     expect(trip!.legs[0].reached).toBe(0);
-    expect(run(trip, { type: "tick", now: T0 + 10 * MIN + 30_000 }).trip!.legs[0].reached).toBe(3);
+    expect(run(trip, { type: "tick", now: T0 + 10 * MIN + 30_000 }).trip!.legs[0].reached).toBe(0);
+  });
+
+  it("goes on from the last good fix, not from boarding", () => {
+    // Late: at 0.1 km after 10 minutes. The bus covers 0.2 km a minute from there.
+    const { trip } = run(boarded(), { type: "fix", fix: fixOn(bus, 0.1, T0 + 10 * MIN), now: T0 + 10 * MIN });
+    const later = (min: number) => run(trip, { type: "tick", now: T0 + (10 + min) * MIN }).trip!.legs[0].reached;
+    expect(later(1)).toBe(0);
+    expect(later(3)).toBe(1);
+    expect(later(5)).toBe(2);
   });
 
   it("ends a trip still open 6 h after it started, keeping what was earned", () => {

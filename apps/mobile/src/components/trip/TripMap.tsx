@@ -1,14 +1,16 @@
 import { Camera, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { theme, type Point, type TripPlan } from '@transport/shared';
 import { useGlide } from '../../hooks/useGlide';
 import { useMapLoaded } from '../../hooks/useMapLoaded';
 import { useMapLook } from '../../hooks/useMapLook';
 import { usePalette } from '../../hooks/usePalette';
 import { linesGeoJSON, pointsGeoJSON } from '../../lib/mapData';
-import { legBounds, tripLinesGeoJSON, tripStopsGeoJSON } from '../../lib/rideView';
+import { MOVE_MS, SETTLE } from '../../lib/motion';
+import { guessNote, legBounds, tripLinesGeoJSON, tripStopsGeoJSON } from '../../lib/rideView';
 import { Stations } from '../quest/Network';
 import { Icon } from '../ui/Icons';
 import { MapButton, MapButtons } from '../ui/MapButton';
@@ -29,11 +31,16 @@ export type TripMapProps = {
   /** The stops lit so far. */
   lit: Point[];
   labels: TripMapLabel[];
+  /** The marker is a guess, and why: it turns grey, and this shows over the foot of the map. */
+  note: string | null;
 };
 
-const FOLLOW = { zoom: 15.5, pitch: 0 };
+/** Stations are further apart than bus stops: from further out, the next one shows too. */
+const FOLLOW_ZOOM = { bus: 15.5, walk: 15.5, mrt: 13.5 };
 const EDGE = 40;
 const FOLLOW_MS = 800;
+/** A rider further off than this has not moved but turned up there. A train out of a tunnel may be a station or two from the guess. */
+const JUMP_KM = { bus: 1, walk: 1, mrt: 8 };
 
 /**
  * The whole trip drawn on the streets, yellow where it has been ridden. Follow (default) tracks the marker, rotated to the
@@ -45,7 +52,7 @@ export default function TripMap(props: TripMapProps) {
   return <Route key={map.mode} {...props} map={map} />;
 }
 
-function Route({ plan, legIndex, marker, bearing, passed, lit, labels, map }: TripMapProps & { map: ReturnType<typeof useMapLook> }) {
+function Route({ plan, legIndex, marker, bearing, passed, lit, labels, note, map }: TripMapProps & { map: ReturnType<typeof useMapLook> }) {
   const p = usePalette();
   const { look, colors } = map;
   const camera = useRef<CameraRef>(null);
@@ -53,23 +60,30 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, map }: Tr
   const [detached, setDetached] = useState(false);
   const { ready, onFinished } = useMapLoaded();
   const [height, setHeight] = useState(0);
+  const [noteHeight, setNoteHeight] = useState(0);
+  const guess = note !== null;
+  /** How much of the foot of the map the note covers. */
+  const covered = guess ? noteHeight : 0;
+  const guessed = useFade(guess);
   const lines = useMemo(() => tripLinesGeoJSON(plan, colors), [plan, colors]);
   const dots = useMemo(() => tripStopsGeoJSON(plan), [plan]);
   const done = useMemo(() => linesGeoJSON(passed), [passed]);
   const glow = useMemo(() => pointsGeoJSON(lit), [lit]);
   const leg = plan.legs[legIndex];
+  const zoom = FOLLOW_ZOOM[leg.mode];
   const bounds = useMemo(() => legBounds(leg), [leg]);
 
   const follow = useCallback(() => {
     camera.current?.easeTo({
       center: [marker.lng, marker.lat],
-      ...FOLLOW,
+      zoom,
+      pitch: 0,
       bearing,
       // Half the height as top padding puts the marker three quarters of the way down: the stops ahead show above.
-      padding: { top: height / 2, right: 0, bottom: 0, left: 0 },
+      padding: { top: (height - covered) / 2, right: 0, bottom: covered, left: 0 },
       duration: FOLLOW_MS,
     });
-  }, [marker.lat, marker.lng, bearing, height]);
+  }, [marker.lat, marker.lng, bearing, height, covered, zoom]);
 
   useEffect(() => {
     if (ready && mode === 'follow' && !detached) follow();
@@ -78,9 +92,9 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, map }: Tr
   useEffect(() => {
     if (!ready || mode !== 'overview') return;
     camera.current?.fitBounds(bounds, {
-      pitch: 0, bearing: 0, padding: { top: EDGE, right: EDGE, bottom: EDGE, left: EDGE }, duration: 800,
+      pitch: 0, bearing: 0, padding: { top: EDGE, right: EDGE, bottom: EDGE + covered, left: EDGE }, duration: 800,
     });
-  }, [ready, mode, bounds]);
+  }, [ready, mode, bounds, covered]);
 
   const toggle = () => {
     setDetached(false);
@@ -138,7 +152,7 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, map }: Tr
             </View>
           </Marker>
         ))}
-        <Rider at={marker} />
+        <Rider at={marker} jumpKm={JUMP_KM[leg.mode]} guessed={guessed} />
       </Map>
 
       <MapVeil ready={ready} colors={colors} />
@@ -154,26 +168,89 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, map }: Tr
           ) : null}
         </MapButtons>
       </View>
-      <MapCredit osm />
+      <Foot note={note} guessed={guessed} height={noteHeight} onHeight={setNoteHeight} />
     </View>
   );
 }
 
-/** Drawn by itself, so that only the dot is drawn again as it glides. */
-function Rider({ at }: { at: Point }) {
-  const { lat, lng } = useGlide(at, FOLLOW_MS);
+/** 1 when on, 0 when not, fading between the two. */
+function useFade(on: boolean): Animated.Value {
+  const [at] = useState(() => new Animated.Value(on ? 1 : 0));
+  useEffect(() => {
+    const run = Animated.timing(at, { toValue: on ? 1 : 0, duration: MOVE_MS, easing: SETTLE, useNativeDriver: true });
+    run.start();
+    return () => run.stop();
+  }, [at, on]);
+  return at;
+}
+
+/** Whose map it is, and the note about guessing, which lifts that as it comes. The note is always there, so its height is known. */
+function Foot({ note, guessed, height, onHeight }: {
+  note: string | null; guessed: Animated.Value; height: number; onHeight(height: number): void;
+}) {
+  const p = usePalette();
+  const still = useReducedMotion();
+  // Its words stay while it fades out.
+  const [words, setWords] = useState(note ?? guessNote('granted'));
+  if (note !== null && note !== words) setWords(note);
+  const lift = still ? (note === null ? 0 : -height) : Animated.multiply(guessed, -height);
+  return (
+    <>
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden={note === null}
+        importantForAccessibility={note === null ? 'no-hide-descendants' : 'auto'}
+        onLayout={(e) => onHeight(e.nativeEvent.layout.height)}
+        style={[styles.note, { backgroundColor: p.panel, opacity: guessed }]}
+      >
+        <Text style={[styles.noteText, { color: p.mute }]}>{words}</Text>
+      </Animated.View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateY: lift }] }]}>
+        <MapCredit osm />
+      </Animated.View>
+    </>
+  );
+}
+
+/** Drawn by itself, so that only the dot is drawn again as it glides. Grey in a wide ring when its place is a guess. */
+function Rider({ at, jumpKm, guessed }: { at: Point; jumpKm: number; guessed: Animated.Value }) {
+  const { lat, lng } = useGlide(at, FOLLOW_MS, jumpKm);
+  const [known] = useState(() => guessed.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }));
   return (
     <Marker id="rider" lngLat={[lng, lat]} anchor="center">
-      <View style={styles.halo} accessibilityLabel="You are here"><View style={styles.rider} /></View>
+      <View style={styles.around} accessibilityLabel="You are here">
+        <Animated.View style={[styles.ring, { opacity: guessed }]} />
+        <Animated.View style={[styles.halo, { opacity: known }]} />
+        <View style={styles.rider} />
+        <Animated.View style={[styles.rider, styles.guess, { opacity: guessed }]} />
+      </View>
     </Marker>
   );
 }
+
+const RING = 88;
+const HALO = 48;
+const DOT = 20;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   controls: { position: 'absolute', top: 12, right: 16 },
   label: { maxWidth: 160, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 },
   labelText: { fontSize: 13, fontWeight: '600' },
-  halo: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e1453540' },
-  rider: { width: 20, height: 20, borderRadius: 10, backgroundColor: theme.alert, borderWidth: 3, borderColor: '#ffffff' },
+  note: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingVertical: 11 },
+  noteText: { fontSize: 14, lineHeight: 19 },
+  around: { width: RING, height: RING },
+  ring: {
+    position: 'absolute', left: 0, top: 0, width: RING, height: RING, borderRadius: RING / 2,
+    borderWidth: 1.5, borderStyle: 'dashed', borderColor: theme.light.mute, backgroundColor: `${theme.light.mute}30`,
+  },
+  halo: {
+    position: 'absolute', left: (RING - HALO) / 2, top: (RING - HALO) / 2, width: HALO, height: HALO, borderRadius: HALO / 2,
+    backgroundColor: '#e1453540',
+  },
+  rider: {
+    position: 'absolute', left: (RING - DOT) / 2, top: (RING - DOT) / 2, width: DOT, height: DOT, borderRadius: DOT / 2,
+    backgroundColor: theme.alert, borderWidth: 3, borderColor: '#ffffff',
+  },
+  guess: { backgroundColor: theme.light.mute },
 });

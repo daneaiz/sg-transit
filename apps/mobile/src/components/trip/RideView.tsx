@@ -17,8 +17,8 @@ import { useSampleLocation } from '../../hooks/useSampleLocation';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, findingStop, followBearing, passedLines, rideButtons, rideSummary,
-  timelineStops, tripLit, UNDERGROUND_NOTE, walkOver, wayNotice,
+  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, findingStop, followBearing, guessing, guessKm, guessNote, passedLines, rideButtons, rideSummary,
+  timelineStops, tripLit, walkOver, wayNotice,
 } from '../../lib/rideView';
 import { timesGrey } from '../../lib/stopView';
 import { legLabel } from '../../lib/tripPlanner';
@@ -38,7 +38,6 @@ import { OtherBuses } from './OtherBuses';
 import { JourneyTimeline } from './JourneyTimeline';
 import { StopTimeline } from './StopTimeline';
 import { Toast } from './Toast';
-import { TrainStrip } from './TrainStrip';
 import { TripNotice } from './TripNotice';
 import type { TripMapLabel, TripMapProps } from './TripMap';
 
@@ -158,7 +157,9 @@ export function RideView() {
   const granted = state === 'granted' && !boardGate.noFixes;
   const summary = rideSummary(trip, collection, boardGate.ready);
   const buttons = rideButtons(trip, now);
-  const km = currentKm(trip, now);
+  // In a tunnel the train moves on by the time, until location is back.
+  const guess = guessing(trip, now);
+  const km = guess ? guessKm(trip, now) : currentKm(trip, now);
   const marker = pointAtKm(leg, km);
   // No destination: the rider says when it ends, and it can be called off before boarding.
   const ride = isRide(trip);
@@ -261,12 +262,7 @@ export function RideView() {
       <View style={styles.toastLayer} pointerEvents="none">
         <Toast toast={lastToast} onGone={clearToast} />
       </View>
-      {summary.underground ? (
-        <>
-          <View style={styles.strip}><TrainStrip leg={leg} km={km} reached={trip.legs[trip.leg].reached} /></View>
-          <Text style={[styles.note, { color: p.mute, backgroundColor: p.panel }]}>{UNDERGROUND_NOTE}</Text>
-        </>
-      ) : TripMap ? (
+      {TripMap ? (
         <View style={styles.map}>
           <TripMap
             plan={trip.plan}
@@ -276,11 +272,14 @@ export function RideView() {
             passed={passed}
             lit={lit}
             labels={labels}
+            note={guess ? guessNote(state) : null}
           />
         </View>
+      ) : guess ? (
+        <Text style={[styles.note, { color: p.mute, backgroundColor: p.panel }]}>{guessNote(state)}</Text>
       ) : null}
 
-      <View style={TripMap || summary.underground ? styles.timelineWithMap : styles.fill}>
+      <View style={TripMap ? styles.timelineWithMap : styles.fill}>
         <Appear key={trip.leg} from={0} style={styles.fill}>
           {leg.mode === 'walk' ? (
             // A walk has no stops of its own: what comes after it says more.
@@ -398,7 +397,6 @@ const styles = StyleSheet.create({
   menuItem: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 16 },
   menuText: { fontSize: 16, fontWeight: '600' },
   map: { flex: 3 },
-  strip: { flex: 2 },
   note: { paddingHorizontal: 20, paddingVertical: 12, fontSize: 15, lineHeight: 20 },
   timelineWithMap: { flex: 2 },
   journey: { paddingHorizontal: 20, paddingVertical: 14 },

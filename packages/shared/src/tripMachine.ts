@@ -1,5 +1,5 @@
 import { legAward, POINTS, rideKey, seenKey, type Collection, type LegAward, type TripLogEntry } from "./quest";
-import { canAdvance, indexAtKm, isGoodFix, nearEnd, onRideRoute, snapOnLine, timeIndex, type Fix } from "./tripProgress";
+import { canAdvance, indexAtKm, isGoodFix, nearEnd, onRideRoute, snapOnLine, timeIndex, type Fix, type Known } from "./tripProgress";
 import type { TripLeg, TripPlan } from "./types";
 
 // A trip in progress, driven by the phone one event at a time. Pure: tripStep never changes the trip it is given.
@@ -34,7 +34,7 @@ export type TripEffect = { type: "leg"; award: LegAward } | { type: "close"; ent
   | { type: "toast"; text: string };
 
 const EXPIRE_MS = 6 * 3600_000;
-const FIX_FRESH_MS = 30_000;
+export const FIX_FRESH_MS = 30_000;
 /**
  * A fix near the alighting stop confirms it only once the rider is within this of the leg's end along the line,
  * or, late enough in the leg to be plausible (as "This is my stop" judges it), when the fix is off the line ahead
@@ -49,6 +49,17 @@ const RIDE_KMH = 60;
 
 /** Whether the trip is a bus ridden with no destination. */
 export const isRide = (t: Pick<ActiveTrip, "plan">): boolean => t.plan.legs[0]?.ride === true;
+
+/** Whether no good fix has come for a while, so that the rider's place has to be guessed from the time. */
+export const locationLost = (t: ActiveTrip, now: number): boolean =>
+  t.lastFixAt === undefined || now - t.lastFixAt >= FIX_FRESH_MS;
+
+/** Where the rider was last known to be on the leg under way: at the last good fix on it, else where it started. */
+export function lastKnown(t: ActiveTrip): Known {
+  const { km, startedAt } = t.legs[t.leg];
+  const at = startedAt ?? t.startedAt;
+  return t.lastFixAt !== undefined && t.lastFixAt > at ? { km, at: t.lastFixAt } : { km: 0, at };
+}
 
 /** opts.sample: start a sample trip; now and every later event's time are then virtual (see sampleTime). */
 export function startTrip(plan: TripPlan, to: string, now: number, c: Collection, opts?: { sample?: boolean }): ActiveTrip {
@@ -87,7 +98,7 @@ class Step {
         if (!this.vehicleRiding) return this.t;
         const s = this.state;
         // The alighting stop is reached by location or by "This is my stop", not by this tap.
-        if (canAdvance(s.reached, timeIndex(this.leg, s.startedAt!, e.now), this.last - 1)) this.reach(s.reached + 1);
+        if (canAdvance(s.reached, timeIndex(this.leg, lastKnown(this.t), e.now), this.last - 1)) this.reach(s.reached + 1);
         return this.t;
       }
       case "myStop": return this.myStop(e.now);
@@ -167,8 +178,8 @@ class Step {
   private tick(now: number): ActiveTrip | null {
     const s = this.state;
     // Never on a ride: one the rider forgot to end would go on collecting stops.
-    if (this.vehicleRiding && !this.leg.ride && (this.t.lastFixAt === undefined || now - this.t.lastFixAt >= FIX_FRESH_MS)) {
-      this.reach(timeIndex(this.leg, s.startedAt!, now));
+    if (this.vehicleRiding && !this.leg.ride && locationLost(this.t, now)) {
+      this.reach(timeIndex(this.leg, lastKnown(this.t), now));
     }
     if (now - this.t.startedAt >= EXPIRE_MS) return this.endEarly();
     if (this.walking && now - s.startedAt! >= this.leg.minutes * 60_000) return this.endLeg(now);
@@ -179,7 +190,7 @@ class Step {
     if (!this.vehicleRiding) return this.t;
     const s = this.state;
     const plausible = s.confirmed || s.evidence === "dev" || this.lateInLeg(now);
-    this.reach(plausible ? this.last : timeIndex(this.leg, s.startedAt!, now));
+    this.reach(plausible ? this.last : timeIndex(this.leg, lastKnown(this.t), now));
     return this.endLeg(now);
   }
 

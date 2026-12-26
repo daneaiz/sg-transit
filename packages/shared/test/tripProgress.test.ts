@@ -80,11 +80,11 @@ describe("indexAtKm", () => {
 
 describe("timeIndex", () => {
   it("places the rider by time elapsed", () => {
-    expect([4, 5]).toContain(timeIndex(east, 0, 10 * 60_000));
-    expect(timeIndex(east, 5_000, 5_000)).toBe(0);
+    expect([4, 5]).toContain(timeIndex(east, { km: 0, at: 0 }, 10 * 60_000));
+    expect(timeIndex(east, { km: 0, at: 5_000 }, 5_000)).toBe(0);
   });
   it("never reaches the alighting stop", () => {
-    expect(timeIndex(east, 0, 60 * 60_000)).toBe(east.stops.length - 2);
+    expect(timeIndex(east, { km: 0, at: 0 }, 60 * 60_000)).toBe(east.stops.length - 2);
   });
 });
 

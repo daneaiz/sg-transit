@@ -4,11 +4,8 @@ import { distanceKm, type Point } from '@transport/shared';
 
 /** The map camera's own, so that a dot it follows holds still on the screen. */
 const EASE = Easing.bezier(0.42, 0, 0.58, 1);
-/** Further than this is a new place rather than a move. */
-const JUMP_KM = 1;
-
-/** A place on the map that glides to each new one rather than jumping there. */
-export function useGlide(to: Point, ms: number): Point {
+/** A place on the map that glides to each new one. Further than jumpKm is a new place rather than a move: it goes there at once. */
+export function useGlide(to: Point, ms: number, jumpKm: number): Point {
   const { lat, lng } = to;
   const [at, setAt] = useState<Point>({ lat, lng });
   const last = useRef(at);
@@ -20,7 +17,7 @@ export function useGlide(to: Point, ms: number): Point {
     };
     if (from.lat === lat && from.lng === lng) return;
     const start = performance.now();
-    const far = distanceKm(from, { lat, lng }) > JUMP_KM;
+    const far = distanceKm(from, { lat, lng }) > jumpKm;
     let frame = 0;
     const step = () => {
       const share = far ? 1 : Math.min((performance.now() - start) / ms, 1);
@@ -30,6 +27,6 @@ export function useGlide(to: Point, ms: number): Point {
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [lat, lng, ms]);
+  }, [lat, lng, ms, jumpKm]);
   return at;
 }

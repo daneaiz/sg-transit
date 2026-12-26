@@ -1,5 +1,5 @@
 import {
-  bearingAt, canAdvance, isGoodFix, legAward, lineColor, lineUntil, seenKey, theme, timeIndex,
+  bearingAt, canAdvance, FIX_FRESH_MS, isGoodFix, lastKnown, legAward, lineColor, lineUntil, locationLost, seenKey, theme, timeIndex, timeKm,
   isRide, type MapColors, type ActiveTrip, type Collection, type DirectionState, type Fix, type Point, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
 } from '@transport/shared';
 import { boundsOf } from './mapData';
@@ -8,7 +8,7 @@ import type { LocationState } from './tripLocation';
 // What the riding and result screens show, worked out from the trip. Pure, so it can be tested without a phone.
 
 export type RideSummary = {
-  nextLabel: string; nextName: string; kmSoFar: number; pointsSoFar: number; underground: boolean;
+  nextLabel: string; nextName: string; kmSoFar: number; pointsSoFar: number;
   boardText: string | null; boardEnabled: boolean;
 };
 
@@ -51,7 +51,7 @@ export function rideSummary(t: ActiveTrip, c: Collection, boardingReady: boolean
   const boardText = !waiting ? null : leg.mode === 'bus' ? `I've boarded bus ${leg.service}` : "I've boarded the train";
   return {
     nextLabel, nextName, kmSoFar: Math.round(km * 10) / 10, pointsSoFar: points,
-    underground: riding && leg.mode === 'mrt', boardText, boardEnabled: boardText !== null && boardingReady,
+    boardText, boardEnabled: boardText !== null && boardingReady,
   };
 }
 
@@ -141,16 +141,34 @@ export function wayNotice(
 
 export const advanceLabel = (leg: TripLeg) => `I'm at the next ${leg.mode === 'bus' ? 'stop' : 'station'}`;
 
-export const UNDERGROUND_NOTE = "No GPS down here, so we're guessing where you are from the time you boarded.";
+/** Whether a train's place on the map is a guess, as it is in a tunnel: no good fix has come for a while. */
+export function guessing(t: ActiveTrip, now: number): boolean {
+  const s = t.legs[t.leg];
+  if (t.plan.legs[t.leg].mode !== 'mrt' || s.status !== 'riding') return false;
+  // Boarded by a moving fix: the first one on the line is about to come.
+  const justSeen = s.evidence === 'moving' && now - s.startedAt! < FIX_FRESH_MS;
+  return locationLost(t, now) && !justSeen;
+}
+
+/** Why it is a guess. */
+export const guessNote = (state: LocationState): string =>
+  `${state === 'granted' ? 'No GPS down here' : 'Location is off'}, so we're guessing where you are from the time you boarded.`;
+
+/** Where the timetable puts a train between two fixes: past the station last reached, and not beyond the next. */
+export function guessKm(t: ActiveTrip, now: number): number {
+  const leg = t.plan.legs[t.leg], { reached } = t.legs[t.leg];
+  const next = leg.stops[Math.min(reached + 1, leg.stops.length - 1)];
+  return Math.min(Math.max(timeKm(leg, lastKnown(t), now), leg.stops[reached].km), next.km);
+}
 
 /** Which ride buttons apply now: the same rules the trip machine uses. */
 export function rideButtons(t: ActiveTrip, now: number): { canNext: boolean; showMyStop: boolean; riding: boolean } {
   const leg = t.plan.legs[t.leg], s = t.legs[t.leg];
   if (!isVehicle(leg) || s.status !== 'riding') return { canNext: false, showMyStop: false, riding: false };
   const last = leg.stops.length - 1;
-  if (isRide(t)) return { canNext: canAdvance(s.reached, timeIndex(leg, s.startedAt!, now), last - 1), showMyStop: false, riding: true };
+  if (isRide(t)) return { canNext: canAdvance(s.reached, timeIndex(leg, lastKnown(t), now), last - 1), showMyStop: false, riding: true };
   return {
-    canNext: canAdvance(s.reached, timeIndex(leg, s.startedAt!, now), last - 1),
+    canNext: canAdvance(s.reached, timeIndex(leg, lastKnown(t), now), last - 1),
     showMyStop: s.reached + 1 >= last,
     riding: true,
   };
@@ -182,16 +200,6 @@ export function currentKm(t: ActiveTrip, now: number): number {
     return Math.min(Math.max(share, 0), 1) * leg.km;
   }
   return Math.max(s.km, leg.stops[s.reached].km);
-}
-
-const STRIP_STATIONS = 5;
-
-/** The stations to show around a train, and how far along them it is: 1.5 is halfway from the second to the third. */
-export function stripWindow(leg: TripLeg, km: number, reached: number): { from: number; shown: TripLeg['stops']; at: number } {
-  const from = Math.max(0, Math.min(reached - 1, leg.stops.length - STRIP_STATIONS));
-  const [a, b] = [leg.stops[reached], leg.stops[reached + 1]];
-  const share = b && b.km > a.km ? Math.min(Math.max((km - a.km) / (b.km - a.km), 0), 1) : 0;
-  return { from, shown: leg.stops.slice(from, from + STRIP_STATIONS), at: reached - from + share };
 }
 
 const MOVING_SPEED = 10 / 3.6; // m/s

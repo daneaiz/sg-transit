@@ -149,10 +149,18 @@ export function indexAtKm(leg: TripLeg, km: number): number {
   return leg.stops.reduce((last, stop, i) => (stop.km <= km + 0.03 ? i : last), 0);
 }
 
+/** A place on a leg the rider was known to be, in km from its start, and when. */
+export type Known = { km: number; at: number };
+
+/** How far along the leg the timetable puts the rider, going on from where they were last known to be. */
+export function timeKm(leg: TripLeg, last: Known, now: number): number {
+  const share = Math.max(now - last.at, 0) / (Math.max(leg.minutes, 1) * 60_000);
+  return Math.min(last.km + share * leg.km, leg.km);
+}
+
 /** Where the timetable puts the rider. Never the alighting stop. */
-export function timeIndex(leg: TripLeg, boardedAt: number, now: number): number {
-  const elapsed = (now - boardedAt) / (Math.max(leg.minutes, 1) * 60_000);
-  return Math.min(indexAtKm(leg, elapsed * leg.km), Math.max(leg.stops.length - 2, 0));
+export function timeIndex(leg: TripLeg, last: Known, now: number): number {
+  return Math.min(indexAtKm(leg, timeKm(leg, last, now)), Math.max(leg.stops.length - 2, 0));
 }
 
 /** Whether "I'm at the next stop" may move on from current. */
