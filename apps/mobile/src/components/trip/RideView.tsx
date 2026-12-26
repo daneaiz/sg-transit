@@ -200,6 +200,8 @@ export function RideView() {
     const next = leg.stops[Math.min(trip.legs[trip.leg].status === 'waiting' ? 0 : trip.legs[trip.leg].reached + 1,
       leg.stops.length - 1)];
     addLabel('next', next.name, next);
+    const after = riding ? leg.stops[trip.legs[trip.leg].reached + 2] : undefined;
+    if (after) addLabel('after', after.name, after);
   }
   const legEnd = leg.stops[leg.stops.length - 1];
   const lastLeg = trip.plan.legs[trip.plan.legs.length - 1];

@@ -259,9 +259,22 @@ export function tripStopsGeoJSON(plan: TripPlan): GeoJSON.FeatureCollection<GeoJ
   };
 }
 
-/** [west, south, east, north] around the leg's line and stops. */
-export function legBounds(leg: TripLeg): [number, number, number, number] {
-  return boundsOf([...leg.line.map(([lat, lng]) => ({ lat, lng })), ...leg.stops]);
+/** [west, south, east, north] around every leg's line and stops. */
+export function tripBounds(plan: TripPlan): [number, number, number, number] {
+  return boundsOf(plan.legs.flatMap((leg) => [...leg.line.map(([lat, lng]) => ({ lat, lng })), ...leg.stops]));
+}
+
+/** How the map's flat square of the world counts north, from 0 at the equator: half of it up to 85 degrees. */
+const northOf = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
+const WORLD = 512; // points across at zoom 0
+const CLOSEST = 16;
+
+/** Where to look, flat and north up, to fit bounds in a space of width by height points. */
+export function fitCamera([w, s, e, n]: [number, number, number, number], width: number, height: number): { center: [number, number]; zoom: number } {
+  const [low, high] = [northOf(s), northOf(n)];
+  const times = Math.min(Math.max(width, 1) / (((e - w) / 360) * WORLD), Math.max(height, 1) / ((high - low) * WORLD));
+  const lat = (Math.atan(Math.exp((low + high) * Math.PI)) * 360) / Math.PI - 90;
+  return { center: [(w + e) / 2, lat], zoom: Math.min(Math.log2(times), CLOSEST) };
 }
 
 /** "bus:155" → "155", "mrt:EW" → "EW". */

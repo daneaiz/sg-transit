@@ -3,7 +3,7 @@ import {
   type ActiveTrip, type Collection, type Fix, type TripEffect, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
 import { findingStop, resultHeadline,
-  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, followBearing, legBounds, noFixFallback,
+  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, fitCamera, followBearing, tripBounds, noFixFallback,
   noXpNote, passedLines, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
 
@@ -163,11 +163,25 @@ describe('map data', () => {
     expect(lines.features[0].geometry.coordinates[0]).toEqual([103.8, 1.3]);
   });
 
-  it('bounds a leg as west, south, east, north', () => {
-    const [w, s, e, n] = legBounds(bus);
-    expect([w, s, e]).toEqual([103.8, 1.3, 103.8]);
+  it('bounds every leg of a trip as west, south, east, north', () => {
+    const east: TripLeg = { ...walk, line: [[1.3, 103.8], [1.3, 103.9]] };
+    const [w, s, e, n] = tripBounds(plan(east, bus));
+    expect([w, s, e]).toEqual([103.8, 1.3, 103.9]);
     expect(n).toBeCloseTo(1.3 + 3 * KM_LAT);
   });
+});
+
+describe('fitCamera', () => {
+  it('fits the wider way and looks at the middle', () => {
+    // 0.1 degrees is 0.1422 points at zoom 0, so 291 at zoom 11.
+    const { center, zoom } = fitCamera([103.8, 1.3, 103.9, 1.31], 291.27, 291.27);
+    expect(zoom).toBeCloseTo(11, 2);
+    expect(center[0]).toBeCloseTo(103.85);
+    expect(center[1]).toBeCloseTo(1.305);
+    expect(fitCamera([103.8, 1.3, 103.81, 1.4], 291.27, 291.27).zoom).toBeCloseTo(11, 2);
+  });
+  it('does not go closer than the streets, even for a single point', () =>
+    expect(fitCamera([103.8, 1.3, 103.8, 1.3], 300, 300).zoom).toBe(16));
 });
 
 describe('noFixFallback', () => {

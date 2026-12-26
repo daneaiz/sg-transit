@@ -10,9 +10,9 @@ import { useMapLook } from '../../hooks/useMapLook';
 import { usePalette } from '../../hooks/usePalette';
 import { linesGeoJSON, pointsGeoJSON } from '../../lib/mapData';
 import { MOVE_MS, SETTLE } from '../../lib/motion';
-import { guessNote, legBounds, tripLinesGeoJSON, tripStopsGeoJSON } from '../../lib/rideView';
+import { fitCamera, guessNote, tripBounds, tripLinesGeoJSON, tripStopsGeoJSON } from '../../lib/rideView';
 import { Stations } from '../quest/Network';
-import { Icon } from '../ui/Icons';
+import { Icon, RouteIcon } from '../ui/Icons';
 import { MapButton, MapButtons } from '../ui/MapButton';
 import { MapCredit } from '../ui/MapCredit';
 import { MapVeil } from '../ui/MapVeil';
@@ -36,15 +36,18 @@ export type TripMapProps = {
 };
 
 /** Stations are further apart than bus stops: from further out, the next one shows too. */
-const FOLLOW_ZOOM = { bus: 15.5, walk: 15.5, mrt: 13.5 };
-const EDGE = 40;
+const FOLLOW_ZOOM = { bus: 16, walk: 16, mrt: 14 };
+/** As if from behind and above the rider. The most MapLibre tilts. */
+const FOLLOW_PITCH = 60;
+/** Room around the whole trip, for the name over its end and the halo around the rider. */
+const EDGE = { side: 60, top: 48, bottom: 40 };
 const FOLLOW_MS = 800;
 /** A rider further off than this has not moved but turned up there. A train out of a tunnel may be a station or two from the guess. */
 const JUMP_KM = { bus: 1, walk: 1, mrt: 8 };
 
 /**
- * The whole trip drawn on the streets, yellow where it has been ridden. Follow (default) tracks the marker, rotated to the
- * direction of travel and placed in the lower third; Overview fits the current leg north up. Panning in Follow offers a way back.
+ * The whole trip drawn on the streets, yellow where it has been ridden. Follow (default) looks ahead from behind the
+ * rider, tilted, with the rider in the lower third; Overview fits the whole trip, flat and north up. The button shows the view it leads to. Panning in Follow offers a way back.
  * Loaded only outside Expo Go, which has no MapLibre native code.
  */
 export default function TripMap(props: TripMapProps) {
@@ -59,7 +62,7 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, note, map
   const [mode, setMode] = useState<'follow' | 'overview'>('follow');
   const [detached, setDetached] = useState(false);
   const { ready, onFinished } = useMapLoaded();
-  const [height, setHeight] = useState(0);
+  const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   const [noteHeight, setNoteHeight] = useState(0);
   const guess = note !== null;
   /** How much of the foot of the map the note covers. */
@@ -74,13 +77,16 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, note, map
   const glow = useMemo(() => pointsGeoJSON(lit), [lit]);
   const leg = plan.legs[legIndex];
   const zoom = FOLLOW_ZOOM[leg.mode];
-  const bounds = useMemo(() => legBounds(leg), [leg]);
+  const bounds = useMemo(() => tripBounds(plan), [plan]);
+  const end = plan.legs[plan.legs.length - 1].stops.at(-1);
+  const overview = useFade(mode === 'overview');
+  const [behind] = useState(() => overview.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }));
 
   const follow = useCallback(() => {
     camera.current?.easeTo({
       center: [marker.lng, marker.lat],
       zoom,
-      pitch: 0,
+      pitch: FOLLOW_PITCH,
       bearing,
       // Half the height as top padding puts the marker three quarters of the way down: the stops ahead show above.
       padding: { top: (height - covered) / 2, right: 0, bottom: covered, left: 0 },
@@ -94,10 +100,12 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, note, map
 
   useEffect(() => {
     if (!ready || mode !== 'overview') return;
-    camera.current?.fitBounds(bounds, {
-      pitch: 0, bearing: 0, padding: { top: EDGE, right: EDGE, bottom: EDGE + covered, left: EDGE }, duration: 800,
+    // Not fitBounds: it may add its padding to what following left behind.
+    const { center, zoom: fit } = fitCamera(bounds, width - EDGE.side * 2, height - covered - EDGE.top - EDGE.bottom);
+    camera.current?.easeTo({
+      center, zoom: fit, pitch: 0, bearing: 0, padding: { top: EDGE.top, right: 0, bottom: EDGE.bottom + covered, left: 0 }, duration: FOLLOW_MS,
     });
-  }, [ready, mode, bounds, covered]);
+  }, [ready, mode, bounds, covered, width, height]);
 
   const toggle = () => {
     setDetached(false);
@@ -105,7 +113,7 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, note, map
   };
 
   return (
-    <View style={styles.fill} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+    <View style={styles.fill} onLayout={(e) => setSize(e.nativeEvent.layout)}>
       <Map
         style={styles.fill}
         mapStyle={map.style}
@@ -143,16 +151,17 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, note, map
           <Layer
             id="trip-stop-dots"
             type="circle"
-            style={{ circleRadius: 5, circleColor: '#ffffff', circleStrokeColor: colors.edge, circleStrokeWidth: 3 }}
+            style={look.tripStop}
           />
         </GeoJSONSource>
         {labels.map((l) => (
           <Marker key={l.key} id={`label-${l.key}`} lngLat={[l.at.lng, l.at.lat]} anchor="bottom" offset={[0, -8]}>
-            <View style={[styles.label, { backgroundColor: p.button }]}>
+            {/* From far out only the trip's end is named: the others would pile up. */}
+            <Animated.View style={[styles.label, { backgroundColor: p.button, opacity: l.at.lat === end?.lat && l.at.lng === end.lng ? 1 : behind }]}>
               <Text style={[styles.labelText, { color: p.onButton }]} numberOfLines={1}>
                 {l.name}
               </Text>
-            </View>
+            </Animated.View>
           </Marker>
         ))}
         <Rider at={marker} jumpKm={JUMP_KM[leg.mode]} guessed={guessed} />
@@ -166,8 +175,11 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, note, map
               <Icon name="crosshair" color={p.ink} />
             </MapButton>
           ) : null}
-          <MapButton label={mode === 'follow' ? 'Show the whole leg' : 'Follow me'} under={mode === 'follow' && detached} onPress={toggle}>
-            <Icon name={mode === 'follow' ? 'maximize' : 'crosshair'} size={mode === 'follow' ? 20 : 22} color={p.ink} />
+          <MapButton label={mode === 'follow' ? 'Show the whole trip' : 'Look ahead from behind me'} under={mode === 'follow' && detached} onPress={toggle}>
+            <View style={styles.icons}>
+              <Animated.View style={{ opacity: behind }}><RouteIcon color={p.ink} /></Animated.View>
+              <Animated.View style={[styles.over, { opacity: overview }]}><Icon name="navigation-2" color={p.ink} /></Animated.View>
+            </View>
           </MapButton>
         </MapButtons>
       </Animated.View>
@@ -236,6 +248,8 @@ const DOT = 20;
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   controls: { position: 'absolute', bottom: 12, right: 16 },
+  icons: { width: 22, height: 22 },
+  over: { position: 'absolute', left: 0, top: 0 },
   label: { maxWidth: 160, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 },
   labelText: { fontSize: 13, fontWeight: '600' },
   note: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingVertical: 11 },

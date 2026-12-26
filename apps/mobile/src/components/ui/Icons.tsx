@@ -106,6 +106,13 @@ export function StickerIcon({ size = 22, color, filled }: Drawn & { filled?: boo
   return <Image source={filled ? STICKER : STICKER_OUTLINE} tintColor={color} style={{ width: size, height: size }} />;
 }
 
+const ROUTE = require('../../../assets/images/icon-route.png');
+
+/** A route from one stop to another. */
+export function RouteIcon({ size = 22, color }: Drawn) {
+  return <Image source={ROUTE} tintColor={color} style={{ width: size, height: size }} />;
+}
+
 /** A map-tack: outlined, or filled when `filled`. */
 export function PinIcon({ color, filled }: { color: string; filled: boolean }) {
   return (
