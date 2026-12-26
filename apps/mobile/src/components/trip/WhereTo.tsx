@@ -1,0 +1,131 @@
+import { useMemo, useState, type ComponentProps } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { stops, type BusStop, type PlaceResult, type Point } from '@transport/shared';
+import { useFavourites } from '../../hooks/useFavourites';
+import { usePalette } from '../../hooks/usePalette';
+import { recentPlaces, useRecentPlaces } from '../../hooks/useRecentPlaces';
+import { stopsWithin, type Located } from '../../lib/locationCheck';
+import { savedToOffer } from '../../lib/recentPlaces';
+import { savedEntries } from '../../lib/saved';
+import { placeDetail, placeName, stopAsPlace } from '../../lib/search';
+import { Appear } from '../ui/Appear';
+import { Button } from '../ui/Button';
+import { Icon } from '../ui/Icons';
+import { Note } from '../ui/Note';
+import { Press } from '../ui/Press';
+import { Text } from '../ui/Text';
+
+/** Where to go, before anything is typed: the places last picked, then My Stops. A line of cheer when there are neither. */
+export function WhereTo({ from, liner, onPick }: {
+  /** Where the trip starts, once that is known well enough. */
+  from: Point | null; liner: string; onPick(pl: PlaceResult): void;
+}) {
+  const p = usePalette();
+  const recent = useRecentPlaces();
+  const { codes } = useFavourites();
+  const saved = useMemo(
+    () => savedToOffer(savedEntries(codes, stops).flatMap((e) => (e.stop ? [e.stop] : [])), from, recent ?? []),
+    [codes, from, recent],
+  );
+  if (!recent) return null;
+  if (recent.length === 0 && codes.length === 0) return <Note text={liner} />;
+  return (
+    <Appear key={recent.length > 0 ? 'recent' : 'saved'}>
+      {recent.length > 0 ? (
+        <View style={styles.section}>
+          <View style={styles.head}>
+            <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>Recent</Text>
+            <Press onPress={() => void recentPlaces.clear()} accessibilityRole="button" accessibilityLabel="Clear recent places" hitSlop={8} style={styles.clear}>
+              <Text style={[styles.clearText, { color: p.mute }]}>Clear</Text>
+            </Press>
+          </View>
+          {recent.map((pl) => (
+            <Row key={`${pl.building}|${pl.address}`} icon="clock" title={placeName(pl)} detail={placeDetail(pl)} onPress={() => onPick(pl)} />
+          ))}
+        </View>
+      ) : null}
+      {saved.length > 0 ? (
+        <View style={styles.section}>
+          <View style={styles.head}>
+            <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>My Stops</Text>
+          </View>
+          {saved.map((s) => (
+            <Row key={s.code} icon="bookmark" title={s.name} detail={`Stop ${s.code}, ${s.road}`} onPress={() => onPick(stopAsPlace(s))} />
+          ))}
+        </View>
+      ) : null}
+    </Appear>
+  );
+}
+
+const FEW = 5;
+
+/** Every stop where a rider of uncertain position may be. Without distances, which would be guesses. */
+export function StopChoice({ at, onPick }: { at: Located; onPick(s: BusStop): void }) {
+  const p = usePalette();
+  const [all, setAll] = useState(false);
+  const { lat, lng, accuracy } = at;
+  const near = useMemo(() => stopsWithin({ lat, lng, accuracy }), [lat, lng, accuracy]);
+  return (
+    <Appear>
+      <Text accessibilityRole="header" style={[styles.heading, styles.which, { color: p.ink }]}>Which stop are you at?</Text>
+      {(all ? near : near.slice(0, FEW)).map((s) => (
+        <Row key={s.code} title={s.name} detail={`Stop ${s.code}, ${s.road}`} onPress={() => onPick(s)} />
+      ))}
+      <Press onPress={() => setAll(!all)} accessibilityRole="button" style={styles.more}>
+        <Text style={[styles.title, { color: p.ink }]}>{all ? 'Show fewer stops' : 'Show more stops'}</Text>
+      </Press>
+    </Appear>
+  );
+}
+
+/** Says that the position is rough. onPickStop: for where the stops to pick from are not right below. */
+export function RoughNote({ onPage, onPickStop }: { /** Lies on the grey page rather than on white. */ onPage?: boolean; onPickStop?(): void }) {
+  const p = usePalette();
+  return (
+    <Appear style={[styles.note, onPage ? { marginHorizontal: 16, backgroundColor: p.card, borderColor: p.card } : { borderColor: p.line }]}>
+      <Icon name="info" size={20} color={p.ink} />
+      <View style={styles.words}>
+        <View accessible accessibilityLiveRegion="polite" style={styles.said}>
+          <Text style={[styles.title, { color: p.ink }]}>Rough location</Text>
+          <Text style={[styles.text, { color: p.mute }]}>
+            {onPickStop ? 'Trips may start from the wrong stop. Pick yours, or turn on Wi-Fi for a sharper location.'
+              : 'Pick your stop below, or turn on Wi-Fi for a sharper location.'}
+          </Text>
+        </View>
+        {onPickStop ? <Button small label="Pick my stop" onPress={onPickStop} /> : null}
+      </View>
+    </Appear>
+  );
+}
+
+function Row({ icon, title, detail, onPress }: { icon?: ComponentProps<typeof Icon>['name']; title: string; detail: string; onPress(): void }) {
+  const p = usePalette();
+  return (
+    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}, ${detail}`} style={[styles.row, { borderBottomColor: p.line }]}>
+      {icon ? <Icon name={icon} size={20} color={p.mute} /> : null}
+      <View style={styles.main}>
+        <Text style={[styles.title, { color: p.ink }]} numberOfLines={1}>{title}</Text>
+        {detail ? <Text style={[styles.detail, { color: p.mute }]} numberOfLines={1}>{detail}</Text> : null}
+      </View>
+    </Press>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { marginBottom: 14 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 40, paddingHorizontal: 20 },
+  heading: { fontSize: 19, fontWeight: '700' },
+  clear: { minHeight: 40, justifyContent: 'center', paddingLeft: 12 },
+  clearText: { fontSize: 15, fontWeight: '600' },
+  which: { marginTop: 20, marginBottom: 2, paddingHorizontal: 20 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, marginHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1 },
+  main: { flex: 1, gap: 1 },
+  title: { fontSize: 17, fontWeight: '600' },
+  detail: { fontSize: 15 },
+  more: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 20 },
+  note: { flexDirection: 'row', gap: 10, marginHorizontal: 20, marginBottom: 14, paddingHorizontal: 14, paddingVertical: 13, borderWidth: 1, borderRadius: 10 },
+  words: { flex: 1, gap: 12 },
+  said: { gap: 2 },
+  text: { fontSize: 16, lineHeight: 22 },
+});

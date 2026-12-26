@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import type { Point } from '@transport/shared';
+import { isRough, type Located } from './locationCheck';
 import { isBetterFix, quickOrLast, stillGood, toFix, type TripFix } from './tripLocation';
 
 const LOCATION_TIMEOUT_MS = 10_000;
@@ -7,10 +8,10 @@ const LOCATION_TIMEOUT_MS = 10_000;
 // Shared by every screen, so that opening one does not start again from a rough position.
 let closest: TripFix | null = null;
 
-const pointOf = (f: TripFix): Point => ({ lat: f.lat, lng: f.lng });
+const pointOf = (f: TripFix): Located => ({ lat: f.lat, lng: f.lng, accuracy: f.accuracy });
 
 /** The position found a moment ago, on whichever screen; undefined when there is none recent enough. */
-export function recentDevicePlace(): Point | undefined {
+export function recentDevicePlace(): Located | undefined {
   const fix = stillGood(closest, Date.now());
   return fix ? pointOf(fix) : undefined;
 }
@@ -19,7 +20,7 @@ export function recentDevicePlace(): Point | undefined {
 export const lastUsedFix = (): TripFix | null => closest;
 
 /** Device position, or null on denial, timeout or error. Pass `{ ask: false }` to never prompt. */
-export async function getDeviceLocation(opts: { ask?: boolean } = {}): Promise<Point | null> {
+export async function getDeviceLocation(opts: { ask?: boolean } = {}): Promise<Located | null> {
   const ask = opts.ask ?? true;
   try {
     // ask=false: use the position only if permission was already granted; never show a prompt.
@@ -54,14 +55,17 @@ export async function lastDevicePlace(): Promise<Point | null> {
 }
 
 const REFINE_MS = 60_000;
+/** While the position is still rough, as with Wi-Fi off indoors: it may be turned on yet. */
+const REFINE_ROUGH_MS = 300_000;
 /** As close as a phone gets among buildings: no need to look on. */
 const ENOUGH_M = 12;
 
 /**
- * Follows up a quick position, which can be 100 m out, with closer ones as GPS finds them. Gives up after a minute.
+ * Follows up a quick position, which can be 100 m out, with closer ones as GPS finds them. Gives up after a minute, or
+ * five while the position is still rough.
  * Never prompts. Returns a function that stops it.
  */
-export function refineDeviceLocation(onBetter: (at: Point) => void): () => void {
+export function refineDeviceLocation(onBetter: (at: Located) => void): () => void {
   let stopped = false;
   let subscription: Location.LocationSubscription | undefined;
   const stop = () => {
@@ -70,7 +74,13 @@ export function refineDeviceLocation(onBetter: (at: Point) => void): () => void 
     subscription?.remove();
     subscription = undefined;
   };
-  const timer = setTimeout(stop, REFINE_MS);
+  const began = Date.now();
+  const tire = () => {
+    const now = Date.now();
+    if (now - began < REFINE_ROUGH_MS && isRough(stillGood(closest, now)?.accuracy ?? Infinity)) timer = setTimeout(tire, REFINE_MS);
+    else stop();
+  };
+  let timer = setTimeout(tire, REFINE_MS);
   void (async () => {
     try {
       if ((await Location.getForegroundPermissionsAsync()).status !== 'granted' || stopped) return;

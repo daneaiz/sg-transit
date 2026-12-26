@@ -133,12 +133,12 @@ export function LoadingDots({ color }: { color?: string }) {
 }
 
 /** The dots with what is loading beside them, on one line. */
-export function LoadingLine({ text, style }: { text: string; style?: StyleProp<ViewStyle> }) {
+export function LoadingLine({ text, small, style }: { text: string; /** In the size of a detail under a name. */ small?: boolean; style?: StyleProp<ViewStyle> }) {
   const p = usePalette();
   return (
     <View accessible accessibilityRole="progressbar" accessibilityLabel={text} style={[styles.line, style]}>
       <LoadingDots />
-      <Appear from={0} delay={WAIT_MS} style={styles.lineWords}><Text style={[styles.lineText, { color: p.mute }]}>{text}</Text></Appear>
+      <Appear from={0} delay={WAIT_MS} style={styles.lineWords}><Text style={[styles.lineText, small && styles.lineSmall, { color: p.mute }]}>{text}</Text></Appear>
     </View>
   );
 }
@@ -155,5 +155,6 @@ const styles = StyleSheet.create({
   dot: { width: 5, height: 5, borderRadius: 2.5 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   lineWords: { flexShrink: 1 },
+  lineSmall: { fontSize: 15, lineHeight: 19 },
   lineText: { fontSize: 16, lineHeight: 21 },
 });

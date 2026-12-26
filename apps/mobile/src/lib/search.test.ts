@@ -1,5 +1,5 @@
 import { stops } from '@transport/shared';
-import { calmCase, createRequestGate, localStopResults, shouldSearchPlaces, stopAsPlace } from './search';
+import { calmCase, createRequestGate, localStopResults, placeDetail, shouldSearchPlaces, stopAsPlace } from './search';
 
 describe('shouldSearchPlaces', () => {
   it('rejects empty and 1-char', () => {
@@ -63,4 +63,10 @@ it('calmCase takes place names out of capitals', () => {
   expect(calmCase('BUGIS MRT STATION (EW12 / DT14)')).toBe('Bugis MRT Station (EW12 / DT14)');
   expect(calmCase('201 VICTORIA STREET BUGIS+ SINGAPORE 188067')).toBe('201 Victoria Street Bugis+');
   expect(calmCase('Opp Bugis Stn Exit C')).toBe('Opp Bugis Stn Exit C');
+});
+
+it('placeDetail tells a stop from an address, and does not repeat a name', () => {
+  expect(placeDetail(stopAsPlace({ code: '70161', name: 'Mattar Stn Exit A', road: 'Merpati Rd', lat: 1, lng: 1 }))).toBe('Stop 70161, Merpati Rd');
+  expect(placeDetail({ building: 'VIVOCITY', address: '1 HARBOURFRONT WALK SINGAPORE 098585', postcode: '', lat: 1, lng: 1 })).toBe('1 Harbourfront Walk');
+  expect(placeDetail({ building: '', address: '1 HARBOURFRONT WALK', postcode: '', lat: 1, lng: 1 })).toBe('');
 });

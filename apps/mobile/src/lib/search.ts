@@ -19,6 +19,14 @@ export function stopAsPlace(s: BusStop): PlaceResult {
   return { building: s.name, address: `${s.code} · ${s.road}`, postcode: '', lat: s.lat, lng: s.lng };
 }
 
+export const placeName = (pl: PlaceResult) => calmCase(pl.building || pl.address);
+
+/** What to say under a place's name: its address, or a bus stop's number and road. */
+export const placeDetail = (pl: PlaceResult) => {
+  const stop = /^(\d{5}) · (.+)$/.exec(pl.address);
+  return stop ? `Stop ${stop[1]}, ${stop[2]}` : pl.building ? calmCase(pl.address) : '';
+};
+
 /** Only the most recently issued request (and not an invalidated one) is current. */
 export function createRequestGate() {
   let latest = 0;

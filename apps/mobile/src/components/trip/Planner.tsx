@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatKm, inSingapore, nearestStops, planReward, stops, theme } from '@transport/shared';
 import type { BusStop, Collection, PlaceResult, Point, TripPlan } from '@transport/shared';
@@ -9,8 +9,11 @@ import { useAddress } from '../../hooks/useAddress';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
 import { usePalette } from '../../hooks/usePalette';
 import { questStore } from '../../hooks/useQuest';
+import { recentPlaces } from '../../hooks/useRecentPlaces';
+import { useRough } from '../../hooks/useRough';
+import { isRough } from '../../lib/locationCheck';
 import { picker, QUEST_LINERS } from '../../lib/liners';
-import { calmCase, createRequestGate, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
+import { calmCase, createRequestGate, placeName, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
 import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
 import { AlertBanner } from '../AlertBanner';
 import { NoticeBanner } from '../NoticeBanner';
@@ -18,7 +21,7 @@ import { Appear, Reveal } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { Fold } from '../ui/Fold';
 import { BusIcon, Icon, StopSignIcon } from '../ui/Icons';
-import { LoadingDots, LoadingLine, LoadingNote } from '../ui/Loading';
+import { LoadingLine, LoadingNote } from '../ui/Loading';
 import { Note } from '../ui/Note';
 import { Press } from '../ui/Press';
 import { PulseDot } from '../ui/PulseDot';
@@ -26,6 +29,7 @@ import { Stage } from '../ui/Stage';
 import { Text, TextInput } from '../ui/Text';
 import { PlanCard } from './PlanCard';
 import { PlanDetail } from './PlanDetail';
+import { RoughNote, StopChoice, WhereTo } from './WhereTo';
 
 const DEBOUNCE_MS = 300;
 const pickLiner = picker(QUEST_LINERS);
@@ -49,13 +53,13 @@ type Props = {
   onClose(): void;
 };
 
-const placeName = (pl: PlaceResult) => calmCase(pl.building || pl.address);
+/** The keyboard still comes up by itself if the phone is found this soon after opening. Later, it would only get in the way. */
+const KEYBOARD_MS = 2000;
 
 export function Planner({ collection, onStart, onClose }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { device, state, request } = useDeviceLocation();
-  const address = useAddress(device);
   // Where to start, when it is not where the phone is.
   const [start, setStart] = useState<PlaceResult | null>(null);
   const [changingStart, setChangingStart] = useState(false);
@@ -81,8 +85,24 @@ export function Planner({ collection, onStart, onClose }: Props) {
   // Search again when the start changes kind; moves of the device position are checked below.
   const fromKey = start ? `${start.lat},${start.lng}` : device ? 'device' : null;
 
+  // Too far out to name a building or a stop. Precise Location being off has its own words.
+  const rough = useRough(!start && !!device && state !== 'imprecise' && isRough(device.accuracy));
+  const found = useAddress(device, rough !== 'sure');
+  const address = rough === 'sure' ? found : rough === 'rough' && found ? `Somewhere near ${found}` : null;
+
+  // The keyboard would cover the stops to pick from, so it waits for a position that is good enough.
+  const settled = device === null || (!!device && rough === 'sure');
+  const [keyboard] = useState(settled);
+  const [openedAt] = useState(() => Date.now());
+  const toField = useRef<TextInputInstance>(null);
+  // Asked for: the destination was tapped, or a start was picked.
+  const [toOpen, setToOpen] = useState(false);
+  useEffect(() => {
+    if (settled && !keyboard && Date.now() - openedAt < KEYBOARD_MS) toField.current?.focus();
+  }, [settled, keyboard, openedAt]);
+
   // An approximate position can be nearest to the wrong stop.
-  const near = !start && device && inSingapore(device) && state !== 'imprecise' ? device : null;
+  const near = !start && device && inSingapore(device) && state !== 'imprecise' && rough === 'sure' ? device : null;
   const nearLat = near?.lat;
   const nearLng = near?.lng;
   const nearStop = useMemo(() => {
@@ -153,9 +173,11 @@ export function Planner({ collection, onStart, onClose }: Props) {
     setStarts((n) => n + 1);
   };
   const pickPlace = (pl: PlaceResult) => {
+    void recentPlaces.add(pl);
     setPlace(pl);
     setToQuery('');
   };
+  const roughAt = rough === 'rough' && device && inSingapore(device) ? device : null;
   const choosingStart = changingStart || (!start && device === null);
 
   // What the fields ask for shows below them.
@@ -167,13 +189,22 @@ export function Planner({ collection, onStart, onClose }: Props) {
             <Result title="Your location" detail={address ?? 'Where your phone is now'} onPress={() => pickStart(null)} />
           ) : null}
           {fromQuery.trim() ? <PlaceResults query={fromQuery} onPick={pickStart} />
+            : roughAt ? <StopChoice at={roughAt} onPick={(s) => pickStart(stopAsPlace(s))} />
             : device && inSingapore(device) ? <NearbyStarts from={device} onPick={pickStart} />
               : <Note text="Starting from where? Type a place or bus stop." />}
         </>
       );
     }
     if (!place && toQuery.trim()) return <PlaceResults query={toQuery} onPick={pickPlace} />;
-    if (!place) return <Note text={liner} />;
+    if (!place && roughAt && !toOpen) {
+      return (
+        <>
+          <RoughNote />
+          <StopChoice at={roughAt} onPick={(s) => pickStart(stopAsPlace(s))} />
+        </>
+      );
+    }
+    if (!place) return <WhereTo from={start ?? near} liner={liner} onPick={pickPlace} />;
     if (choosingStart) return <Note text="Choose where to start from." />;
     if (search.status === 'error') {
       return (
@@ -231,8 +262,8 @@ export function Planner({ collection, onStart, onClose }: Props) {
               <Field label="Where from?" placeholder="Stop name, number or place" value={fromQuery} onChange={setFromQuery} autoFocus={changingStart} />
             ) : (
               <Start
-                name={start ? placeName(start) : device ? 'Your location' : 'Finding your location'}
-                finding={!start && !device}
+                name={start ? placeName(start) : 'Your location'}
+                finding={!start && (!device || rough === 'finding')}
                 detail={start || !device ? null : state === 'imprecise' ? 'Not exact: Precise Location is off' : address}
                 stop={nearStop}
                 onChange={() => setChangingStart(true)}
@@ -250,8 +281,10 @@ export function Planner({ collection, onStart, onClose }: Props) {
                 label="Where to?"
                 value={toQuery}
                 onChange={setToQuery}
-                autoFocus
+                ref={toField}
+                autoFocus={keyboard || starts > 0 || toOpen}
                 onFocus={() => {
+                  setToOpen(true);
                   setChangingStart(false);
                   setFromQuery('');
                 }}
@@ -269,6 +302,7 @@ export function Planner({ collection, onStart, onClose }: Props) {
       >
         <AlertBanner style={{ marginHorizontal: edge }} />
         <NoticeBanner onPage={cards} style={{ marginHorizontal: edge }} />
+        {roughAt && place && !changingStart ? <RoughNote onPage={cards} onPickStop={() => setChangingStart(true)} /> : null}
         {body()}
       </ScrollView>
     </View>
@@ -306,14 +340,12 @@ function Start({ name, finding, detail, stop, onChange }: {
     <Press
       onPress={onChange}
       accessibilityRole="button"
-      accessibilityLabel={`From: ${name}${detail ? `, ${detail}` : ''}${stop ? `, nearest stop ${stop.name}, ${formatKm(stop.km)} away` : ''}. Change`}
+      accessibilityLabel={`From: ${name}${finding ? ', finding your exact spot' : ''}${detail ? `, ${detail}` : ''}${stop ? `, nearest stop ${stop.name}, ${formatKm(stop.km)} away` : ''}. Change`}
       style={styles.picked}
     >
       <View style={styles.here}>
-        <View style={styles.hereName}>
-          <Text style={[styles.lineText, styles.hereText, { color: p.ink }]} numberOfLines={1}>{name}</Text>
-          {finding ? <LoadingDots /> : null}
-        </View>
+        <Text style={[styles.lineText, { color: p.ink }]} numberOfLines={1}>{name}</Text>
+        <Fold>{finding ? <LoadingLine small text="Finding your exact spot" /> : null}</Fold>
         <Fold>{detail ? <Text style={{ color: p.mute, fontSize: 15 }} numberOfLines={1}>{detail}</Text> : null}</Fold>
         <Fold>
           {stop ? (
@@ -345,12 +377,13 @@ function Picked({ label, name, onClear }: { label: string; name: string; onClear
   );
 }
 
-export function Field({ label, placeholder = label, value, autoFocus, onChange, onFocus }: {
-  label: string; placeholder?: string; value: string; autoFocus?: boolean; onChange(q: string): void; onFocus?(): void;
+export function Field({ ref, label, placeholder = label, value, autoFocus, onChange, onFocus }: {
+  ref?: Ref<TextInputInstance>; label: string; placeholder?: string; value: string; autoFocus?: boolean; onChange(q: string): void; onFocus?(): void;
 }) {
   const p = usePalette();
   return (
     <TextInput
+      ref={ref}
       value={value}
       onChangeText={onChange}
       onFocus={onFocus}
@@ -521,8 +554,6 @@ const styles = StyleSheet.create({
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 4 },
   endDot: { borderColor: theme.alert },
   here: { flex: 1, paddingVertical: 9 },
-  hereName: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  hereText: { flexShrink: 1 },
   hereStop: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 6 },
   hereStopName: { flexShrink: 1, fontSize: 15, fontWeight: '600' },
   lineText: { fontSize: 17, fontWeight: '600' },

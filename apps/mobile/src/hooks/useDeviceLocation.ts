@@ -1,7 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Point } from '@transport/shared';
 import { getDeviceLocation, recentDevicePlace, refineDeviceLocation } from '../lib/deviceLocation';
+import type { Located } from '../lib/locationCheck';
 import { useAppActive } from './useAppActive';
 import { useTripLocation } from './useTripLocation';
 
@@ -16,7 +16,7 @@ let askedOnce = false;
 export function useDeviceLocation() {
   // Permission only: this never watches the position.
   const { state, request } = useTripLocation(false);
-  const [device, setDevice] = useState<Point | null | undefined>(recentDevicePlace);
+  const [device, setDevice] = useState<Located | null | undefined>(recentDevicePlace);
   const active = useAppActive();
   const seq = useRef(0);
   const stopRefining = useRef<() => void>(() => {});

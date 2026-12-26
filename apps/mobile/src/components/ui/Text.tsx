@@ -1,7 +1,8 @@
 import { isLoaded } from 'expo-font';
+import type { Ref } from 'react';
 import {
   StyleSheet, Text as NativeText, TextInput as NativeTextInput,
-  type StyleProp, type TextInputProps, type TextProps, type TextStyle,
+  type StyleProp, type TextInputInstance, type TextInputProps, type TextProps, type TextStyle,
 } from 'react-native';
 import { FONTS } from '../../lib/fonts';
 
@@ -21,6 +22,6 @@ export function Text({ style, condensed, ...rest }: TextProps & { condensed?: bo
   return <NativeText {...rest} style={inBarlow(style, condensed)} />;
 }
 
-export function TextInput({ style, ...rest }: TextInputProps) {
+export function TextInput({ style, ...rest }: TextInputProps & { ref?: Ref<TextInputInstance> }) {
   return <NativeTextInput {...rest} style={inBarlow(style)} />;
 }

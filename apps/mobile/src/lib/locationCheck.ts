@@ -1,9 +1,23 @@
-import { distanceKm, type Fix, type Point } from '@transport/shared';
+import { distanceKm, nearestStops, stops, type BusStop, type Fix, type Point } from '@transport/shared';
 
 /** Closer than this, the nearest stop is the right one, more or less. */
 const SURE_M = 30;
 /** Further out than this, both the stop and the address can be wrong. */
 const ROUGH_M = 100;
+
+/** A position, and how many metres out it may be. */
+export type Located = Point & { accuracy: number };
+
+export const isRough = (accuracy: number): boolean => !(accuracy <= ROUGH_M);
+
+const FEWEST = 10;
+const MOST = 20;
+
+/** The stops anywhere the phone may be, closest to the middle first: ten at least, and not more than can be looked through. */
+export function stopsWithin(at: Located): BusStop[] {
+  const near = nearestStops(stops, at, MOST);
+  return near.filter((s, i) => i < FEWEST || s.km * 1000 <= at.accuracy);
+}
 
 const metres = (m: number) => (m < 1000 ? `${Math.max(1, Math.round(m))} m` : `${(m / 1000).toFixed(1)} km`);
 
