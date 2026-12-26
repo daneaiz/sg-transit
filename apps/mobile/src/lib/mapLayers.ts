@@ -73,7 +73,6 @@ const pick = (key: string, cases: [match: string | number, value: unknown][], ot
 
 /** What the Explore map adds. `faded`: a station is picked, so all but its exits step back. */
 export function exploreLook(mode: MapMode, m: MapColors, faded: boolean) {
-  const on = mode === 'dark' ? theme.map.ink : '#ffffff';
   const strength = faded ? FADED : 1;
   const dimmed = {
     circleOpacity: strength, circleStrokeOpacity: strength, circleOpacityTransition: FADE, circleStrokeOpacityTransition: FADE,
@@ -94,7 +93,10 @@ export function exploreLook(mode: MapMode, m: MapColors, faded: boolean) {
       circleColor: lit, circleStrokeColor: m.edge,
       circleRadius: byZoom([10.8, 0], [12, 4], [15, 8]), circleStrokeWidth: byZoom([10.8, 0], [12, 1.8], [15, 3]),
     },
-    picked: { circleColor: m.ink, circleRadius: 10, circleStrokeColor: on, circleStrokeWidth: 3 },
+    /** In the yellow of its exits. */
+    pickedStation: { circleColor: theme.accent, circleRadius: 10, circleStrokeColor: m.edge, circleStrokeWidth: 3 },
+    /** Its tip is on the stop, which shows below it. */
+    pin: { iconImage: `pin-${mode}`, iconAnchor: 'bottom' as const, iconOffset: [0, 4] as [number, number], iconAllowOverlap: true, iconIgnorePlacement: true },
     exit: {
       ...badge(11), iconImage: `exit-${mode}`, textColor: mode === 'dark' ? '#0f1928' : '#ffffff',
       iconOpacity: strength, textOpacity: strength, iconOpacityTransition: FADE, textOpacityTransition: FADE,

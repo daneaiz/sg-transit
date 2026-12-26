@@ -2,7 +2,7 @@ import { Camera, GeoJSONSource, Images, Layer, Map } from '@maplibre/maplibre-re
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { findStop, inSingapore, stations, stops, type Point } from '@transport/shared';
+import { inSingapore, stations, stops, type Point } from '@transport/shared';
 import { locateTarget, pointsGeoJSON, stopsGeoJSON } from '../lib/mapData';
 import { useMapLoaded } from '../hooks/useMapLoaded';
 import { useMapLook } from '../hooks/useMapLook';
@@ -70,10 +70,8 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
   const stationData = useMemo(() => stationDots(new Set(trains.map((s) => s.name))), [trains]);
   const litStationData = useMemo(() => pointsGeoJSON(trains), [trains]);
   const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
-  const pickedPoint = useMemo(() => {
-    const at = stationName !== null ? findStation(stationName) : stopCode !== null ? findStop(stops, stopCode) : undefined;
-    return pointsGeoJSON(at ? [at] : []);
-  }, [stationName, stopCode]);
+  const pickedStation = useMemo(() => pointsGeoJSON(stations.filter((s) => s.name === stationName)), [stationName]);
+  const pickedStop = useMemo(() => pointsGeoJSON(stops.filter((s) => s.code === stopCode)), [stopCode]);
   const pickedExits = useMemo(() => exitDots(stationName !== null ? [stationName] : []), [stationName]);
 
   // Goes to the rider once, when they are first found, unless they have started looking around.
@@ -151,8 +149,8 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
         <GeoJSONSource id="station-dots" data={stationData} hitbox={FINGER} onPress={pressed('station')}>
           <Layer id="station-dot" type="circle" style={more.station} />
         </GeoJSONSource>
-        <GeoJSONSource id="picked" data={pickedPoint}>
-          <Layer id="picked-dot" type="circle" style={more.picked} />
+        <GeoJSONSource id="picked-station" data={pickedStation}>
+          <Layer id="picked-station" type="circle" style={more.pickedStation} />
         </GeoJSONSource>
         <GeoJSONSource id="me" data={here}>
           <Layer id="me-halo" type="circle" style={look.halo} />
@@ -166,6 +164,9 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
         </GeoJSONSource>
         <GeoJSONSource id="picked-exits" data={pickedExits}>
           <Layer id="picked-exit" type="symbol" minzoom={NUMBERS_FROM} style={more.pickedExit} />
+        </GeoJSONSource>
+        <GeoJSONSource id="picked-stop" data={pickedStop}>
+          <Layer id="pin" type="symbol" style={more.pin} />
         </GeoJSONSource>
       </Map>
 

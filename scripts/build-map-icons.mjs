@@ -1,4 +1,4 @@
-// Draws the plates behind station numbers and exit letters on the Explore map, as apps/mobile/assets/map/*.png.
+// Draws the plates behind station numbers and exit letters on the Explore map, and its pin, as apps/mobile/assets/map/*.png.
 // Run `node scripts/build-map-icons.mjs` after changing a colour here or a line in packages/shared/src/mrt.ts.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
@@ -13,8 +13,8 @@ const lines = [...mrt.matchAll(/code: "(\w+)", name: "[^"]+", color: "(#\w+)"/g)
 if (lines.length === 0) throw new Error("no line colours found");
 
 const MODES = {
-  light: { edge: "#ffffff", exit: "#566575", picked: "#fed415", pickedEdge: "#152238" },
-  dark: { edge: "#0f1928", exit: "#a3b3c2", picked: "#fed415", pickedEdge: "#0f1928" },
+  light: { edge: "#ffffff", exit: "#566575", picked: "#fed415", pickedEdge: "#152238", pin: "#152238", hole: "#ffffff" },
+  dark: { edge: "#0f1928", exit: "#a3b3c2", picked: "#fed415", pickedEdge: "#0f1928", pin: "#edf2f6", hole: "#152238" },
 };
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -34,22 +34,22 @@ function chunk(type, data) {
   return Buffer.concat([size, body, sum]);
 }
 
-/** A rounded box with an edge around it. Sizes in points. */
-function plate({ width, height, radius, border, fill, edge }, scale) {
+/** Colours a picture by what is at each spot: null for nothing. Sizes in points. */
+function draw(width, height, colorAt, scale) {
   const [w, h] = [width * scale, height * scale];
-  const [inner, outer] = [rgb(fill), rgb(edge)];
   const rows = [];
   for (let y = 0; y < h; y++) {
     const row = [0];
     for (let x = 0; x < w; x++) {
-      let covered = 0, filled = 0;
+      const sum = [0, 0, 0];
+      let covered = 0;
       for (let i = 0; i < SAMPLES * SAMPLES; i++) {
-        const at = [x + ((i % SAMPLES) + 0.5) / SAMPLES, y + (Math.floor(i / SAMPLES) + 0.5) / SAMPLES];
-        if (inBox(...at, w, h, 0, radius * scale)) covered++;
-        if (inBox(...at, w, h, border * scale, (radius - border) * scale)) filled++;
+        const color = colorAt((x + ((i % SAMPLES) + 0.5) / SAMPLES) / scale, (y + (Math.floor(i / SAMPLES) + 0.5) / SAMPLES) / scale);
+        if (!color) continue;
+        covered++;
+        color.forEach((c, j) => (sum[j] += c));
       }
-      const share = covered ? filled / covered : 0;
-      row.push(...inner.map((c, i) => Math.round(c * share + outer[i] * (1 - share))), Math.round((covered * 255) / SAMPLES ** 2));
+      row.push(...sum.map((c) => (covered ? Math.round(c / covered) : 0)), Math.round((covered * 255) / SAMPLES ** 2));
     }
     rows.push(Buffer.from(row));
   }
@@ -63,15 +63,49 @@ function plate({ width, height, radius, border, fill, edge }, scale) {
   ]);
 }
 
+/** A rounded box with an edge around it. */
+function plate({ width, height, radius, border, fill, edge }) {
+  const [inner, outer] = [rgb(fill), rgb(edge)];
+  return [width, height, (x, y) => {
+    if (inBox(x, y, width, height, border, radius - border)) return inner;
+    return inBox(x, y, width, height, 0, radius) ? outer : null;
+  }];
+}
+
+const HEAD = { y: 18, r: 15 }, TIP = { y: 41, r: 1.2 }, PIN_EDGE = 2.4, HOLE = 5.2;
+
+/** How far a spot is outside a round head joined to a small round tip below it; negative inside. */
+function outsidePin(x, y) {
+  const [px, py] = [Math.abs(x - 18), y - HEAD.y];
+  const long = TIP.y - HEAD.y;
+  const b = (HEAD.r - TIP.r) / long;
+  const a = Math.sqrt(1 - b * b);
+  const k = -b * px + a * py;
+  if (k < 0) return Math.hypot(px, py) - HEAD.r;
+  if (k > a * long) return Math.hypot(px, py - long) - TIP.r;
+  return px * a + py * b - HEAD.r;
+}
+
+/** A map pin with a hole in its head, 36 by 46. */
+function pin({ fill, edge, hole }) {
+  const [inner, outer, middle] = [rgb(fill), rgb(edge), rgb(hole)];
+  return [36, 46, (x, y) => {
+    if (Math.hypot(x - 18, y - HEAD.y) <= HOLE) return middle;
+    const far = outsidePin(x, y);
+    return far <= 0 ? inner : far <= PIN_EDGE ? outer : null;
+  }];
+}
+
 const out = new URL("../apps/mobile/assets/map/", import.meta.url);
 mkdirSync(out, { recursive: true });
-const write = (name, look) => {
-  for (const scale of SCALES) writeFileSync(new URL(`${name}${scale === 1 ? "" : `@${scale}x`}.png`, out), plate(look, scale));
+const write = (name, picture) => {
+  for (const scale of SCALES) writeFileSync(new URL(`${name}${scale === 1 ? "" : `@${scale}x`}.png`, out), draw(...picture, scale));
 };
 for (const [mode, m] of Object.entries(MODES)) {
-  write(`exit-${mode}`, { width: 18, height: 18, radius: 5, border: 4 / 3, fill: m.exit, edge: m.edge });
-  write(`picked-exit-${mode}`, { width: 28, height: 28, radius: 7, border: 2, fill: m.picked, edge: m.pickedEdge });
+  write(`exit-${mode}`, plate({ width: 18, height: 18, radius: 5, border: 4 / 3, fill: m.exit, edge: m.edge }));
+  write(`picked-exit-${mode}`, plate({ width: 28, height: 28, radius: 7, border: 2, fill: m.picked, edge: m.pickedEdge }));
+  write(`pin-${mode}`, pin({ fill: m.pin, edge: m.edge, hole: m.hole }));
   for (const [line, fill] of [...lines, ["LRT", LRT]]) {
-    write(`plate-${line.toLowerCase()}-${mode}`, { width: 40, height: 20, radius: 5, border: 4 / 3, fill, edge: m.edge });
+    write(`plate-${line.toLowerCase()}-${mode}`, plate({ width: 40, height: 20, radius: 5, border: 4 / 3, fill, edge: m.edge }));
   }
 }

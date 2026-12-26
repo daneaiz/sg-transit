@@ -59,12 +59,14 @@ type Props = {
   collection: Collection;
   onStart(plan: TripPlan, to: string, now: number): Promise<void>;
   onClose(): void;
+  /** A trip was saved for later. */
+  onSaved(): void;
 };
 
 /** The keyboard still comes up by itself if the phone is found this soon after opening. Later, it would only get in the way. */
 const KEYBOARD_MS = 2000;
 
-export function Planner({ going, collection, onStart, onClose }: Props) {
+export function Planner({ going, collection, onStart, onClose, onSaved }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { device, state, request } = useDeviceLocation();
@@ -171,6 +173,7 @@ export function Planner({ going, collection, onStart, onClose }: Props) {
       onAllowLocation={() => void request()}
       onBack={() => setChosen(null)}
       onStart={() => void startTrip(opened.plan, placeName(opened.to))}
+      onSaved={onSaved}
     />
   ) : null);
 

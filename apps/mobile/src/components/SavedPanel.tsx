@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { distanceKm, inSingapore, stops, type PlaceResult, type Point } from '@transport/shared';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
@@ -27,16 +27,29 @@ const VIEWS = [
 // Kept for as long as the app runs, so closing a trip opened from here comes back to the same list.
 let last: Kind = 'stops';
 
+/** Has the panel open on the trips. */
+export const openOnTrips = () => {
+  last = 'trips';
+};
+
 /** A trip to look up: from null is wherever the phone is. */
 export type Going = { from: PlaceResult | null; to: PlaceResult };
 
 /** What the rider has saved: stops, buses, trips to come and places to visit. */
-export function SavedPanel({ onPlan }: { /** Opens the planner, on a trip if given one. */ onPlan(going?: Going): void }) {
+export function SavedPanel({ added, onPlan }: {
+  /** A trip was just saved, which led here. */
+  added: boolean;
+  /** Opens the planner, on a trip if given one. */
+  onPlan(going?: Going): void;
+}) {
   const p = usePalette();
   const { device, locate } = useDeviceLocation();
   const [view, setView] = useState(last);
   const [token, setToken] = useState(0);
   const { toast, say, clear } = useToast();
+  useEffect(() => {
+    if (added) say('Trip saved');
+  }, [added, say]);
   const { refreshing, onRefresh } = usePullRefresh(async () => {
     setToken((t) => t + 1);
     await locate();

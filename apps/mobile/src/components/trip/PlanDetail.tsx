@@ -36,6 +36,8 @@ type Props = {
   onAllowLocation(): void;
   onBack(): void;
   onStart(): void;
+  /** Saved for later, not taken out again. */
+  onSaved(): void;
 };
 
 /** Live times for one bus service at the stop where it is boarded. */
@@ -72,7 +74,7 @@ function Strong({ children }: { children: ReactNode }) {
 }
 
 /** One trip in full: what it earns, each step of the way, and the button that starts it. */
-export function PlanDetail({ plan, reward, start, address, end, location, failed, onAllowLocation, onBack, onStart }: Props) {
+export function PlanDetail({ plan, reward, start, address, end, location, failed, onAllowLocation, onBack, onStart, onSaved }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const firstBus = plan.legs.findIndex((l) => l.mode === 'bus');
@@ -83,7 +85,9 @@ export function PlanDetail({ plan, reward, start, address, end, location, failed
   const key = tripKey({ from: start, to: end });
   const saved = useSavedList(savedTrips).items.find((t) => tripKey(t) === key);
   const save = async (leaveAt: number | null) => {
-    if (await toggleTrip(saved ?? newTrip(start, end, leaveAt, plan))) say(savedText('Trip', !saved));
+    if (!(await toggleTrip(saved ?? newTrip(start, end, leaveAt, plan)))) return;
+    if (saved) say(savedText('Trip', false));
+    else onSaved();
   };
   return (
     <View style={[styles.screen, { backgroundColor: p.bg }]}>

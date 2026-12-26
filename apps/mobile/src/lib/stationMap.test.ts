@@ -70,7 +70,7 @@ describe.each(['light', 'dark'] as const)('exploreLook, %s', (mode) => {
     );
     const paint = /color|opacity|halo|^circle/;
     const layout = /^(?!.*(color|opacity|halo|^circle))/;
-    const layers = Object.entries({ stop: look.stop, station: look.station, picked: look.picked, exit: look.exit, pickedExit: look.pickedExit, name: look.name, number: look.number })
+    const layers = Object.entries({ stop: look.stop, station: look.station, pickedStation: look.pickedStation, pin: look.pin, exit: look.exit, pickedExit: look.pickedExit, name: look.name, number: look.number })
       .map(([id, style]) => ({
         id, source: 'x', type: 'circleRadius' in style ? 'circle' : 'symbol', paint: kebab(style, paint), layout: kebab(style, layout),
       }));
