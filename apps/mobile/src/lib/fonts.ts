@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 
 /** Barlow, with its letters in the middle of the line. Made by scripts/centre-fonts.mjs. */
 export const FONT_FILES = {
@@ -11,7 +10,7 @@ export const FONT_FILES = {
 };
 
 /** The filled and outlined icons of the tab bar, loaded with the fonts so that they never pop in late. */
-export const ICON_FONTS = { ...Ionicons.font, ...MaterialCommunityIcons.font };
+export const ICON_FONTS = Ionicons.font;
 
 export const FONTS = {
   regular: 'Barlow_400Regular',

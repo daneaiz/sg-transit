@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,6 +6,7 @@ import { usePalette } from '../hooks/usePalette';
 import { tick } from '../lib/haptics';
 import { QUICK_MS } from '../lib/motion';
 import { Pop } from './ui/Appear';
+import { StickerIcon } from './ui/Icons';
 import { Press } from './ui/Press';
 
 export type Tab = 'quest' | 'explore' | 'saved' | 'badges' | 'me';
@@ -62,12 +62,12 @@ function TabIcon({ icon, on }: { icon: (typeof TABS)[number]['icon']; on: boolea
     <View>
       <Animated.View style={{ opacity: filled.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }}>
         {icon === 'sticker'
-          ? <MaterialCommunityIcons name="sticker-outline" size={SIZE} color={p.mute} />
+          ? <StickerIcon size={SIZE} color={p.mute} />
           : <Ionicons name={`${icon}-outline`} size={SIZE} color={p.mute} />}
       </Animated.View>
       <Animated.View style={[styles.over, { opacity: filled }]}>
         {icon === 'sticker'
-          ? <MaterialCommunityIcons name="sticker" size={SIZE} color={p.ink} />
+          ? <StickerIcon size={SIZE} color={p.ink} filled />
           : <Ionicons name={icon} size={SIZE} color={p.ink} />}
       </Animated.View>
     </View>

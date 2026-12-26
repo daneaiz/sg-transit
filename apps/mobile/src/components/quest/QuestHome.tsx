@@ -1,4 +1,3 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import type { ComponentType, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -22,7 +21,7 @@ import { NoticeBanner } from '../NoticeBanner';
 import { Reveal } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { Emoji } from '../ui/Emoji';
-import { BusIcon, Icon, TrainIcon } from '../ui/Icons';
+import { BusIcon, Icon, StickerIcon, TrainIcon } from '../ui/Icons';
 import { LoadingDots } from '../ui/Loading';
 import { Press } from '../ui/Press';
 import { LevelBar } from '../ui/Progress';
@@ -145,7 +144,7 @@ export function QuestHome({ collection: c, onPlan, onProfile, newLevel, onNewLev
         </Press>
         <View accessible style={[styles.goal, { borderTopColor: p.line }]}>
           {goal.rest
-            ? <MaterialCommunityIcons name="sticker-outline" size={22} color={p.ink} />
+            ? <StickerIcon color={p.ink} />
             : <Icon name="award" color={p.ink} />}
           <Text style={[styles.goalText, { color: p.mute }]}>
             {goal.lead} <Text style={[styles.goalName, { color: p.ink }]}>{goal.name}</Text>{goal.rest ? ` ${goal.rest}` : ''}

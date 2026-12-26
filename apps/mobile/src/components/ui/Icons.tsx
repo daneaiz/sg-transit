@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import type { ComponentProps } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import type { NextBus } from '@transport/shared';
 
 type Name = ComponentProps<typeof Feather>['name'];
@@ -96,6 +96,14 @@ export function BookmarkIcon({ size = 22, color, filled }: Drawn & { filled?: bo
       <View style={styles.abs}><Icon name="bookmark" size={size} color={color} /></View>
     </View>
   );
+}
+
+const STICKER = require('../../../assets/images/icon-sticker.png');
+const STICKER_OUTLINE = require('../../../assets/images/icon-sticker-outline.png');
+
+/** A sticker with a peeled corner. A picture, drawn to match the lines of the tab bar's Ionicons, which have no sticker. */
+export function StickerIcon({ size = 22, color, filled }: Drawn & { filled?: boolean }) {
+  return <Image source={filled ? STICKER : STICKER_OUTLINE} tintColor={color} style={{ width: size, height: size }} />;
 }
 
 /** A map-tack: outlined, or filled when `filled`. */
