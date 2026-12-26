@@ -1,5 +1,6 @@
 import { distanceKm, type BusStop, type PlaceResult, type Point } from '@transport/shared';
 import type { KeyValueStorage } from '../hooks/favouritesStore';
+import { placeDetail, placeName, stopAsPlace } from './search';
 
 const KEY = 'recent-places';
 /** How many show. */
@@ -55,9 +56,32 @@ export function createRecentStore(storage: KeyValueStorage) {
   };
 }
 
-/** Closer than this, the rider is at the stop already. */
-const AT_KM = 0.15;
+/** Closer than this, a trip there makes no sense. */
+const CLOSE_KM = 0.1;
 
-/** The saved stops worth offering as a destination: not the one the trip starts at, nor one listed as recent. */
-export const savedToOffer = (saved: BusStop[], from: Point | null, recent: PlaceResult[]): BusStop[] =>
-  saved.filter((s) => !(from && distanceKm(s, from) < AT_KM) && !recent.some((r) => r.lat === s.lat && r.lng === s.lng));
+export type Offer = {
+  key: string;
+  icon: 'map-pin' | 'bookmark';
+  name: string;
+  detail: string;
+  place: PlaceResult;
+  /** How far it is from where the trip starts: null while that is not known. */
+  km: number | null;
+  /** Too close to go to. */
+  close: boolean;
+};
+
+/** Saved places and stops to offer as a destination, without those listed as recent. Farthest first, once the start is known: what is near makes a very short trip. */
+export function savedToOffer(places: PlaceResult[], stops: BusStop[], from: Point | null, recent: PlaceResult[]): Offer[] {
+  const measured = (o: Omit<Offer, 'km' | 'close'>): Offer => {
+    const km = from ? distanceKm(o.place, from) : null;
+    return { ...o, km, close: km !== null && km < CLOSE_KM };
+  };
+  const all = [
+    ...places.filter((pl) => !recent.some((r) => same(r, pl)))
+      .map((pl) => measured({ key: `p:${pl.building}|${pl.address}`, icon: 'map-pin', name: placeName(pl), detail: placeDetail(pl), place: pl })),
+    ...stops.filter((s) => !recent.some((r) => r.lat === s.lat && r.lng === s.lng))
+      .map((s) => measured({ key: `s:${s.code}`, icon: 'bookmark', name: s.name, detail: `Stop ${s.code}, ${s.road}`, place: stopAsPlace(s) })),
+  ];
+  return all.sort((a, b) => (b.km ?? 0) - (a.km ?? 0));
+}

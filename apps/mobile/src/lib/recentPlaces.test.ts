@@ -38,9 +38,29 @@ it('starts empty when what was saved is unreadable or not places', async () => {
   }
 });
 
-it('leaves out the saved stop the rider is at, and any already listed', () => {
+describe('what is saved, as destinations', () => {
   const stop = (code: string, lat: number) => ({ code, name: code, road: 'Rd', lat, lng: 103.8 });
-  const saved = [stop('1', 1.3), stop('2', 1.31), stop('3', 1.32)];
-  expect(savedToOffer(saved, { lat: 1.3005, lng: 103.8 }, [place('x', 1.32)]).map((s) => s.code)).toEqual(['2']);
-  expect(savedToOffer(saved, null, [])).toHaveLength(3);
+  const stops = [stop('1', 1.3), stop('2', 1.31), stop('3', 1.32)];
+  const names = (o: { name: string }[]) => o.map((x) => x.name.toUpperCase());
+
+  it('lists the farthest first, places and stops alike', () => {
+    const offers = savedToOffer([place('Mid', 1.315)], stops, { lat: 1.3005, lng: 103.8 }, []);
+    expect(names(offers)).toEqual(['3', 'MID', '2', '1']);
+    expect(offers[0].km).toBeCloseTo(2.17, 1);
+  });
+
+  it('marks only what is under 100 m away as too close', () => {
+    const offers = savedToOffer([place('Here', 1.3008), place('There', 1.3011)], [stop('1', 1.3)], { lat: 1.3, lng: 103.8 }, []);
+    expect(offers.map((o) => [o.name.toUpperCase(), o.close])).toEqual([['THERE', false], ['HERE', true], ['1', true]]);
+  });
+
+  it('leaves out what is listed as recent', () => {
+    expect(names(savedToOffer([place('Mid', 1.315)], stops, null, [place('Mid', 1.315), place('x', 1.32)]))).toEqual(['1', '2']);
+  });
+
+  it('keeps the saved order, without distances, while the start is not known', () => {
+    const offers = savedToOffer([place('Mid', 1.315)], stops, null, []);
+    expect(names(offers)).toEqual(['MID', '1', '2', '3']);
+    expect(offers.every((o) => o.km === null && !o.close)).toBe(true);
+  });
 });

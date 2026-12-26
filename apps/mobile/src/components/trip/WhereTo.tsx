@@ -1,6 +1,6 @@
 import { useMemo, useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { stops, type BusStop, type PlaceResult, type Point } from '@transport/shared';
+import { distanceKm, formatKm, stops, type BusStop, type PlaceResult, type Point } from '@transport/shared';
 import { useFavourites } from '../../hooks/useFavourites';
 import { usePalette } from '../../hooks/usePalette';
 import { recentPlaces, useRecentPlaces } from '../../hooks/useRecentPlaces';
@@ -9,7 +9,7 @@ import { stopsWithin, type Located } from '../../lib/locationCheck';
 import { savedToOffer } from '../../lib/recentPlaces';
 import { savedEntries } from '../../lib/saved';
 import { byVisit, placeKey } from '../../lib/savedThings';
-import { placeDetail, placeName, stopAsPlace } from '../../lib/search';
+import { placeDetail, placeName } from '../../lib/search';
 import { Appear } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icons';
@@ -17,7 +17,7 @@ import { Note } from '../ui/Note';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 
-/** Where to go, before anything is typed: the places last picked, then what is saved: places to visit and stops. A line of cheer when there are neither. */
+/** Where to go, before anything is typed: the places last picked, then what is saved, farthest first. A line of cheer when there are neither. */
 export function WhereTo({ from, liner, onPick }: {
   /** Where the trip starts, once that is known well enough. */
   from: Point | null; liner: string; onPick(pl: PlaceResult): void;
@@ -25,17 +25,18 @@ export function WhereTo({ from, liner, onPick }: {
   const p = usePalette();
   const recent = useRecentPlaces();
   const { codes } = useFavourites();
-  const saved = useMemo(
-    () => savedToOffer(savedEntries(codes, stops).flatMap((e) => (e.stop ? [e.stop] : [])), from, recent ?? []),
-    [codes, from, recent],
-  );
   const { items, ready } = useSavedList(savedPlaces);
-  const places = useMemo(() => {
-    const listed = new Set((recent ?? []).map(placeKey));
-    return byVisit(items).toVisit.map((s) => s.place).filter((pl) => !listed.has(placeKey(pl)));
-  }, [items, recent]);
+  // Measured anew only after a real move, so that rows do not trade places under the finger.
+  const [at, setAt] = useState(from);
+  if (from ? !at || distanceKm(at, from) > MOVED_KM : at) setAt(from);
+  const saved = useMemo(() => savedToOffer(
+    byVisit(items).toVisit.map((s) => s.place),
+    savedEntries(codes, stops).flatMap((e) => (e.stop ? [e.stop] : [])),
+    at,
+    recent ?? [],
+  ), [items, codes, at, recent]);
   if (!recent || !ready) return null;
-  if (recent.length === 0 && codes.length === 0 && places.length === 0) return <Note text={liner} />;
+  if (recent.length === 0 && saved.length === 0) return <Note text={liner} />;
   return (
     <Appear key={recent.length > 0 ? 'recent' : 'saved'}>
       {recent.length > 0 ? (
@@ -51,17 +52,25 @@ export function WhereTo({ from, liner, onPick }: {
           ))}
         </View>
       ) : null}
-      {saved.length + places.length > 0 ? (
+      {saved.length > 0 ? (
         <View style={styles.section}>
           <View style={styles.head}>
             <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>Saved</Text>
           </View>
-          {places.map((pl) => (
-            <Row key={placeKey(pl)} icon="map-pin" title={placeName(pl)} detail={placeDetail(pl)} onPress={() => onPick(pl)} />
-          ))}
-          {saved.map((s) => (
-            <Row key={s.code} icon="bookmark" title={s.name} detail={`Stop ${s.code}, ${s.road}`} onPress={() => onPick(stopAsPlace(s))} />
-          ))}
+          {/* A new order fades in, rather than have rows jump. */}
+          <Appear key={saved.map((o) => o.key).join()} from={0}>
+            {saved.map((o) => (
+              <Row
+                key={o.key}
+                icon={o.icon}
+                title={o.name}
+                detail={o.close ? "You're close by to this 👀" : o.detail}
+                far={o.km === null ? undefined : formatKm(o.km)}
+                disabled={o.close}
+                onPress={() => onPick(o.place)}
+              />
+            ))}
+          </Appear>
         </View>
       ) : null}
     </Appear>
@@ -69,6 +78,7 @@ export function WhereTo({ from, liner, onPick }: {
 }
 
 const FEW = 5;
+const MOVED_KM = 0.1;
 
 /** Every stop where a rider of uncertain position may be. Without distances, which would be guesses. */
 export function StopChoice({ at, onPick }: { at: Located; onPick(s: BusStop): void }) {
@@ -109,15 +119,25 @@ export function RoughNote({ onPage, onPickStop }: { /** Lies on the grey page ra
   );
 }
 
-function Row({ icon, title, detail, onPress }: { icon?: ComponentProps<typeof Icon>['name']; title: string; detail: string; onPress(): void }) {
+function Row({ icon, title, detail, far, disabled, onPress }: {
+  icon?: ComponentProps<typeof Icon>['name']; title: string; detail: string; /** The distance to it. */ far?: string; disabled?: boolean; onPress(): void;
+}) {
   const p = usePalette();
   return (
-    <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}, ${detail}`} style={[styles.row, { borderBottomColor: p.line }]}>
+    <Press
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${detail}${far ? `, ${far} away` : ''}`}
+      accessibilityState={{ disabled: !!disabled }}
+      style={[styles.row, { borderBottomColor: p.line }]}
+    >
       {icon ? <Icon name={icon} size={20} color={p.mute} /> : null}
       <View style={styles.main}>
-        <Text style={[styles.title, { color: p.ink }]} numberOfLines={1}>{title}</Text>
+        <Text style={[styles.title, { color: disabled ? p.mute : p.ink }]} numberOfLines={1}>{title}</Text>
         {detail ? <Text style={[styles.detail, { color: p.mute }]} numberOfLines={1}>{detail}</Text> : null}
       </View>
+      {far ? <Appear from={0}><Text style={[styles.detail, { color: p.mute }]}>{far}</Text></Appear> : null}
     </Press>
   );
 }

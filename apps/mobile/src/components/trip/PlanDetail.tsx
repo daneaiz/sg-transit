@@ -16,7 +16,7 @@ import type { LocationState } from '../../lib/tripLocation';
 import { AlertBanner } from '../AlertBanner';
 import { BackLink, Button } from '../ui/Button';
 import { LoadingLine } from '../ui/Loading';
-import { SaveButton } from '../ui/SaveButton';
+import { SaveForLater } from '../ui/SaveButton';
 import { Text } from '../ui/Text';
 import { JourneyTimeline } from './JourneyTimeline';
 import { LocationBanner } from './LocationBanner';
@@ -89,10 +89,7 @@ export function PlanDetail({ plan, reward, start, address, end, location, failed
     <View style={[styles.screen, { backgroundColor: p.bg }]}>
       <View style={styles.side}><BackLink label="All trips" onPress={onBack} /></View>
       <View style={styles.fill}><ScrollView style={styles.fill} contentContainerStyle={[styles.side, styles.content]}>
-        <View style={styles.top}>
-          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>{to}</Text>
-          <SaveButton name={`trip to ${to}`} on={!!saved} onPress={() => (saved ? void save(null) : setAsking(true))} />
-        </View>
+        <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>{to}</Text>
         <Text style={[styles.summary, { color: p.mute }]}>{planSummary(plan)}</Text>
         <View style={[styles.reward, { borderColor: p.line }]}>
           <Text condensed style={[styles.xp, { color: p.ink }]}>{reward.points} XP</Text>
@@ -113,6 +110,7 @@ export function PlanDetail({ plan, reward, start, address, end, location, failed
         <LocationBanner state={location} onAllow={onAllowLocation} />
         {failed ? <Text style={[styles.failed, { color: p.ink }]}>Couldn&apos;t start the trip. Try again.</Text> : null}
         <Button label="Start trip" onPress={onStart} />
+        <SaveForLater on={!!saved} onPress={() => (saved ? void save(null) : setAsking(true))} />
       </View>
       {asking ? (
         <WhenDrawer trip={`${to}, ${plan.minutes} min`} onSave={(leaveAt) => void save(leaveAt)} onClose={() => setAsking(false)} />
@@ -126,8 +124,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   side: { paddingHorizontal: 20 },
   content: { paddingBottom: 12 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 6 },
-  title: { flex: 1, fontSize: 32, lineHeight: 36, fontWeight: '700' },
+  title: { marginTop: 6, fontSize: 32, lineHeight: 36, fontWeight: '700' },
   summary: { marginTop: 4, fontSize: 17 },
   reward: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, marginTop: 18, marginBottom: 22,
