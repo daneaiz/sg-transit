@@ -40,9 +40,12 @@ export function daysAhead(now: number): Day[] {
 /** The time to offer first: soon today, the morning on any other day. */
 export const firstTime = (start: number, now: number) => (start > now ? MORNING : earliest(start, now));
 
-/** One step earlier or later, kept to times that can still be made. */
+/** One step earlier or later, kept to times that can still be made. From between two steps, to the nearer one that way. */
 export const stepTime = (minutes: number, by: 1 | -1, start: number, now: number) =>
-  Math.min(LAST, Math.max(earliest(start, now), minutes + by * STEP));
+  Math.min(LAST, Math.max(earliest(start, now), ((by === 1 ? Math.floor(minutes / STEP) : Math.ceil(minutes / STEP)) + by) * STEP));
+
+/** Its day, and its minutes after midnight. */
+export const dayAndTime = (at: number) => ({ day: dayStart(at), minutes: Math.floor((at - dayStart(at)) / MINUTE) });
 
 export const timeOn = (start: number, minutes: number) => start + minutes * MINUTE;
 

@@ -94,7 +94,7 @@ export function PlanDetail({ plan, reward, start, address, end, location, later,
     else onSaved();
   };
   const [now] = useState(() => Date.now());
-  const saveLater = async (leaveAt: number) => {
+  const saveLater = async (leaveAt: number | null) => {
     if (await putTrip(newTrip(start, end, leaveAt, plan))) onSaved();
   };
   return (
@@ -121,7 +121,7 @@ export function PlanDetail({ plan, reward, start, address, end, location, later,
       </ScrollView><Toast low toast={toast} onGone={clear} /></View>
       <View style={[styles.side, styles.actions, { paddingBottom: insets.bottom + 12 }]}>
         {later ? (
-          <Button label={firstDay(later, now) === 'today' ? 'Save for today' : 'Save for tomorrow'} onPress={() => void saveLater(later)} />
+          <Button label={firstDay(later, now) === 'today' ? 'Save for today' : 'Save for tomorrow'} onPress={() => setAsking(true)} />
         ) : (
           <>
             <LocationBanner state={location} onAllow={onAllowLocation} />
@@ -132,7 +132,12 @@ export function PlanDetail({ plan, reward, start, address, end, location, later,
         )}
       </View>
       {asking ? (
-        <WhenDrawer trip={`${to}, ${plan.minutes} min`} onSave={(leaveAt) => void save(leaveAt)} onClose={() => setAsking(false)} />
+        <WhenDrawer
+          trip={`${to}, ${plan.minutes} min`}
+          first={later}
+          onSave={(leaveAt) => void (later ? saveLater(leaveAt) : save(leaveAt))}
+          onClose={() => setAsking(false)}
+        />
       ) : null}
     </View>
   );

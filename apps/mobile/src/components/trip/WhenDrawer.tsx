@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { usePalette } from '../../hooks/usePalette';
 import { tick } from '../../lib/haptics';
-import { daysAhead, earliest, firstTime, stepTime, timeOn } from '../../lib/leaveTime';
+import { dayAndTime, daysAhead, earliest, firstTime, stepTime, timeOn } from '../../lib/leaveTime';
 import { clockText } from '../../lib/notice';
 import { Button } from '../ui/Button';
 import { Drawer } from '../ui/Drawer';
@@ -15,26 +15,31 @@ import { Text } from '../ui/Text';
 const REPEAT_MS = 110;
 
 /** Asks when a trip to be saved is for: any day, or a day and a time to leave. Mounted only while open. */
-export function WhenDrawer({ trip, onSave, onClose }: {
+export function WhenDrawer({ trip, first, onSave, onClose }: {
   /** What it is for: "Techplace II, 45 min". */
   trip: string;
+  /** When the first trip leaves, if there is none before it. Already chosen, with no earlier days. */
+  first?: number;
   /** Called once it has slid away. null: any day. */
   onSave(leaveAt: number | null): void;
   onClose(): void;
 }) {
   const p = usePalette();
   const [now] = useState(() => Date.now());
-  const [days] = useState(() => daysAhead(now));
+  const [offered] = useState(() => (first === undefined ? null : dayAndTime(first)));
+  const [days] = useState(() => daysAhead(now).filter((d) => !offered || d.start >= offered.day));
   // null: any day.
-  const [day, setDay] = useState<number | null>(null);
-  const [minutes, setMinutes] = useState(0);
+  const [day, setDay] = useState<number | null>(offered?.day ?? null);
+  const [minutes, setMinutes] = useState(offered?.minutes ?? 0);
   const [saving, setSaving] = useState(false);
 
   const choose = (start: number | null) => {
     tick();
     setDay(start);
     // A time already chosen stays, if it can still be made on the new day.
-    if (start !== null) setMinutes((m) => (day === null ? firstTime(start, now) : Math.max(m, earliest(start, now))));
+    if (start === null) return;
+    if (day !== null) setMinutes((m) => Math.max(m, earliest(start, now)));
+    else setMinutes(start === offered?.day ? offered.minutes : firstTime(start, now));
   };
   const step = (by: 1 | -1) => {
     if (day === null) return;

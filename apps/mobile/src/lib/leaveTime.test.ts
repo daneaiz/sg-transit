@@ -1,4 +1,4 @@
-import { dayPassed, daysAhead, earliest, firstTime, leaveText, shortDate, stepTime, timeOn } from './leaveTime';
+import { dayAndTime, dayPassed, daysAhead, earliest, firstTime, leaveText, shortDate, stepTime, timeOn } from './leaveTime';
 
 const at = (iso: string) => Date.parse(`${iso}+08:00`);
 const now = at('2026-12-26T14:07:00');
@@ -24,6 +24,13 @@ it('offers only times that can still be made', () => {
   expect(stepTime(0, -1, tomorrow.start, now)).toBe(0);
   expect(stepTime(23 * 60 + 45, 1, tomorrow.start, now)).toBe(23 * 60 + 45);
   expect(stepTime(9 * 60, 1, tomorrow.start, now)).toBe(9 * 60 + 15);
+});
+
+it("steps from a trip's own time to the quarter hours around it", () => {
+  const { day, minutes } = dayAndTime(at('2026-12-27T05:56:11'));
+  expect([day, minutes]).toEqual([at('2026-12-27T00:00:00'), 5 * 60 + 56]);
+  expect(stepTime(minutes, 1, day, now)).toBe(6 * 60);
+  expect(stepTime(minutes, -1, day, now)).toBe(5 * 60 + 45);
 });
 
 it('says when to leave', () => {
