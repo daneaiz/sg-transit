@@ -17,6 +17,7 @@ import { Confetti } from './Confetti';
 const WHOLE = require('../../../assets/pack/pack.png');
 const BODY = require('../../../assets/pack/pack-body.png');
 const TOP = require('../../../assets/pack/pack-top.png');
+const GLOW = require('../../../assets/pack/glow.png');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const PACK = { width: 240, height: 330 };
@@ -86,6 +87,7 @@ export function StickerPack({ stickers: given, replay, onDone }: Props) {
   const open = phase === 'shown' || phase === 'leaving';
   return (
     <View style={styles.screen}>
+      <View pointerEvents="none" style={styles.middle}><PackGlow on={phase === 'closed'} /></View>
       {open ? <View pointerEvents="none" style={styles.middle}><Halo /></View> : null}
       <View pointerEvents="box-none" style={styles.middle}>
         <Prize key={index} sticker={now} phase={phase} packed={index === 0} label={words.label} onPress={next} />
@@ -193,6 +195,29 @@ function Pack({ phase, onPress }: { phase: Phase; onPress(): void }) {
   );
 }
 
+/** Warm light behind the pack, breathing slowly until it is torn. */
+function PackGlow({ on }: { on: boolean }) {
+  const still = useReducedMotion();
+  const [shown] = useState(() => new Animated.Value(0));
+  const [breath] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const run = Animated.timing(shown, { toValue: on ? 1 : 0, duration: on ? 600 : 450, easing: SETTLE, useNativeDriver: true });
+    run.start();
+    return () => run.stop();
+  }, [on, shown]);
+  useEffect(() => {
+    if (still) return;
+    const to = (toValue: number) => Animated.timing(breath, { toValue, duration: 1800, easing: Easing.inOut(Easing.quad), useNativeDriver: true });
+    // It goes on breathing as it fades, so that it does not jump.
+    const run = Animated.loop(Animated.sequence([to(1), to(0)]));
+    run.start();
+    return () => run.stop();
+  }, [breath, still]);
+  const opacity = still ? 0.85 : breath.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] });
+  const scale = still ? 1 : breath.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.04] });
+  return <Animated.Image source={GLOW} accessible={false} style={[styles.glow, { opacity: Animated.multiply(shown, opacity), transform: [{ scale }] }]} />;
+}
+
 /** One sticker. The first comes up out of the pack, and any after it from below. */
 function Prize({ sticker, phase, packed, label, onPress }: {
   sticker: EarnedSticker; phase: Phase; packed: boolean; label: string; onPress(): void;
@@ -297,6 +322,7 @@ const styles = StyleSheet.create({
   middle: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   mouth: { transform: [{ translateY: TEAR_AT - PACK.height / 2 }] },
   picture: { position: 'absolute', left: -ROOM, top: -ROOM, width: PACK.width + ROOM * 2, height: PACK.height + ROOM * 2 + 10 },
+  glow: { width: 760, height: 760 },
   halo: { width: 0, height: 0 },
   words: { position: 'absolute', left: 24, right: 24, gap: 6 },
   title: { color: '#ffffff', fontSize: 32, lineHeight: 38, fontWeight: '700', textAlign: 'center' },
