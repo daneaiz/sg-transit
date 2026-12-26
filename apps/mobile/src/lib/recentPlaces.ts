@@ -1,8 +1,7 @@
-import { distanceKm, type BusStop, type PlaceResult, type Point } from '@transport/shared';
+import { distanceKm, findStop, stops as allStops, type BusStop, type PlaceResult, type Point } from '@transport/shared';
 import type { KeyValueStorage } from '../hooks/favouritesStore';
 import { placeDetail, placeName, stopAsPlace } from './search';
 
-const KEY = 'recent-places';
 /** How many show. */
 export const RECENT_SHOWN = 3;
 
@@ -19,7 +18,7 @@ const isPlace = (x: unknown): x is PlaceResult => {
 };
 
 /** Keeps them on this phone. places is null until read. One that cannot be read starts empty: nothing dear is lost. */
-export function createRecentStore(storage: KeyValueStorage) {
+export function createRecentStore(storage: KeyValueStorage, key: string) {
   let places: PlaceResult[] | null = null;
   let loading: Promise<void> | undefined;
   const listeners = new Set<() => void>();
@@ -29,10 +28,10 @@ export function createRecentStore(storage: KeyValueStorage) {
   };
   const save = (next: PlaceResult[]) => {
     set(next);
-    return storage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+    return storage.setItem(key, JSON.stringify(next)).catch(() => {});
   };
   const load = (): Promise<void> => {
-    loading ??= storage.getItem(KEY).then((raw) => {
+    loading ??= storage.getItem(key).then((raw) => {
       const saved: unknown = raw ? JSON.parse(raw) : [];
       set(Array.isArray(saved) ? saved.filter(isPlace).slice(0, RECENT_SHOWN) : []);
     }).catch(() => set([]));
@@ -54,6 +53,16 @@ export function createRecentStore(storage: KeyValueStorage) {
       return () => void listeners.delete(l);
     },
   };
+}
+
+/** The bus stop kept as a place by stopAsPlace; undefined when it is no longer one. */
+export const stopOf = (pl: PlaceResult): BusStop | undefined => findStop(allStops, pl.address.slice(0, 5));
+
+/** Saved stops to look up, without those listed as recent. Nearest first, once it is known where the rider is. */
+export function savedNearest(stops: BusStop[], from: Point | null, recent: PlaceResult[]): { stop: BusStop; km: number | null }[] {
+  return stops.filter((s) => !recent.some((r) => stopOf(r)?.code === s.code))
+    .map((stop) => ({ stop, km: from ? distanceKm(stop, from) : null }))
+    .sort((a, b) => (a.km ?? 0) - (b.km ?? 0));
 }
 
 /** Closer than this, a trip there makes no sense. */

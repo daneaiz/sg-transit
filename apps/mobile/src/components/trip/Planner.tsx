@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatKm, inSingapore, nearestStops, planReward, stops, theme } from '@transport/shared';
+import { distanceKm, formatKm, inSingapore, nearestStops, planReward, stops, theme } from '@transport/shared';
 import type { BusStop, Collection, PlaceResult, Point, TripPlan } from '@transport/shared';
 import { api } from '../../api';
 import { useAddress } from '../../hooks/useAddress';
@@ -34,7 +34,7 @@ import { Text, TextInput } from '../ui/Text';
 import { PlanCard } from './PlanCard';
 import { PlanDetail } from './PlanDetail';
 import { Toast } from './Toast';
-import { RoughNote, StopChoice, WhereTo } from './WhereTo';
+import { RoughNote, Row, StopChoice, WhereTo } from './WhereTo';
 
 const DEBOUNCE_MS = 300;
 const pickLiner = picker(QUEST_LINERS);
@@ -437,11 +437,11 @@ function Result({ title, detail, onPress, onBuses, save }: {
   );
 }
 
-export function StopResults({ query, onPick }: { query: string; onPick(s: BusStop): void }) {
+export function StopResults({ query, from, onPick }: { query: string; /** Where distances are from. */ from?: Point | null; onPick(s: BusStop): void }) {
   const results = useMemo(() => localStopResults(query), [query]);
-  if (results.length === 0) return <Note title="No stops found" text="Try part of the stop's name, or its 5-digit code." />;
+  if (results.length === 0) return <Note title="No stops found" text="Try part of the stop's name, or its 5-digit number." />;
   return results.map((s) => (
-    <Result key={s.code} title={s.name} detail={`Stop ${s.code}, ${s.road}`} onPress={() => onPick(s)} />
+    <Row key={s.code} title={s.name} detail={`Stop ${s.code}, ${s.road}`} far={from ? formatKm(distanceKm(s, from)) : undefined} onPress={() => onPick(s)} />
   ));
 }
 

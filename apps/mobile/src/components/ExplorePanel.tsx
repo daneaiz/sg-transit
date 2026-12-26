@@ -1,68 +1,97 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { theme } from '@transport/shared';
+import { useAddress } from '../hooks/useAddress';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
 import { usePalette } from '../hooks/usePalette';
 import { usePullRefresh } from '../hooks/usePullRefresh';
+import { useRough } from '../hooks/useRough';
+import { isRough } from '../lib/locationCheck';
+import { getStopsView, setStopsView, type StopsView } from '../lib/stopsView';
 import { AlertBanner } from './AlertBanner';
 import { NoticeBanner } from './NoticeBanner';
-import { StopSections } from './StopSections';
-import { Field, StopResults } from './trip/Planner';
+import { NearbyStops, StopsOnMap } from './StopSections';
+import { Appear } from './ui/Appear';
 import { Icon } from './ui/Icons';
 import { Press } from './ui/Press';
 import { Text } from './ui/Text';
 
-/** Find a stop, or see the ones nearby, and on the map. */
+/** The stops nearby, listed or on the map, and the way to find any other. */
 export function ExplorePanel({ onSample }: { /** Starts the sample trip. */ onSample(): void }) {
   const p = usePalette();
   const { device, locate, state, request } = useDeviceLocation();
-  const [query, setQuery] = useState('');
+  const [view, setShown] = useState(getStopsView);
   const [token, setToken] = useState(0);
   const { refreshing, onRefresh } = usePullRefresh(async () => {
     setToken((t) => t + 1);
     await locate(true);
   });
+  // Too far out to name a building: only the road.
+  const rough = useRough(!!device && isRough(device.accuracy)) !== 'sure';
+  const address = useAddress(device, rough);
+  const place = device && address ? `${rough ? 'Somewhere near' : 'Near'} ${address}` : 'Bus stops and times';
+  const other: StopsView = view === 'map' ? 'nearby' : 'map';
+  const swap = () => {
+    setStopsView(other);
+    setShown(other);
+  };
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      <View style={styles.top}>
-        <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Explore</Text>
-        <View style={[styles.search, { backgroundColor: p.panel }]}>
-          <Icon name="search" size={20} color={p.mute} />
-          <Field label="Find a bus stop" value={query} onChange={setQuery} />
+      <View style={[styles.top, { borderBottomColor: p.line }]}>
+        <View style={styles.fill}>
+          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Explore</Text>
+          <Appear key={place} from={0}><Text style={[styles.place, { color: p.mute }]} numberOfLines={1}>{place}</Text></Appear>
         </View>
+        <Press
+          onPress={() => router.push('/find-stop')}
+          accessibilityRole="button"
+          accessibilityLabel="Find a bus stop"
+          style={[styles.round, { backgroundColor: p.panel }]}
+        >
+          <Icon name="search" size={21} color={p.ink} />
+        </Press>
+        {/* Shows the view it leads to, like the button on the ride's map. */}
+        <Press
+          onPress={swap}
+          accessibilityRole="button"
+          accessibilityLabel={other === 'map' ? 'Show the map' : 'Show the list'}
+          style={[styles.round, { backgroundColor: p.panel }]}
+        >
+          <Appear key={other} from={0}><Icon name={other === 'map' ? 'map' : 'list'} size={21} color={p.ink} /></Appear>
+        </Press>
       </View>
-      <ScrollView
-        style={styles.fill}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        automaticallyAdjustKeyboardInsets
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      >
-        <AlertBanner style={styles.alert} />
-        <NoticeBanner style={styles.alert} />
-        {query.trim() ? (
-          <StopResults query={query} onPick={(s) => router.push(`/stop/${s.code}`)} />
-        ) : (
+      {/* Only the chosen view is mounted, so the other stops polling. */}
+      <Appear key={view} from={0} style={styles.fill}>
+        {view === 'map' ? (
           <>
-            <StopSections from={device} location={state} onAllow={() => void request()} refreshToken={token} />
+            <AlertBanner style={styles.alert} />
+            <NoticeBanner style={[styles.alert, styles.overMap]} />
+            <StopsOnMap refreshToken={token} />
+          </>
+        ) : (
+          <ScrollView style={styles.fill} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
+            <AlertBanner style={styles.alert} />
+            <NoticeBanner style={styles.alert} />
+            <NearbyStops from={device} location={state} onAllow={() => void request()} refreshToken={token} />
             <Press onPress={onSample} accessibilityRole="button" style={styles.sample}>
               <Text style={[styles.sampleText, { color: p.ink }]}>Try a sample trip</Text>
               <Text style={{ color: p.mute, fontSize: 15 }}>A pretend 2-minute ride. No XP, no traffic jams.</Text>
             </Press>
-          </>
+          </ScrollView>
         )}
-      </ScrollView>
+      </Appear>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  top: { paddingHorizontal: 20 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, paddingBottom: 12, borderBottomWidth: 1 },
   title: { fontSize: 32, lineHeight: 38, fontWeight: '700' },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12, marginBottom: 6, paddingLeft: 16, borderRadius: theme.radius },
+  place: { fontSize: 16, lineHeight: 21 },
+  round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   alert: { marginHorizontal: 20, marginTop: 10 },
+  overMap: { marginBottom: 10 },
   sample: { marginHorizontal: 20, paddingVertical: 18, gap: 2 },
   sampleText: { fontSize: 17, fontWeight: '600' },
 });

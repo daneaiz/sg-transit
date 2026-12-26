@@ -54,7 +54,7 @@ export function OtherBuses({ below, closing, onClosed }: {
       >
         <AlertBanner style={styles.alert} />
         {query.trim() ? (
-          <StopResults query={query} onPick={(s) => router.push(`/stop/${s.code}`)} />
+          <StopResults query={query} from={device} onPick={(s) => router.push(`/stop/${s.code}`)} />
         ) : (
           <NearbyStops titled from={device} location={state} onAllow={() => void request()} refreshToken={token} />
         )}

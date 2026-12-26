@@ -1,6 +1,7 @@
-import type { PlaceResult } from '@transport/shared';
+import { findStop, stops, type PlaceResult } from '@transport/shared';
 import type { KeyValueStorage } from '../hooks/favouritesStore';
-import { createRecentStore, savedToOffer, withRecent } from './recentPlaces';
+import { stopAsPlace } from './search';
+import { createRecentStore, savedNearest, savedToOffer, stopOf, withRecent } from './recentPlaces';
 
 const place = (building: string, lat = 1.3): PlaceResult => ({ building, address: `${building} RD`, postcode: '', lat, lng: 103.8 });
 const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((n) => place(n));
@@ -21,7 +22,7 @@ it('keeps the last three, newest first, each once', () => {
 
 it('adds to what was saved, even before it is read, and clears it', async () => {
   const { s, saved } = storage(JSON.stringify([a]));
-  const store = createRecentStore(s);
+  const store = createRecentStore(s, 'recent');
   expect(store.get()).toBeNull();
   await store.add(b);
   expect(store.get()).toEqual([b, a]);
@@ -32,7 +33,7 @@ it('adds to what was saved, even before it is read, and clears it', async () => 
 
 it('starts empty when what was saved is unreadable or not places', async () => {
   for (const { s } of [storage('{oops'), storage(null, true), storage('[1,null,{"building":"X"}]')]) {
-    const store = createRecentStore(s);
+    const store = createRecentStore(s, 'recent');
     await store.load();
     expect(store.get()).toEqual([]);
   }
@@ -62,5 +63,20 @@ describe('what is saved, as destinations', () => {
     const offers = savedToOffer([place('Mid', 1.315)], stops, null, []);
     expect(names(offers)).toEqual(['MID', '1', '2', '3']);
     expect(offers.every((o) => o.km === null && !o.close)).toBe(true);
+  });
+});
+
+describe('stops to look up again', () => {
+  const [exitC, exitA, far] = ['70251', '70161', '70301'].map((code) => findStop(stops, code)!);
+
+  it('finds the stop kept as a place', () => {
+    expect(stopOf(stopAsPlace(exitC))).toBe(exitC);
+    expect(stopOf(a)).toBeUndefined();
+  });
+
+  it('lists saved stops nearest first, without the recent ones', () => {
+    expect(savedNearest([far, exitA, exitC], exitC, []).map((s) => s.stop)).toEqual([exitC, exitA, far]);
+    expect(savedNearest([far, exitA, exitC], exitC, [stopAsPlace(exitC)]).map((s) => s.stop)).toEqual([exitA, far]);
+    expect(savedNearest([far, exitA], null, [])).toEqual([{ stop: far, km: null }, { stop: exitA, km: null }]);
   });
 });

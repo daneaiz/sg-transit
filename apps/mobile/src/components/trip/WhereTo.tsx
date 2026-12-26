@@ -22,7 +22,6 @@ export function WhereTo({ from, liner, onPick }: {
   /** Where the trip starts, once that is known well enough. */
   from: Point | null; liner: string; onPick(pl: PlaceResult): void;
 }) {
-  const p = usePalette();
   const recent = useRecentPlaces();
   const { codes } = useFavourites();
   const { items, ready } = useSavedList(savedPlaces);
@@ -41,12 +40,7 @@ export function WhereTo({ from, liner, onPick }: {
     <Appear key={recent.length > 0 ? 'recent' : 'saved'}>
       {recent.length > 0 ? (
         <View style={styles.section}>
-          <View style={styles.head}>
-            <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>Recent</Text>
-            <Press onPress={() => void recentPlaces.clear()} accessibilityRole="button" accessibilityLabel="Clear recent places" hitSlop={8} style={styles.clear}>
-              <Text style={[styles.clearText, { color: p.mute }]}>Clear</Text>
-            </Press>
-          </View>
+          <SectionHead title="Recent" clearLabel="Clear recent places" onClear={() => void recentPlaces.clear()} />
           {recent.map((pl) => (
             <Row key={placeKey(pl)} icon="clock" title={placeName(pl)} detail={placeDetail(pl)} onPress={() => onPick(pl)} />
           ))}
@@ -54,9 +48,7 @@ export function WhereTo({ from, liner, onPick }: {
       ) : null}
       {saved.length > 0 ? (
         <View style={styles.section}>
-          <View style={styles.head}>
-            <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>Saved</Text>
-          </View>
+          <SectionHead title="Saved" />
           {/* A new order fades in, rather than have rows jump. */}
           <Appear key={saved.map((o) => o.key).join()} from={0}>
             {saved.map((o) => (
@@ -119,7 +111,22 @@ export function RoughNote({ onPage, onPickStop }: { /** Lies on the grey page ra
   );
 }
 
-function Row({ icon, title, detail, far, disabled, onPress }: {
+/** Names a list, and offers to clear it. */
+export function SectionHead({ title, clearLabel, onClear }: { title: string; clearLabel?: string; onClear?(): void }) {
+  const p = usePalette();
+  return (
+    <View style={styles.head}>
+      <Text accessibilityRole="header" style={[styles.heading, { color: p.ink }]}>{title}</Text>
+      {onClear ? (
+        <Press onPress={onClear} accessibilityRole="button" accessibilityLabel={clearLabel} hitSlop={8} style={styles.clear}>
+          <Text style={[styles.clearText, { color: p.mute }]}>Clear</Text>
+        </Press>
+      ) : null}
+    </View>
+  );
+}
+
+export function Row({ icon, title, detail, far, disabled, onPress }: {
   icon?: ComponentProps<typeof Icon>['name']; title: string; detail: string; /** The distance to it. */ far?: string; disabled?: boolean; onPress(): void;
 }) {
   const p = usePalette();
