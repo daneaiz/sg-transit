@@ -15,6 +15,9 @@ export function recentDevicePlace(): Point | undefined {
   return fix ? pointOf(fix) : undefined;
 }
 
+/** The position the app last went by, however old; null when there has been none. */
+export const lastUsedFix = (): TripFix | null => closest;
+
 /** Device position, or null on denial, timeout or error. Pass `{ ask: false }` to never prompt. */
 export async function getDeviceLocation(opts: { ask?: boolean } = {}): Promise<Point | null> {
   const ask = opts.ask ?? true;

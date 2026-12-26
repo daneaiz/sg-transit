@@ -11,6 +11,7 @@ import { tick } from '../lib/haptics';
 import { openSettings } from '../lib/openSettings';
 import { replayPack } from '../lib/replayPack';
 import { losses } from '../lib/settingsView';
+import { LocationCheck } from './LocationCheck';
 import { LookPicker } from './LookPicker';
 import { Appear } from './ui/Appear';
 import { BackLink, Button } from './ui/Button';
@@ -31,7 +32,7 @@ export function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const { look, vibration } = useSettings();
   const { state, request } = useTripLocation(false);
-  const [open, setOpen] = useState<'credits' | 'erase' | null>(null);
+  const [open, setOpen] = useState<'credits' | 'erase' | 'location' | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const { collection } = useQuest();
 
@@ -60,6 +61,9 @@ export function SettingsScreen() {
             />
           </View>
           <Row name="Location" value={LOCATION[state]} onPress={() => (state === 'ask' ? void request() : openSettings())} />
+          {state === 'granted' || state === 'imprecise' ? (
+            <Row name="Location check" value="How sure is it?" onPress={() => setOpen('location')} />
+          ) : null}
           <Row name="Map and bus data" value="Credits" onPress={() => setOpen('credits')} />
           {collection.badges.length > 0 ? (
             <Row
@@ -80,6 +84,7 @@ export function SettingsScreen() {
         </Text>
       </ScrollView>
       {open === 'credits' ? <Credits onClose={close} /> : null}
+      {open === 'location' ? <LocationCheck onClose={close} /> : null}
       {open === 'erase' ? <Erase onClose={close} /> : null}
     </View>
   );

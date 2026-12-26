@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react';
 import type { Point } from '@transport/shared';
 import { addressAt } from '../lib/address';
+import { addressSpot } from '../lib/locationCheck';
 
 const SETTLE_MS = 800;
 
 /** The address of the phone's position; null until known, or when there is none. */
 export function useAddress(at: Point | null | undefined): string | null {
   const [address, setAddress] = useState<string | null>(null);
-  const lat = at?.lat;
-  const lng = at?.lng;
+  // GPS sends a slightly different position every second, each of which would cancel the lookup before it.
+  const [spot, setSpot] = useState<Point | null>(null);
+  const next = addressSpot(spot, at);
+  if (next?.lat !== spot?.lat || next?.lng !== spot?.lng) setSpot(next);
+  const lat = next?.lat;
+  const lng = next?.lng;
   useEffect(() => {
     if (lat === undefined || lng === undefined) return setAddress(null);
     let current = true;
