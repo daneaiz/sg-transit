@@ -15,7 +15,7 @@ import { Plate } from '../ui/Plate';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 import { Time } from '../ui/Time';
-import { BusSteps, HowToSaveBus } from './BusSteps';
+import { BusSteps } from './BusSteps';
 
 /** The saved buses, each with its next time at the stop closest to the rider. */
 export function SavedBuses({ from, refreshToken }: { from: Point | null; refreshToken: number }) {
@@ -37,7 +37,7 @@ export function SavedBuses({ from, refreshToken }: { from: Point | null; refresh
       <Text style={[styles.foot, { color: p.mute }]}>
         {from ? 'Times are for the stop closest to you.' : 'Times are for the stop where you saved each bus.'}
       </Text>
-      <HowToSaveBus />
+      <Text style={[styles.how, { color: p.mute }]}>To add a bus, tap its bookmark at any stop.</Text>
     </View>
   );
 }
@@ -88,4 +88,5 @@ const styles = StyleSheet.create({
   name: { fontSize: 17, fontWeight: '600' },
   detail: { fontSize: 15 },
   foot: { marginTop: 14, fontSize: 15 },
+  how: { marginTop: 4, fontSize: 15 },
 });
