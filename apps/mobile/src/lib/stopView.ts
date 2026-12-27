@@ -55,12 +55,15 @@ export function timesMissing(
   return (scheduled ?? []).some(allDay) && (maintenance || (hour >= 6 && hour < 23));
 }
 
+/** Where a bus is, and how many minutes it needs from there to the stop. */
+export type BusPlace = Point & { minutes: number };
+
 /** Where the next bus to come is, or null when that is not known. */
-export function nextBusPlace(row: ServiceRow, now: number): Point | null {
+export function nextBusPlace(row: ServiceRow, now: number): BusPlace | null {
   const bus = row.next.find((b) => etaLabel(b.eta, now) !== null);
   if (bus?.lat === undefined || bus.lng === undefined) return null;
   const at = { lat: bus.lat, lng: bus.lng };
-  return inSingapore(at) ? at : null;
+  return inSingapore(at) ? { ...at, minutes: Math.max(0, (Date.parse(bus.eta) - now) / 60_000) } : null;
 }
 
 /** Grey out times that may no longer be live. */

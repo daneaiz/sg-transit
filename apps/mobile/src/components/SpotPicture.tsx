@@ -12,8 +12,7 @@ import { BACK_REACH, BackLink } from './ui/Button';
 import { Icon } from './ui/Icons';
 import { Press } from './ui/Press';
 
-/** A bus on its way to the stop. to: the stop its route ends at, when it is known. */
-type ComingBus = NonNullable<SpotMapProps['bus']> & { to?: string };
+type ComingBus = NonNullable<SpotMapProps['bus']>;
 
 /** null in Expo Go, which cannot show it. */
 export const SpotMap: ComponentType<SpotMapProps> | null = inExpoGo

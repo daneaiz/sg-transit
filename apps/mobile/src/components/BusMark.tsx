@@ -1,18 +1,30 @@
-import { Marker } from '@maplibre/maplibre-react-native';
-import { useEffect, useState } from 'react';
+import { GeoJSONSource, Layer, Marker } from '@maplibre/maplibre-react-native';
+import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { distanceKm, theme, type Point } from '@transport/shared';
+import { distanceKm, theme, wayAlong, type Point, type TripLeg } from '@transport/shared';
 import { useGlide } from '../hooks/useGlide';
 import { usePalette } from '../hooks/usePalette';
+import { linesGeoJSON } from '../lib/mapData';
+import { BUS_WAY } from '../lib/mapLayers';
 import { MOVE_MS, QUICK_MS, SETTLE, SPOT_MS } from '../lib/motion';
 import { BusIcon } from './ui/Icons';
 
 /** Further than a bus goes between two updates: this is the next bus, not the same one. */
 const JUMP_KM = 1.5;
 
-/** A bus on a map: a blue dot like the rider's, its light pulsing, under a pin with a bus on it. Glides as it moves, and fades when it is lost, found, or another bus takes its place. */
-export function BusMark({ service, at }: { service: string; at: Point | null }) {
+type Props = {
+  service: string;
+  at: Point | null;
+  /** Its way to the stop, from the start of its route, and about how much of that is left, by the time it takes. */
+  line: TripLeg | null;
+  guessKm: number;
+  /** The map layer its way goes under. */
+  under: string;
+};
+
+/** A bus on a map: a blue dot like the rider's, its light pulsing, under a pin with a bus on it. With a line to the stop, along its route. Glides as it moves, and fades when it is lost, found, or another bus takes its place. */
+export function BusMark({ at, ...rest }: Props) {
   const [place, setPlace] = useState(at);
   const other = at !== null && place !== null && distanceKm(place, at) > JUMP_KM;
   if (at !== null && at !== place && !other) setPlace(at);
@@ -22,12 +34,12 @@ export function BusMark({ service, at }: { service: string; at: Point | null }) 
     const id = setTimeout(() => setPlace(at), QUICK_MS);
     return () => clearTimeout(id);
   }, [other, at]);
-  return place ? <Mark service={service} at={place} shown={at !== null && !other} /> : null;
+  return place ? <Mark {...rest} at={place} shown={at !== null && !other} /> : null;
 }
 
-function Mark({ service, at, shown }: { service: string; at: Point; shown: boolean }) {
+function Mark({ service, at, line, guessKm, under, shown }: Props & { at: Point; shown: boolean }) {
   const p = usePalette();
-  const { lat, lng } = useGlide(at, SPOT_MS, JUMP_KM);
+  const here = useGlide(at, SPOT_MS, JUMP_KM);
   const [light] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const run = Animated.timing(light, { toValue: shown ? 1 : 0, duration: shown ? MOVE_MS : QUICK_MS, easing: SETTLE, useNativeDriver: true });
@@ -35,18 +47,40 @@ function Mark({ service, at, shown }: { service: string; at: Point; shown: boole
     return () => run.stop();
   }, [light, shown]);
   return (
-    <Marker id="bus" lngLat={[lng, lat]} anchor="center">
-      <View style={styles.box} pointerEvents="none" accessible={shown} accessibilityLabel={`Bus ${service} is here`}>
-        <Animated.View style={[styles.all, { opacity: light }]}>
-          <Halo />
-          <View style={styles.stem} />
-          <View style={styles.dot} />
-          <View style={[styles.head, { borderColor: p.bg }]}><BusIcon size={19} color="#ffffff" /></View>
-        </Animated.View>
-      </View>
-    </Marker>
+    <>
+      <Way from={here} line={line} guessKm={guessKm} under={under} shown={shown} />
+      <Marker id="bus" lngLat={[here.lng, here.lat]} anchor="center">
+        <View style={styles.box} pointerEvents="none" accessible={shown} accessibilityLabel={`Bus ${service} is here`}>
+          <Animated.View style={[styles.all, { opacity: light }]}>
+            <Halo />
+            <View style={styles.stem} />
+            <View style={styles.dot} />
+            <View style={[styles.head, { borderColor: p.bg }]}><BusIcon size={19} color="#ffffff" /></View>
+          </Animated.View>
+        </View>
+      </Marker>
+    </>
   );
 }
+
+/** The line from a bus to the stop. Stays as it was while it fades out. */
+function Way({ from, line, guessKm, under, shown }: Omit<Props, 'service' | 'at'> & { from: Point; shown: boolean }) {
+  const way = useMemo(() => line && wayAlong(line, from, guessKm), [line, from, guessKm]);
+  const [last, setLast] = useState(way);
+  if (way && way !== last) setLast(way);
+  // Not at once, so that it fades in too.
+  const [on, setOn] = useState(false);
+  const known = shown && way !== null;
+  useEffect(() => setOn(known), [known]);
+  const data = useMemo(() => linesGeoJSON(last ? [last] : []), [last]);
+  return (
+    <GeoJSONSource id="bus-way" data={data}>
+      <Layer id="bus-way-line" type="line" beforeId={under} style={{ ...BUS_WAY, lineOpacity: on ? 1 : 0, lineOpacityTransition: FADE }} />
+    </GeoJSONSource>
+  );
+}
+
+const FADE = { duration: MOVE_MS, delay: 0 };
 
 /** The light around the dot, slowly growing and shrinking. Still with Reduce Motion. */
 function Halo() {

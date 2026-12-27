@@ -17,13 +17,13 @@ type Padding = { top: number; right: number; bottom: number; left: number };
 
 /**
  * Where to look to see a stop, the rider too when they are in Singapore, and the bus to come when it is known. top: covered by the clock, with the way back
- * and the button for the full map below it in the corners. 0 when nothing lies on the map.
+ * and the button for the full map below it in the corners. 0 when nothing lies on the map. way: a line to keep in the picture too.
  */
-export function spotView(stop: Point, me: Point | null, size: Size, top: number, bus: Point | null = null) {
+export function spotView(stop: Point, me: Point | null, size: Size, top: number, bus: Point | null = null, way: Point[] = []) {
   const shown: [Point, typeof PIN][] = [[stop, PIN]];
   if (me && inSingapore(me)) shown.push([me, DOT]);
   if (bus) shown.push([bus, PIN]);
-  const bounds = boundsOf(shown.map(([at]) => at));
+  const bounds = boundsOf([...shown.map(([at]) => at), ...way]);
   const look = (padding: Padding) => ({
     ...fitCamera(bounds, size.width - padding.left - padding.right, size.height - padding.top - padding.bottom), padding,
   });

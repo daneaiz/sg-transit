@@ -116,6 +116,28 @@ export function nearestOnLine(leg: TripLeg, p: Point): { km: number; distance: n
   return best;
 }
 
+/** How much further off the line than its nearest stretch another pass may be, to be the one a bus is on. */
+const SAME_ROAD_KM = 0.05;
+
+/**
+ * What is left of a ride's line for a bus at p: from there past the stops still to come, to the end. guessKm: about how far
+ * that should be by the time it takes, which tells apart two passes of one road. null when the bus is off the line, or
+ * could not cover what is left in that time.
+ */
+export function wayAlong(leg: TripLeg, p: Point, guessKm: number): Point[] | null {
+  const squash = Math.cos(p.lat * Math.PI / 180);
+  const near = segments(leg).map((s) => ({ ...nearestOn(s, p, squash), slack: rideSlack(s.to - s.from) }));
+  const passes = near.filter((n, i) => n.distance <= n.slack
+    && n.distance <= (near[i - 1]?.distance ?? Infinity) && n.distance <= (near[i + 1]?.distance ?? Infinity));
+  const closest = Math.min(...passes.map((n) => n.distance));
+  const off = (km: number) => Math.abs(leg.km - km - guessKm);
+  const best = passes.filter((n) => n.distance <= closest + SAME_ROAD_KM)
+    .reduce<{ km: number } | null>((a, b) => (a && off(a.km) <= off(b.km) ? a : b), null);
+  if (!best || leg.km - best.km > guessKm * 4 + 1) return null;
+  const ahead = leg.stops.filter((s) => s.km > best.km);
+  return [p, ...(ahead.length > 0 ? ahead : leg.stops.slice(-1)).map(({ lat, lng }) => ({ lat, lng }))];
+}
+
 /** The segment holding km; where two meet, the one leading onwards. */
 function segmentAt(leg: TripLeg, km: number): Segment | undefined {
   const all = segments(leg);

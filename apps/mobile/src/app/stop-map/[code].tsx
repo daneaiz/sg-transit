@@ -51,7 +51,7 @@ export default function StopMapRoute() {
       <View style={styles.fill} onLayout={(e) => setSize(e.nativeEvent.layout)}>
         {SpotMap && stop && size ? (
           <>
-            <SpotMap stop={stop} me={device ?? null} bus={service === undefined ? undefined : { service, at: place }} width={size.width} height={size.height} moves reset={reset} />
+            <SpotMap stop={stop} me={device ?? null} bus={service === undefined ? undefined : { service, at: place, to }} width={size.width} height={size.height} moves reset={reset} />
             <View style={styles.controls}>
               <MapButtons palette={p}>
                 <MapButton label={off ? `${all}. Location is off` : all} faint={off} onPress={() => void again()}>

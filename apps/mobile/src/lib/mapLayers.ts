@@ -61,6 +61,9 @@ export const lineLook = (m: MapColors) => ({
   me: { circleColor: theme.alert, circleRadius: 8, circleStrokeColor: '#ffffff', circleStrokeWidth: 3 },
 } as const);
 
+/** What is left of the way of a bus to the stop. */
+export const BUS_WAY = { lineColor: theme.coming, lineWidth: 5, ...round } as const;
+
 export type LineLook = ReturnType<typeof lineLook>;
 
 /** From here in, the Explore map names stations with their numbers. */

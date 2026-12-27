@@ -1,11 +1,11 @@
 import { busRoutes, stops } from "./data";
 import { legAward, type Collection } from "./quest";
-import type { BusRoute, TripPlan, TripStop } from "./types";
+import type { BusRoute, TripLeg, TripPlan, TripStop } from "./types";
 
 // "Just ride": a bus taken with no destination, as a trip with one leg to the end of the route.
 
 /** Minutes a km, stops included: about 17 km/h. */
-const MIN_PER_KM = 3.5;
+export const MIN_PER_KM = 3.5;
 
 const byCode = new Map(stops.map((s) => [s.code, s]));
 
@@ -32,26 +32,37 @@ export function stopsBefore(service: string, stop: string, destination?: string)
   });
 }
 
+/** The stops of a route from one to another, both included, with their km from the first. */
+const stopsOf = (route: BusRoute, from: number, to: number): TripStop[] => route.stops.slice(from, to + 1).flatMap((code, i) => {
+  const s = byCode.get(code);
+  // To the nearest 10 m: subtracting leaves long decimals.
+  return s ? [{ code, name: s.name, lat: s.lat, lng: s.lng, km: Math.round((route.km[from + i] - route.km[from]) * 100) / 100 }] : [];
+});
+
+const rideLeg = (service: string, at: TripStop[]): TripLeg => {
+  const last = at[at.length - 1];
+  return {
+    mode: "bus", service, towards: last.name, minutes: Math.max(1, Math.ceil(last.km * MIN_PER_KM)), km: last.km,
+    line: at.map((s) => [s.lat, s.lng]), stops: at, ride: true,
+  };
+};
+
+/** The way of the bus to the stop, from the start of its route. null where it starts, or is not known. */
+export function wayIn(service: string, stop: string, destination?: string): TripLeg | null {
+  const found = findRoute(service, stop, destination);
+  const at = found ? stopsOf(found.route, 0, found.from) : [];
+  return at.length > 1 && at[at.length - 1].code === stop ? rideLeg(service, at) : null;
+}
+
 /** The ride from the stop to the end of the route. */
 export function ridePlan(service: string, stop: string, destination?: string): TripPlan | null {
   const found = findRoute(service, stop, destination);
   if (!found) return null;
   const { route, from } = found;
-  const at = route.stops.slice(from).flatMap((code, i): TripStop[] => {
-    const s = byCode.get(code);
-    // To the nearest 10 m: subtracting leaves long decimals.
-    return s ? [{ code, name: s.name, lat: s.lat, lng: s.lng, km: Math.round((route.km[from + i] - route.km[from]) * 100) / 100 }] : [];
-  });
+  const at = stopsOf(route, from, route.stops.length - 1);
   if (at.length < 2 || at[0].code !== stop) return null;
-  const last = at[at.length - 1];
-  const minutes = Math.max(1, Math.ceil(last.km * MIN_PER_KM));
-  return {
-    minutes, walkMinutes: 0, changes: 0,
-    legs: [{
-      mode: "bus", service, towards: last.name, minutes, km: last.km,
-      line: at.map((s) => [s.lat, s.lng]), stops: at, ride: true,
-    }],
-  };
+  const leg = rideLeg(service, at);
+  return { minutes: leg.minutes, walkMinutes: 0, changes: 0, legs: [leg] };
 }
 
 /** The most the ride can earn: staying on to the last stop. There is no bonus for finishing. */

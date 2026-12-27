@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   boardingStep, busRoutes, closeTrip, emptyCollection, findRoute, isRide, pointAtKm, ridePlan, rideReward, startTrip,
-  stops, stopsBefore, tripStep, type ActiveTrip, type BoardingState, type Collection, type Fix, type TripEffect, type TripEvent,
+  stops, stopsBefore, tripStep, wayAlong, wayIn, type ActiveTrip, type BoardingState, type Collection, type Fix, type TripEffect, type TripEvent,
 } from "../src";
 
 const T0 = 1_800_000_000_000;
@@ -124,5 +124,50 @@ describe("a ride", () => {
     let s: BoardingState = {};
     for (let i = 0; i <= 8; i++) s = boardingStep(s, leg, fixAt(i * 0.03, T0 + i * 2000), T0 + i * 2000);
     expect(s.evidence?.kind).toBe("moving");
+  });
+});
+
+describe("the way of a bus to the stop", () => {
+  const code = ROUTE.stops[12];
+  const way = wayIn("154", code)!;
+  it("runs from the start of the route to the stop", () => {
+    expect(way.stops.map((s) => s.code)).toEqual(ROUTE.stops.slice(0, 13));
+    expect(way.km).toBeCloseTo(ROUTE.km[12] - ROUTE.km[0]);
+    expect(wayIn("154", ROUTE.stops[0])).toBeNull();
+    expect(wayIn("none", code)).toBeNull();
+  });
+  it("goes from the bus past the stops still to come", () => {
+    const km = (way.stops[8].km + way.stops[9].km) / 2;
+    const bus = pointAtKm(way, km);
+    const line = wayAlong(way, bus, way.km - km)!;
+    expect(line[0]).toEqual(bus);
+    expect(line.slice(1)).toEqual(way.stops.slice(9).map(({ lat, lng }) => ({ lat, lng })));
+  });
+  it("is not known for a bus far off its route, or too far back for the time it has", () => {
+    const start = pointAtKm(way, 0.05);
+    expect(wayAlong(way, { lat: start.lat + 0.05, lng: start.lng }, way.km)).toBeNull();
+    expect(wayAlong(way, start, 0)).toBeNull();
+  });
+  it("tells two passes of one road apart by the time left", () => {
+    const at = (name: string, lng: number, km: number) => ({ code: name, name, lat: 1.35, lng, km });
+    const back = { ...way, km: 6, stops: [at("a", 103.8, 0), at("b", 103.827, 3), at("a2", 103.8, 6)] };
+    const bus = { lat: 1.35, lng: 103.809 };
+    expect(wayAlong(back, bus, 5)).toHaveLength(3);
+    expect(wayAlong(back, bus, 1)).toHaveLength(2);
+  });
+  it("is found along every route", () => {
+    let missed = 0, all = 0;
+    for (const [service, routes] of Object.entries(busRoutes).slice(0, 80)) {
+      for (const route of routes) {
+        const to = route.stops[Math.floor(route.stops.length / 2)];
+        const leg = wayIn(service, to, route.stops[route.stops.length - 1]);
+        if (!leg || leg.km < 1) continue;
+        all++;
+        const line = wayAlong(leg, pointAtKm(leg, leg.km - 0.8), 0.8);
+        if (!line || line.length > 8) missed++;
+      }
+    }
+    expect(all).toBeGreaterThan(80);
+    expect(missed).toBe(0);
   });
 });

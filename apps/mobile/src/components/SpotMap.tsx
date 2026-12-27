@@ -2,7 +2,7 @@ import { Camera, GeoJSONSource, Images, Layer, Map } from '@maplibre/maplibre-re
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { inSingapore, type BusStop, type Point } from '@transport/shared';
+import { inSingapore, MIN_PER_KM, wayAlong, wayIn, type BusStop, type Point } from '@transport/shared';
 import { useMapLoaded } from '../hooks/useMapLoaded';
 import { useMapLook } from '../hooks/useMapLook';
 import { usePinDrop } from '../hooks/usePinDrop';
@@ -12,6 +12,7 @@ import { exploreLook } from '../lib/mapLayers';
 import { SCREEN_MS, SPOT_MS } from '../lib/motion';
 import { osmStyle } from '../lib/osmStyle';
 import { spotView } from '../lib/spotView';
+import type { BusPlace } from '../lib/stopView';
 import { BusMark } from './BusMark';
 import { Streets } from './quest/Network';
 import { MapCredit } from './ui/MapCredit';
@@ -20,8 +21,8 @@ import { MapVeil } from './ui/MapVeil';
 export type SpotMapProps = {
   stop: BusStop;
   me: Point | null;
-  /** The bus the rider is waiting for, and where it is: null when not known. */
-  bus?: { service: string; at: Point | null };
+  /** The bus the rider is waiting for, and where it is: null when not known. to: the stop its route ends at, when that is known. */
+  bus?: { service: string; at: BusPlace | null; to?: string };
   width: number;
   height: number;
   /** Covered by the clock and the way back, in points. */
@@ -32,7 +33,7 @@ export type SpotMapProps = {
   reset?: number;
 };
 
-/** Where one stop is, under a pin, where the rider is, and the bus on its way there. */
+/** Where one stop is, under a pin, where the rider is, and the bus on its way there, with the line it will take. */
 export default function SpotMap(props: SpotMapProps) {
   const map = useMapLook();
   return <Board key={map.mode} {...props} map={map} />;
@@ -49,7 +50,13 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
   const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
   const [lat, lng] = [bus?.at?.lat, bus?.at?.lng];
   const coming = useMemo(() => (lat === undefined || lng === undefined ? null : { lat, lng }), [lat, lng]);
-  const view = useMemo(() => spotView(stop, me, { width, height }, top, coming), [stop, me, width, height, top, coming]);
+  const [service, to] = [bus?.service, bus?.to];
+  const line = useMemo(() => (service === undefined ? null : wayIn(service, stop.code, to)), [service, stop.code, to]);
+  const guessKm = (bus?.at?.minutes ?? 0) / MIN_PER_KM;
+  const view = useMemo(
+    () => spotView(stop, me, { width, height }, top, coming, (coming && line && wayAlong(line, coming, guessKm)) ?? []),
+    [stop, me, width, height, top, coming, line, guessKm],
+  );
   const [start] = useState(view);
 
   // Takes in the rider and the bus once they are found, and follows as they move, unless the rider is looking around.
@@ -85,7 +92,7 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
         <GeoJSONSource id="spot-pin" data={at}>
           <Layer id="pin" type="symbol" style={{ ...pin, ...drop }} />
         </GeoJSONSource>
-        {bus ? <BusMark service={bus.service} at={coming} /> : null}
+        {bus ? <BusMark service={bus.service} at={coming} line={line} guessKm={guessKm} under="spot-dot" /> : null}
       </Map>
       <MapVeil ready={ready} colors={colors} top={top} />
       <MapCredit />
