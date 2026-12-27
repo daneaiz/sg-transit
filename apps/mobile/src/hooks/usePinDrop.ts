@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
+import { knock } from '../lib/haptics';
 import { pinStepLook, pinSteps } from '../lib/pinDrop';
 
 /**
- * Drops the pin on a stop, once `ready`, and again whenever `code` is another stop. Goes on top of the
+ * Drops the pin on a stop, felt as it lands, once `ready`, and again whenever `code` is another stop. Goes on top of the
  * pin's own look. wait: how much longer the first step holds, for what covers the map to clear.
  */
 export function usePinDrop(code: string | null, ready: boolean, wait = 0) {
@@ -13,10 +14,14 @@ export function usePinDrop(code: string | null, ready: boolean, wait = 0) {
   if (at.code !== code) setAt({ code, step: 0 });
   const step = at.code === code ? at.step : 0;
   const { next } = steps[step];
+  const lands = steps[step + 1]?.lands;
   useEffect(() => {
     if (code === null || !ready || next === 0) return;
-    const id = setTimeout(() => setAt({ code, step: step + 1 }), step === 0 ? next + wait : next);
+    const id = setTimeout(() => {
+      if (lands) knock();
+      setAt({ code, step: step + 1 });
+    }, step === 0 ? next + wait : next);
     return () => clearTimeout(id);
-  }, [code, ready, step, next, wait]);
+  }, [code, ready, step, next, lands, wait]);
   return useMemo(() => pinStepLook(steps[step]), [steps, step]);
 }

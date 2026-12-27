@@ -1,17 +1,20 @@
 import { MOVE_MS } from './motion';
 
-/** up: how far above its stop the pin is, in points. ms: how long getting there takes. next: when the step after starts. */
-export type PinStep = { up: number; shown: boolean; ms: number; next: number };
+/**
+ * up: how far above its stop the pin is, in points. ms: how long getting there takes. next: when the step after starts.
+ * lands: it has just hit the ground.
+ */
+export type PinStep = { up: number; shown: boolean; ms: number; next: number; lands?: true };
 
 /** Long enough for the map to have the pin out of sight at the top before it falls. */
 const HOLD_MS = 80;
 
 const FALL: PinStep[] = [
-  { up: 44, shown: false, ms: 0, next: HOLD_MS },
+  { up: 20, shown: false, ms: 0, next: HOLD_MS },
   // The map slows every move down at its end. Going up again before that makes it a landing.
-  { up: 0, shown: true, ms: 360, next: 270 },
-  { up: 6, shown: true, ms: 140, next: 120 },
-  { up: 0, shown: true, ms: 180, next: 0 },
+  { up: 0, shown: true, ms: 270, next: 200 },
+  { up: 3, shown: true, ms: 120, next: 100, lands: true },
+  { up: 0, shown: true, ms: 160, next: 0 },
 ];
 
 /** With Reduce Motion on. */

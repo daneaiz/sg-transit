@@ -20,9 +20,11 @@ export const tick = () => quietly(() => Haptics.impactAsync(Haptics.ImpactFeedba
 /** One strong thump, as a number lands. */
 export const thump = () => quietly(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy));
 
+/** One firm tap, as something small lands. */
+export const knock = () => quietly(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
+
 /** Two quick pulses. */
 export function twoPulses(): void {
-  const pulse = () => quietly(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
-  pulse();
-  setTimeout(pulse, PULSE_GAP_MS);
+  knock();
+  setTimeout(knock, PULSE_GAP_MS);
 }
