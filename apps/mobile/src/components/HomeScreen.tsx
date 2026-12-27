@@ -20,6 +20,7 @@ import { useMode } from '../hooks/useSettings';
 import { earnedBadges, heldSticker, type EarnedSticker } from '../lib/badges';
 import { homeMove, type HomeStage } from '../lib/motion';
 import { onReplayPack } from '../lib/replayPack';
+import { swapStopsView } from '../lib/stopsView';
 
 /** How long to wait for the saved trip before showing the quest anyway. */
 const LOAD_WAIT_MS = 2000;
@@ -87,6 +88,8 @@ export function HomeScreen() {
   }, [planning]);
 
   const choose = (next: Tab) => {
+    // Tapped again, Explore goes between its list and its map.
+    if (next === 'explore' && tab === 'explore') swapStopsView();
     // A new level waits for the map, which comes after the stickers.
     if (tab === 'quest') setNewLevel(null);
     setTab(next);

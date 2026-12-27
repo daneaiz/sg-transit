@@ -37,6 +37,7 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange(tab: Tab): void }
           }}
           accessibilityRole="tab"
           accessibilityLabel={name}
+          accessibilityHint={key === 'explore' && key === tab ? 'Switches between the list and the map' : undefined}
           accessibilityState={{ selected: key === tab }}
           style={styles.tab}
         >

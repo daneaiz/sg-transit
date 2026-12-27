@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useAddress } from '../hooks/useAddress';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
@@ -7,7 +7,7 @@ import { usePalette } from '../hooks/usePalette';
 import { usePullRefresh } from '../hooks/usePullRefresh';
 import { useRough } from '../hooks/useRough';
 import { isRough } from '../lib/locationCheck';
-import { getStopsView, setStopsView, type StopsView } from '../lib/stopsView';
+import { getStopsView, onStopsView, swapStopsView, type StopsView } from '../lib/stopsView';
 import { AlertBanner } from './AlertBanner';
 import { NoticeBanner } from './NoticeBanner';
 import { NearbyStops, StopsOnMap } from './StopSections';
@@ -20,7 +20,8 @@ import { Text } from './ui/Text';
 export function ExplorePanel({ onSample }: { /** Starts the sample trip. */ onSample(): void }) {
   const p = usePalette();
   const { device, locate, state, request } = useDeviceLocation();
-  const [view, setShown] = useState(getStopsView);
+  // The Explore tab swaps it too, when tapped again.
+  const view = useSyncExternalStore(onStopsView, getStopsView, getStopsView);
   const [token, setToken] = useState(0);
   const { refreshing, onRefresh } = usePullRefresh(async () => {
     setToken((t) => t + 1);
@@ -31,10 +32,6 @@ export function ExplorePanel({ onSample }: { /** Starts the sample trip. */ onSa
   const address = useAddress(device, rough);
   const place = device && address ? `${rough ? 'Somewhere near' : 'Near'} ${address}` : 'Bus stops and times';
   const other: StopsView = view === 'map' ? 'nearby' : 'map';
-  const swap = () => {
-    setStopsView(other);
-    setShown(other);
-  };
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
       <View style={[styles.top, { borderBottomColor: p.line }]}>
@@ -52,7 +49,7 @@ export function ExplorePanel({ onSample }: { /** Starts the sample trip. */ onSa
         </Press>
         {/* Shows the view it leads to, like the button on the ride's map. */}
         <Press
-          onPress={swap}
+          onPress={swapStopsView}
           accessibilityRole="button"
           accessibilityLabel={other === 'map' ? 'Show the map' : 'Show the list'}
           style={[styles.round, { backgroundColor: p.panel }]}
