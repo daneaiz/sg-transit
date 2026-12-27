@@ -7,6 +7,7 @@ import { locateTarget, pointsGeoJSON, stopsGeoJSON } from '../lib/mapData';
 import { useMapLoaded } from '../hooks/useMapLoaded';
 import { useMapLook } from '../hooks/useMapLook';
 import { usePalette } from '../hooks/usePalette';
+import { usePinDrop } from '../hooks/usePinDrop';
 import { useQuest } from '../hooks/useQuest';
 import { MAP_ICONS } from '../lib/mapIcons';
 import { exploreLook, FAR_STOPS_UNTIL, NUMBERS_FROM, STOPS_FROM } from '../lib/mapLayers';
@@ -72,6 +73,7 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
   const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
   const pickedStation = useMemo(() => pointsGeoJSON(stations.filter((s) => s.name === stationName)), [stationName]);
   const pickedStop = useMemo(() => pointsGeoJSON(stops.filter((s) => s.code === stopCode)), [stopCode]);
+  const drop = usePinDrop(stopCode, ready);
   const pickedExits = useMemo(() => exitDots(stationName !== null ? [stationName] : []), [stationName]);
 
   // Goes to the rider once, when they are first found, unless they have started looking around.
@@ -168,7 +170,7 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
           <Layer id="picked-exit" type="symbol" minzoom={NUMBERS_FROM} style={more.pickedExit} />
         </GeoJSONSource>
         <GeoJSONSource id="picked-stop" data={pickedStop}>
-          <Layer id="pin" type="symbol" style={more.pin} />
+          <Layer id="pin" type="symbol" style={{ ...more.pin, ...drop }} />
         </GeoJSONSource>
       </Map>
 

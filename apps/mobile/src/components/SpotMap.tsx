@@ -5,9 +5,11 @@ import { StyleSheet, View } from 'react-native';
 import { inSingapore, type BusStop, type Point } from '@transport/shared';
 import { useMapLoaded } from '../hooks/useMapLoaded';
 import { useMapLook } from '../hooks/useMapLook';
+import { usePinDrop } from '../hooks/usePinDrop';
 import { pointsGeoJSON } from '../lib/mapData';
 import { MAP_ICONS } from '../lib/mapIcons';
 import { exploreLook } from '../lib/mapLayers';
+import { SCREEN_MS } from '../lib/motion';
 import { osmStyle } from '../lib/osmStyle';
 import { spotView } from '../lib/spotView';
 import { Streets } from './quest/Network';
@@ -39,6 +41,7 @@ function Board({ stop, me, width, height, top = 0, moves = false, reset = 0, map
   const { ready, finished, onFinished } = useMapLoaded();
   const style = useMemo(() => osmStyle(mode, { buildings: true }), [mode]);
   const pin = useMemo(() => exploreLook(mode, colors, false).pin, [mode, colors]);
+  const drop = usePinDrop(stop.code, ready, SCREEN_MS);
   const at = useMemo(() => pointsGeoJSON([stop]), [stop]);
   const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
   const view = useMemo(() => spotView(stop, me, { width, height }, top), [stop, me, width, height, top]);
@@ -75,7 +78,7 @@ function Board({ stop, me, width, height, top = 0, moves = false, reset = 0, map
           <Layer id="me-dot" type="circle" style={look.me} />
         </GeoJSONSource>
         <GeoJSONSource id="spot-pin" data={at}>
-          <Layer id="pin" type="symbol" style={pin} />
+          <Layer id="pin" type="symbol" style={{ ...pin, ...drop }} />
         </GeoJSONSource>
       </Map>
       <MapVeil ready={ready} colors={colors} top={top} />
