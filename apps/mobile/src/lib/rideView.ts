@@ -270,6 +270,12 @@ export function tripBounds(plan: TripPlan): [number, number, number, number] {
   return boundsOf(plan.legs.flatMap((leg) => [...leg.line.map(([lat, lng]) => ({ lat, lng })), ...leg.stops]));
 }
 
+/** Where a trip starts and where it ends. A leg whose line is not known goes by its stops. */
+export function tripEnds(plan: TripPlan): [Point | undefined, Point | undefined] {
+  const all = plan.legs.flatMap((leg): Point[] => (leg.line.length > 0 ? leg.line.map(([lat, lng]) => ({ lat, lng })) : leg.stops));
+  return [all[0], all.at(-1)];
+}
+
 /** How the map's flat square of the world counts north, from 0 at the equator: half of it up to 85 degrees. */
 const northOf = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
 const WORLD = 512; // points across at zoom 0

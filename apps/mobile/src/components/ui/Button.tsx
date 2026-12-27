@@ -46,13 +46,22 @@ export function Button({ label, onPress, disabled, plain, small, icon, after }: 
   );
 }
 
-/** Leads back to where the rider came from. Sits at the top of a screen, below the clock. */
-export function BackLink({ label, onPress }: { label: string; onPress(): void }) {
+/** How far below the clock the way back reaches. */
+export const BACK_REACH = 48;
+
+/** Leads back to where the rider came from. Sits at the top of a screen, below the clock. `over`: lies on a map there. */
+export function BackLink({ label, over, onPress }: { label: string; over?: boolean; onPress(): void }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ paddingTop: insets.top + 4 }}>
-      <Press onPress={onPress} accessibilityRole="button" accessibilityLabel={`Back to ${label}`} hitSlop={8} style={styles.back}>
+    <View style={over ? [styles.over, { top: insets.top + 4 }] : { paddingTop: insets.top + 4 }}>
+      <Press
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`Back to ${label}`}
+        hitSlop={8}
+        style={[styles.back, over && [styles.pill, { backgroundColor: p.bg, boxShadow: `0 1px 0 ${p.edge}` }]]}
+      >
         <Icon name="chevron-left" size={24} color={p.ink} />
         <Text style={[styles.backText, { color: p.ink }]}>{label}</Text>
       </Press>
@@ -69,5 +78,7 @@ const styles = StyleSheet.create({
   smallLabel: { fontSize: 17 },
   // The arrow's own margin lines it up with the text below.
   back: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2, minHeight: 44, marginLeft: -7 },
+  over: { position: 'absolute', left: 16 },
+  pill: { marginLeft: 0, paddingLeft: 9, paddingRight: 16, borderRadius: 22 },
   backText: { fontSize: 17, fontWeight: '600' },
 });

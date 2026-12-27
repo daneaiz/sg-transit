@@ -35,6 +35,8 @@ export const lineLook = (m: MapColors) => ({
   tripStop: {
     circleColor: '#ffffff', circleStrokeColor: m.edge, circleRadius: byZoom([11, 2.2], [14, 5]), circleStrokeWidth: byZoom([11, 1.4], [14, 3]),
   },
+  /** Where a planned trip starts, as in its list of steps. */
+  tripStart: { circleColor: '#ffffff', circleStrokeColor: m.edge, circleRadius: 6, circleStrokeWidth: 4 },
   /** Light around what is lit. Goes under its dots, and spills together where they are close. */
   glow: { ...light, circleRadius: byZoom([10, 5], [12, 13], [14, 22], [16, 32]) },
   /** The same for bigger things: stations, and stops on the thick line of a trip. */

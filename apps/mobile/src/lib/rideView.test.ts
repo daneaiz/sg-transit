@@ -3,7 +3,7 @@ import {
   type ActiveTrip, type Collection, type Fix, type TripEffect, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
 import { findingStop, resultHeadline,
-  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, endTripBody, fitCamera, followBearing, tripBounds, noFixFallback,
+  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, endTripBody, fitCamera, followBearing, tripBounds, tripEnds, noFixFallback,
   noXpNote, passedLines, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
 
@@ -193,6 +193,17 @@ describe('fitCamera', () => {
   });
   it('does not go closer than the streets, even for a single point', () =>
     expect(fitCamera([103.8, 1.3, 103.8, 1.3], 300, 300).zoom).toBe(16));
+});
+
+describe('tripEnds', () => {
+  it('goes from the start of the first leg to the end of the last', () => {
+    expect(tripEnds(plan(walk, bus))).toEqual([{ lat: walk.line[0][0], lng: 103.8 }, { lat: bus.line[3][0], lng: 103.8 }]);
+  });
+  it('goes by the stops of a leg without a line', () => {
+    const [from, to] = tripEnds(plan({ ...bus, line: [] }));
+    expect([from, to]).toEqual([bus.stops[0], bus.stops[3]]);
+  });
+  it('has none for a trip without legs', () => expect(tripEnds(plan())).toEqual([undefined, undefined]));
 });
 
 describe('noFixFallback', () => {

@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useState, type ComponentType, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { mergeServices, stopServices, stops, type planReward, type PlaceResult, type TripPlan } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
@@ -9,6 +9,7 @@ import { usePalette } from '../../hooks/usePalette';
 import { putTrip, savedText, savedTrips, toggleTrip, useSavedList } from '../../hooks/useSaved';
 import { useToast } from '../../hooks/useToast';
 import { toEdges } from '../../lib/edges';
+import { inExpoGo } from '../../lib/expoGo';
 import { leaveText } from '../../lib/leaveTime';
 import { firstDay } from '../../lib/nightTrips';
 import { newTrip, tripKey } from '../../lib/savedThings';
@@ -17,14 +18,23 @@ import { NO_TIMES, couldntUpdateLabel, nextBusesText, rowLabels, timesMissing } 
 import { newOnTheWay, planSummary } from '../../lib/tripPlanner';
 import type { LocationState } from '../../lib/tripLocation';
 import { AlertBanner } from '../AlertBanner';
-import { BackLink, Button } from '../ui/Button';
+import { BACK_REACH, BackLink, Button } from '../ui/Button';
 import { LoadingLine } from '../ui/Loading';
 import { SaveForLater } from '../ui/SaveButton';
 import { Text } from '../ui/Text';
 import { JourneyTimeline } from './JourneyTimeline';
 import { LocationBanner } from './LocationBanner';
+import type { PlanMapProps } from './PlanMap';
 import { Toast } from './Toast';
 import { WhenDrawer } from './WhenDrawer';
+
+const PlanMap: ComponentType<PlanMapProps> | null = inExpoGo
+  ? null
+  : // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('./PlanMap').default;
+
+/** How tall the map is below the clock, and at most how much of the screen it takes. */
+const MAP = { height: 230, share: 0.36 };
 
 type Props = {
   plan: TripPlan;
@@ -82,6 +92,8 @@ function Strong({ children }: { children: ReactNode }) {
 export function PlanDetail({ plan, reward, start, address, end, location, later, failed, onAllowLocation, onBack, onStart, onSaved }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const mapHeight = Math.round(Math.min(insets.top + MAP.height, height * MAP.share));
   const firstBus = plan.legs.findIndex((l) => l.mode === 'bus');
   const fresh = newOnTheWay(reward);
   const to = placeName(end);
@@ -100,8 +112,13 @@ export function PlanDetail({ plan, reward, start, address, end, location, later,
   };
   return (
     <View style={[styles.screen, { backgroundColor: p.bg }]}>
-      <View style={styles.side}><BackLink label="All trips" onPress={onBack} /></View>
-      <View style={styles.fill}><ScrollView style={styles.fill} contentContainerStyle={[styles.side, styles.content]}>
+      {PlanMap ? (
+        <View>
+          <View style={{ height: mapHeight }}><PlanMap plan={plan} width={width} height={mapHeight} top={insets.top + BACK_REACH} /></View>
+          <BackLink over label="All trips" onPress={onBack} />
+        </View>
+      ) : <View style={styles.side}><BackLink label="All trips" onPress={onBack} /></View>}
+      <View style={styles.fill}><ScrollView style={styles.fill} contentContainerStyle={[styles.side, styles.content, PlanMap && styles.belowMap]}>
         <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>{to}</Text>
         {later ? <Text style={[styles.leave, { color: p.ink }]}>{leaveText(later, now)}</Text> : null}
         <Text style={[styles.summary, { color: p.mute }]}>{planSummary(plan)}</Text>
@@ -149,6 +166,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   side: { paddingHorizontal: 20 },
   content: { paddingBottom: 12 },
+  belowMap: { paddingTop: 10 },
   title: { marginTop: 6, fontSize: 32, lineHeight: 36, fontWeight: '700' },
   leave: { marginTop: 8, fontSize: 17, fontWeight: '600' },
   summary: { marginTop: 4, fontSize: 17 },
