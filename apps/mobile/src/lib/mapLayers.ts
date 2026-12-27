@@ -7,8 +7,10 @@ type Stops = [zoom: number, value: number][];
 const byZoom = (...stops: Stops) => ['interpolate', ['linear'], ['zoom'], ...stops.flat()] as unknown as number;
 
 const round = { lineCap: 'round', lineJoin: 'round' } as const;
+/** How strong the light around lit things is, and while a picked station has them step back. Low, as it adds up where they are close. */
+const GLOW = { full: 0.4, faded: 0.15 };
 // Lies on the ground, so it flattens as the map tilts.
-const light = { circleColor: theme.accent, circleBlur: 1, circleOpacity: 0.75, circlePitchAlignment: 'map' } as const;
+const light = { circleColor: theme.accent, circleBlur: 1, circleOpacity: GLOW.full, circlePitchAlignment: 'map' } as const;
 
 /** A station up close: a dot with an edge, and around it a ring with a gap between, which tells it from a bus stop. */
 const inner = { circleRadius: byZoom([10.8, 0], [12, 4], [15, 6]), circleStrokeWidth: byZoom([10.8, 0], [12, 1.8], [15, 2]) };
@@ -94,7 +96,7 @@ export function exploreLook(mode: MapMode, m: MapColors, faded: boolean) {
   const lit = ['case', ['get', 'lit'], theme.accent, '#ffffff'] as unknown as string;
   const badge = (size: number) => ({ textField: ['get', 'code'] as unknown as string, textFont: BOLD, textSize: size, ...anyway });
   return {
-    glow: { circleOpacity: faded ? 0.25 : light.circleOpacity, circleOpacityTransition: FADE },
+    glow: { circleOpacity: faded ? GLOW.faded : GLOW.full, circleOpacityTransition: FADE },
     dimmed,
     stop: {
       circleColor: lit, circleStrokeColor: m.edge,
