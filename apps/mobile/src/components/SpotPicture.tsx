@@ -12,6 +12,9 @@ import { BACK_REACH, BackLink } from './ui/Button';
 import { Icon } from './ui/Icons';
 import { Press } from './ui/Press';
 
+/** A bus on its way to the stop. to: the stop its route ends at, when it is known. */
+type ComingBus = NonNullable<SpotMapProps['bus']> & { to?: string };
+
 /** null in Expo Go, which cannot show it. */
 export const SpotMap: ComponentType<SpotMapProps> | null = inExpoGo
   ? null
@@ -22,18 +25,18 @@ export const SpotMap: ComponentType<SpotMapProps> | null = inExpoGo
 const SIZE = { height: 150, share: 0.25 };
 
 /** The top of a stop's screen, or of a bus from it: the way back, on a map of where the stop is when there is one to show. */
-export function SpotTop({ stop }: { stop: BusStop | undefined }) {
+export function SpotTop({ stop, bus }: { stop: BusStop | undefined; bus?: ComingBus }) {
   if (!SpotMap || !stop) return <View style={styles.side}><BackLink label="Back" onPress={goBack} /></View>;
   return (
     <View>
-      <SpotPicture stop={stop} />
+      <SpotPicture stop={stop} bus={bus} />
       <BackLink over label="Back" onPress={goBack} />
     </View>
   );
 }
 
 /** Where a stop is, across the top of its screen. A tap opens the map in full. */
-function SpotPicture({ stop }: { stop: BusStop }) {
+function SpotPicture({ stop, bus }: { stop: BusStop; bus?: ComingBus }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -42,9 +45,12 @@ function SpotPicture({ stop }: { stop: BusStop }) {
   if (!SpotMap) return null;
   return (
     <View style={{ height: tall }}>
-      <SpotMap stop={stop} me={device ?? null} width={width} height={tall} top={insets.top} />
+      <SpotMap stop={stop} me={device ?? null} bus={bus} width={width} height={tall} top={insets.top} />
       <Press
-        onPress={() => router.push(`/stop-map/${stop.code}`)}
+        onPress={() => router.push({
+          pathname: '/stop-map/[code]',
+          params: { code: stop.code, ...(bus && { service: bus.service, ...(bus.to && { to: bus.to }) }) },
+        })}
         accessibilityRole="button"
         accessibilityLabel={`Map of ${stop.name}. Opens in full`}
         style={StyleSheet.absoluteFill}

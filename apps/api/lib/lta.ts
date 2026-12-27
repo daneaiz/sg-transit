@@ -15,6 +15,12 @@ export async function datamall(path: string, params?: Record<string, string>): P
   return res.json();
 }
 
+/** DataMall says "0.0" or nothing for a bus it is not tracking. */
+function busPlace(b: { Latitude?: string; Longitude?: string }): { lat: number; lng: number } | undefined {
+  const lat = Number(b.Latitude), lng = Number(b.Longitude);
+  return lat && lng ? { lat, lng } : undefined;
+}
+
 const SLOTS = ["NextBus", "NextBus2", "NextBus3"] as const;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -32,6 +38,7 @@ export function normaliseArrivals(raw: any, fetchedAt: string): ArrivalsResponse
         load: b.Load as Load,
         wheelchair: b.Feature === "WAB",
         type: b.Type,
+        ...busPlace(b),
       });
     }
     return { service: String(s.ServiceNo), operator: String(s.Operator ?? ""), ...(destination ? { destination } : {}), next };

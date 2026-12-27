@@ -9,9 +9,10 @@ import { usePinDrop } from '../hooks/usePinDrop';
 import { pointsGeoJSON } from '../lib/mapData';
 import { MAP_ICONS } from '../lib/mapIcons';
 import { exploreLook } from '../lib/mapLayers';
-import { SCREEN_MS } from '../lib/motion';
+import { SCREEN_MS, SPOT_MS } from '../lib/motion';
 import { osmStyle } from '../lib/osmStyle';
 import { spotView } from '../lib/spotView';
+import { BusMark } from './BusMark';
 import { Streets } from './quest/Network';
 import { MapCredit } from './ui/MapCredit';
 import { MapVeil } from './ui/MapVeil';
@@ -19,6 +20,8 @@ import { MapVeil } from './ui/MapVeil';
 export type SpotMapProps = {
   stop: BusStop;
   me: Point | null;
+  /** The bus the rider is waiting for, and where it is: null when not known. */
+  bus?: { service: string; at: Point | null };
   width: number;
   height: number;
   /** Covered by the clock and the way back, in points. */
@@ -29,13 +32,13 @@ export type SpotMapProps = {
   reset?: number;
 };
 
-/** Where one stop is, under a pin, and where the rider is. */
+/** Where one stop is, under a pin, where the rider is, and the bus on its way there. */
 export default function SpotMap(props: SpotMapProps) {
   const map = useMapLook();
   return <Board key={map.mode} {...props} map={map} />;
 }
 
-function Board({ stop, me, width, height, top = 0, moves = false, reset = 0, map }: SpotMapProps & { map: ReturnType<typeof useMapLook> }) {
+function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0, map }: SpotMapProps & { map: ReturnType<typeof useMapLook> }) {
   const { mode, colors, look } = map;
   const camera = useRef<CameraRef>(null);
   const { ready, finished, onFinished } = useMapLoaded();
@@ -44,19 +47,21 @@ function Board({ stop, me, width, height, top = 0, moves = false, reset = 0, map
   const drop = usePinDrop(stop.code, ready, SCREEN_MS);
   const at = useMemo(() => pointsGeoJSON([stop]), [stop]);
   const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
-  const view = useMemo(() => spotView(stop, me, { width, height }, top), [stop, me, width, height, top]);
+  const [lat, lng] = [bus?.at?.lat, bus?.at?.lng];
+  const coming = useMemo(() => (lat === undefined || lng === undefined ? null : { lat, lng }), [lat, lng]);
+  const view = useMemo(() => spotView(stop, me, { width, height }, top, coming), [stop, me, width, height, top, coming]);
   const [start] = useState(view);
 
-  // Takes in the rider once they are found, and follows as their position gets closer, unless they are looking around.
+  // Takes in the rider and the bus once they are found, and follows as they move, unless the rider is looking around.
   const looking = useRef(false);
-  const known = !!me && inSingapore(me);
+  const known = (!!me && inSingapore(me)) || !!coming;
   useEffect(() => {
-    if (ready && known && !looking.current) camera.current?.easeTo({ ...view, duration: 700 });
+    if (ready && known && !looking.current) camera.current?.easeTo({ ...view, duration: SPOT_MS });
   }, [ready, known, view]);
   useEffect(() => {
     if (!reset) return;
     looking.current = false;
-    camera.current?.easeTo({ ...view, duration: 700 });
+    camera.current?.easeTo({ ...view, duration: SPOT_MS });
   }, [reset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -80,6 +85,7 @@ function Board({ stop, me, width, height, top = 0, moves = false, reset = 0, map
         <GeoJSONSource id="spot-pin" data={at}>
           <Layer id="pin" type="symbol" style={{ ...pin, ...drop }} />
         </GeoJSONSource>
+        {bus ? <BusMark service={bus.service} at={coming} /> : null}
       </Map>
       <MapVeil ready={ready} colors={colors} top={top} />
       <MapCredit />

@@ -39,4 +39,18 @@ describe('spotView', () => {
       }
     }
   });
+  it('takes in the bus too, clear of the buttons and the credit', () => {
+    const me = { lat: stop.lat - 0.002, lng: stop.lng + 0.001 };
+    for (let turn = 0; turn < 360; turn += 5) {
+      for (const far of [0.001, 0.01, 0.06]) {
+        const bus = { lat: stop.lat + far * Math.sin((turn * Math.PI) / 180), lng: stop.lng + far * Math.cos((turn * Math.PI) / 180) };
+        const view = spotView(stop, me, phone, 62, bus);
+        expect([turn, far, covered(stop, view, 20, 48), covered(me, view, 14, 14), covered(bus, view, 34, 15)]).toEqual([turn, far, false, false, false]);
+        for (const at of [stop, me, bus]) {
+          const { x, y } = placeOf(at, view, phone);
+          expect(x > 40 && x < phone.width - 40 && y > 62 && y < phone.height - 37).toBe(true);
+        }
+      }
+    }
+  });
 });

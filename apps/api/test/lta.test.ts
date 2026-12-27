@@ -20,13 +20,20 @@ describe("normaliseArrivals", () => {
     expect(r.fetchedAt).toBe(t);
     expect(r.services[0].next).toHaveLength(1);
   });
+  it("leaves out the place of a bus that is not tracked", () => {
+    const bus = (Latitude?: string, Longitude?: string) => normaliseArrivals(
+      { Services: [{ ServiceNo: "7", NextBus: { EstimatedArrival: "2026-12-20T23:10:00+08:00", Latitude, Longitude } }] }, t,
+    ).services[0].next[0];
+    expect(bus("1.3", "103.9")).toMatchObject({ lat: 1.3, lng: 103.9 });
+    for (const b of [bus("0.0", "0.0"), bus("", ""), bus(), bus("x", "y")]) expect(b).not.toHaveProperty("lat");
+  });
   it("sorts services and maps fields", () => {
     const r = normaliseArrivals(full, t);
     expect(r.services.length).toBeGreaterThanOrEqual(3);
     expect(r.services.map((s) => s.service)).toEqual([...r.services.map((s) => s.service)].sort(compareService));
     const s15 = r.services.find((s) => s.service === "15")!;
     expect(s15.operator).toBe("GAS");
-    expect(s15.next[0]).toEqual({ eta: "2026-12-20T16:41:48+08:00", load: "SEA", wheelchair: true, type: "SD" });
+    expect(s15.next[0]).toEqual({ eta: "2026-12-20T16:41:48+08:00", load: "SEA", wheelchair: true, type: "SD", lat: 1.3154918333333334, lng: 103.9059125 });
     expect(s15.next[2].wheelchair).toBe(false);
   });
 });

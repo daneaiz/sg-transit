@@ -4,6 +4,8 @@ import { Easing } from 'react-native';
 export const QUICK_MS = 160;
 export const MOVE_MS = 260;
 export const SCREEN_MS = 340;
+/** The map of a stop, following what is on it. */
+export const SPOT_MS = 700;
 
 /** Off at once, then settling gently. */
 export const SETTLE = Easing.bezier(0.2, 0.8, 0.2, 1);

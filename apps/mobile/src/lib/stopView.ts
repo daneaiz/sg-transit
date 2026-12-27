@@ -1,4 +1,4 @@
-import { etaLabel, type ArrivalsResponse, type BusStop, type Load, type NextBus, type ServiceRow } from '@transport/shared';
+import { etaLabel, inSingapore, type ArrivalsResponse, type BusStop, type Load, type NextBus, type Point, type ServiceRow } from '@transport/shared';
 import { ServerError } from '../api';
 import { hourInSingapore } from './notice';
 
@@ -53,6 +53,14 @@ export function timesMissing(
   if (data.services.some((s) => s.next.length > 0)) return false;
   const hour = hourInSingapore(now);
   return (scheduled ?? []).some(allDay) && (maintenance || (hour >= 6 && hour < 23));
+}
+
+/** Where the next bus to come is, or null when that is not known. */
+export function nextBusPlace(row: ServiceRow, now: number): Point | null {
+  const bus = row.next.find((b) => etaLabel(b.eta, now) !== null);
+  if (bus?.lat === undefined || bus.lng === undefined) return null;
+  const at = { lat: bus.lat, lng: bus.lng };
+  return inSingapore(at) ? at : null;
 }
 
 /** Grey out times that may no longer be live. */

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  findStop, mergeServices, ridePlan, rideReward, seenKey, stopServices, stops, stopsBefore, type TripPlan,
+  findStop, ridePlan, rideReward, seenKey, stops, stopsBefore, type TripPlan,
 } from '@transport/shared';
 import { BusTimes } from '../../../components/BusTimes';
 import { SpotTop } from '../../../components/SpotPicture';
@@ -14,9 +14,7 @@ import { LoadingLine } from '../../../components/ui/Loading';
 import { Plate } from '../../../components/ui/Plate';
 import { SaveButton } from '../../../components/ui/SaveButton';
 import { Text } from '../../../components/ui/Text';
-import { useArrivals } from '../../../hooks/useArrivals';
-import { useNotice } from '../../../hooks/useNotice';
-import { useNow } from '../../../hooks/useNow';
+import { useNextBus } from '../../../hooks/useNextBus';
 import { usePalette } from '../../../hooks/usePalette';
 import { questStore, useQuest } from '../../../hooks/useQuest';
 import { savedBuses, savedText, toggleBus, useSavedList } from '../../../hooks/useSaved';
@@ -24,7 +22,7 @@ import { useToast } from '../../../hooks/useToast';
 import { toEdges } from '../../../lib/edges';
 import { goBack } from '../../../lib/goBack';
 import { busKey, type SavedBus } from '../../../lib/savedThings';
-import { NO_TIMES, timesGrey, timesMissing } from '../../../lib/stopView';
+import { NO_TIMES } from '../../../lib/stopView';
 
 export default function RideRoute() {
   const p = usePalette();
@@ -50,6 +48,7 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
   const leg = plan.legs[0];
   const from = leg.stops[0];
   const spot = findStop(stops, from.code);
+  const next = useNextBus(from.code, leg.service, destination);
 
   const { toast, say, clear } = useToast();
   const bus: SavedBus = { service: leg.service, end: leg.stops[leg.stops.length - 1].code, stop: from.code };
@@ -79,7 +78,7 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
 
   return (
     <View style={[styles.flex, { backgroundColor: p.bg }]}>
-      <SpotTop stop={spot} />
+      <SpotTop stop={spot} bus={{ service: leg.service, at: next.place, to: destination }} />
       <View style={styles.side}>
         <View style={styles.plate}>
           <Plate size="large" label={leg.service} />
@@ -87,7 +86,7 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
         </View>
         <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>to {leg.towards}</Text>
         <Text style={[styles.from, { color: p.mute }]}>from {from.name}</Text>
-        <NextBuses stop={from.code} service={leg.service} destination={destination} />
+        <NextBuses {...next} />
         <Text style={[styles.earn, { color: p.mute }]}>
           <Text style={[styles.xp, { color: p.ink }]}>Up to {points} XP.</Text> Get off anywhere and keep the XP for the part you ride.
         </Text>
@@ -105,18 +104,13 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
   );
 }
 
-function NextBuses({ stop, service, destination }: { stop: string; service: string; destination?: string }) {
+function NextBuses({ row, now, stale, missing, loading, error }: ReturnType<typeof useNextBus>) {
   const p = usePalette();
-  const { data, error, lastSuccess } = useArrivals(stop);
-  const now = useNow();
-  const rows = data ? mergeServices(data.services, stopServices[stop]).filter((r) => r.service === service) : [];
-  const missing = timesMissing({ data, error }, stopServices[stop], now, useNotice(now)?.on ?? false);
-  const row = rows.find((r) => r.destination === destination) ?? rows[0];
   return (
     <View style={[styles.times, { borderColor: p.line }]}>
       {missing ? <Text style={{ color: p.mute, fontSize: 16 }}>{NO_TIMES}</Text>
-        : row ? <BusTimes row={row} now={now} stale={timesGrey(now, lastSuccess, error)} />
-        : !data && !error ? <LoadingLine text="Loading bus times" />
+        : row ? <BusTimes row={row} now={now} stale={stale} />
+        : loading ? <LoadingLine text="Loading bus times" />
         : <Text style={{ color: p.mute, fontSize: 16 }}>{error ? "Couldn't load bus times." : 'No times for this bus.'}</Text>}
     </View>
   );

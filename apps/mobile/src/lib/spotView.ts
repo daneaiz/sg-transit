@@ -3,39 +3,43 @@ import { boundsOf } from './mapData';
 import { fitCamera, northOf, WORLD } from './rideView';
 
 /** Room for the pin above the stop, for the rider's dot at any edge, and for the credit below. */
-const EDGE = { side: 48, top: 50, bottom: 26 };
+const EDGE = { side: 48, top: 50, bottom: 38 };
 
 /** What the way back and the button for the full map cover, from each side and down from the clock. */
 const BUTTONS = { left: 104, right: 60, down: 48 };
 
-/** How far the pin, and the rider's dot, reach from their place on the map. */
+/** How far the pin, the rider's dot and the bus's plate reach from their place on the map. */
 const PIN = { side: 20, up: 48 };
 const DOT = { side: 14, up: 14 };
+const BUS = { side: 34, up: 15 };
 
 type Size = { width: number; height: number };
 type Padding = { top: number; right: number; bottom: number; left: number };
 
 /**
- * Where to look to see a stop, and the rider too when they are in Singapore. top: covered by the clock, with the way back
+ * Where to look to see a stop, the rider too when they are in Singapore, and the bus to come when it is known. top: covered by the clock, with the way back
  * and the button for the full map below it in the corners. 0 when nothing lies on the map.
  */
-export function spotView(stop: Point, me: Point | null, size: Size, top: number) {
-  const known = me && inSingapore(me) ? me : null;
-  const bounds = boundsOf(known ? [stop, known] : [stop]);
+export function spotView(stop: Point, me: Point | null, size: Size, top: number, bus: Point | null = null) {
+  const shown: [Point, typeof PIN][] = [[stop, PIN]];
+  if (me && inSingapore(me)) shown.push([me, DOT]);
+  if (bus) shown.push([bus, BUS]);
+  const bounds = boundsOf(shown.map(([at]) => at));
   const look = (padding: Padding) => ({
     ...fitCamera(bounds, size.width - padding.left - padding.right, size.height - padding.top - padding.bottom), padding,
   });
   const usual = look({ top: top + EDGE.top, right: EDGE.side, bottom: EDGE.bottom, left: EDGE.side });
 
-  const clear = (at: Point, reach: typeof PIN) => {
+  const clear = ([at, reach]: (typeof shown)[number]) => {
     const { x, y } = placeOf(at, usual, size);
     return y - reach.up >= top + BUTTONS.down || (x - reach.side >= BUTTONS.left && x + reach.side <= size.width - BUTTONS.right);
   };
-  if (!top || (clear(stop, PIN) && (!known || clear(known, DOT)))) return usual;
+  if (!top || shown.every(clear)) return usual;
 
   // Below the buttons or between them, whichever stays closer.
   const below = look({ ...usual.padding, top: top + BUTTONS.down + PIN.up });
-  const between = look({ ...usual.padding, left: BUTTONS.left + PIN.side, right: BUTTONS.right + PIN.side });
+  const side = bus ? BUS.side : PIN.side;
+  const between = look({ ...usual.padding, left: BUTTONS.left + side, right: BUTTONS.right + side });
   return below.zoom >= between.zoom ? below : between;
 }
 

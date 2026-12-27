@@ -9,16 +9,19 @@ import { MapButton, MapButtons } from '../../components/ui/MapButton';
 import { Press } from '../../components/ui/Press';
 import { Text } from '../../components/ui/Text';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
+import { useNextBus } from '../../hooks/useNextBus';
 import { usePalette } from '../../hooks/usePalette';
 import { goBack } from '../../lib/goBack';
 import { openSettings } from '../../lib/openSettings';
 
-/** Where a stop is, on a map that fills the screen. */
+/** Where a stop is, on a map that fills the screen. With a service, where its next bus is too. */
 export default function StopMapRoute() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { code } = useLocalSearchParams<{ code: string }>();
+  const { code, service, to } = useLocalSearchParams<{ code: string; service?: string; to?: string }>();
   const stop = findStop(stops, code);
+  const { place } = useNextBus(code, service, to);
+  const all = place ? 'Show me, the stop and the bus' : 'Show me and the stop';
   const { device, locate, state } = useDeviceLocation();
   const [size, setSize] = useState<{ width: number; height: number }>();
   const [reset, setReset] = useState(0);
@@ -48,10 +51,10 @@ export default function StopMapRoute() {
       <View style={styles.fill} onLayout={(e) => setSize(e.nativeEvent.layout)}>
         {SpotMap && stop && size ? (
           <>
-            <SpotMap stop={stop} me={device ?? null} width={size.width} height={size.height} moves reset={reset} />
+            <SpotMap stop={stop} me={device ?? null} bus={service === undefined ? undefined : { service, at: place }} width={size.width} height={size.height} moves reset={reset} />
             <View style={styles.controls}>
               <MapButtons palette={p}>
-                <MapButton label={off ? 'Show me and the stop. Location is off' : 'Show me and the stop'} faint={off} onPress={() => void again()}>
+                <MapButton label={off ? `${all}. Location is off` : all} faint={off} onPress={() => void again()}>
                   {locating ? <ActivityIndicator color={p.ink} /> : <Icon name="crosshair" color={p.ink} />}
                 </MapButton>
               </MapButtons>

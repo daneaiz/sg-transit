@@ -8,7 +8,11 @@ export type StopServices = Record<string, string[]>;
 export type BusRoute = { stops: string[]; km: number[] };
 export type BusRoutes = Record<string, BusRoute[]>;
 export type Load = "SEA" | "SDA" | "LSD";
-export type NextBus = { eta: string; load: Load; wheelchair: boolean; type: "SD" | "DD" | "BD" };
+export type NextBus = {
+  eta: string; load: Load; wheelchair: boolean; type: "SD" | "DD" | "BD";
+  /** Where the bus is. Left out when LTA is not tracking it, such as before it sets off. */
+  lat?: number; lng?: number;
+};
 /** destination: bus stop code where this service ends (from DataMall), when known. */
 export type ServiceArrivals = { service: string; operator: string; destination?: string; next: NextBus[] };
 export type ArrivalsResponse = { stop: string; fetchedAt: string; services: ServiceArrivals[] };

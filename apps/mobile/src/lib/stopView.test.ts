@@ -1,4 +1,4 @@
-import { couldntUpdateLabel, isStale, nextBusesText, staleTimesLabel, timesGrey, busesNote, crowdLabel, deckLabel, lineCodeFromDataMall, stopTitle, updatedLabel, rowLabels, steadyKeys, timesMissing, towards } from './stopView';
+import { couldntUpdateLabel, isStale, nextBusesText, nextBusPlace, staleTimesLabel, timesGrey, busesNote, crowdLabel, deckLabel, lineCodeFromDataMall, stopTitle, updatedLabel, rowLabels, steadyKeys, timesMissing, towards } from './stopView';
 import { ServerError } from '../api';
 
 const stop = { code: '83139', name: 'Blk 1', road: 'Some Rd', lat: 1, lng: 1 };
@@ -13,6 +13,22 @@ describe('isStale', () => {
   it('is not stale at exactly 120000', () => expect(isStale(120000, 0)).toBe(false));
   it('is stale at 120001', () => expect(isStale(120001, 0)).toBe(true));
   it('is not stale before first success', () => expect(isStale(5, undefined)).toBe(false));
+});
+
+describe('nextBusPlace', () => {
+  const bus = (minutes: number, at?: { lat: number; lng: number }) =>
+    ({ eta: new Date(minutes * 60_000).toISOString(), load: 'SEA' as const, wheelchair: true, type: 'SD' as const, ...at });
+  const place = (...next: ReturnType<typeof bus>[]) => nextBusPlace({ service: '24', operator: '', operating: true, next }, 10 * 60_000);
+  const [here, there] = [{ lat: 1.32, lng: 103.89 }, { lat: 1.35, lng: 103.85 }];
+  it('is where the first bus still to come is', () => {
+    expect(place(bus(14, here), bus(23, there))).toEqual(here);
+    expect(place(bus(5, here), bus(14, there))).toEqual(there);
+  });
+  it('is not known when that one is not tracked, or none is due', () => {
+    expect(place(bus(14), bus(23, there))).toBeNull();
+    expect(place(bus(14, { lat: 0, lng: 0 }))).toBeNull();
+    expect(place()).toBeNull();
+  });
 });
 
 describe('updatedLabel', () => {
