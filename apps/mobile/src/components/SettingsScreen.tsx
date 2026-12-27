@@ -6,6 +6,7 @@ import { usePalette } from '../hooks/usePalette';
 import { questStore, useQuest } from '../hooks/useQuest';
 import { changeSettings, useMode, useSettings } from '../hooks/useSettings';
 import { useTripLocation } from '../hooks/useTripLocation';
+import { toEdges } from '../lib/edges';
 import { goBack } from '../lib/goBack';
 import { tick } from '../lib/haptics';
 import { openSettings } from '../lib/openSettings';
@@ -210,7 +211,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 17, fontWeight: '600' },
   value: { flexShrink: 1, fontSize: 16 },
   rows: { marginTop: 18 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 58, paddingVertical: 8, borderBottomWidth: 1 },
+  row: { ...toEdges, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 58, paddingVertical: 8, borderBottomWidth: 1 },
   over: { alignSelf: 'flex-start', minHeight: 58, justifyContent: 'center' },
   empty: { paddingVertical: 18, fontSize: 16 },
   foot: { marginTop: 'auto', paddingTop: 28, fontSize: 15, lineHeight: 21, textAlign: 'center' },

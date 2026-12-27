@@ -20,6 +20,7 @@ import { usePalette } from '../../../hooks/usePalette';
 import { questStore, useQuest } from '../../../hooks/useQuest';
 import { savedBuses, savedText, toggleBus, useSavedList } from '../../../hooks/useSaved';
 import { useToast } from '../../../hooks/useToast';
+import { toEdges } from '../../../lib/edges';
 import { goBack } from '../../../lib/goBack';
 import { busKey, type SavedBus } from '../../../lib/savedThings';
 import { NO_TIMES, timesGrey, timesMissing } from '../../../lib/stopView';
@@ -110,7 +111,7 @@ function NextBuses({ stop, service, destination }: { stop: string; service: stri
   return (
     <View style={[styles.times, { borderColor: p.line }]}>
       {missing ? <Text style={{ color: p.mute, fontSize: 16 }}>{NO_TIMES}</Text>
-        : row ? <BusTimes wide row={row} now={now} stale={timesGrey(now, lastSuccess, error)} />
+        : row ? <BusTimes row={row} now={now} stale={timesGrey(now, lastSuccess, error)} />
         : !data && !error ? <LoadingLine text="Loading bus times" />
         : <Text style={{ color: p.mute, fontSize: 16 }}>{error ? "Couldn't load bus times." : 'No times for this bus.'}</Text>}
     </View>
@@ -123,7 +124,7 @@ const styles = StyleSheet.create({
   plate: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 10 },
   title: { fontSize: 25, lineHeight: 30, fontWeight: '700' },
   from: { marginTop: 2, fontSize: 17 },
-  times: { flexDirection: 'row', alignItems: 'center', minHeight: 74, marginTop: 14, paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1 },
+  times: { ...toEdges, flexDirection: 'row', alignItems: 'center', minHeight: 74, marginTop: 14, paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1 },
   earn: { marginTop: 14, marginBottom: 6, fontSize: 16, lineHeight: 21 },
   xp: { fontWeight: '700' },
   actions: { paddingTop: 10 },

@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
   sideEnd: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: -4 },
   sideDots: { marginRight: 5 },
   sideArrow: { opacity: 0.55 },
-  goal: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 14, paddingBottom: 16, borderTopWidth: 1 },
+  goal: { flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: -EDGE, paddingHorizontal: EDGE, paddingTop: 14, paddingBottom: 16, borderTopWidth: 1 },
   goalText: { flex: 1, fontSize: 16, lineHeight: 21 },
   news: { position: 'absolute', left: EDGE, right: EDGE },
   goalName: { fontWeight: '600' },

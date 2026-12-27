@@ -66,21 +66,19 @@ export function WhenDrawer({ trip, first, onSave, onClose }: {
         <Chip label="Any day" on={day === null} onPress={() => choose(null)} />
         {days.map((d) => <Chip key={d.start} label={d.label} on={day === d.start} onPress={() => choose(d.start)} />)}
       </ScrollView>
-      <View style={styles.side}>
-        <Fold>
-          {day === null ? null : (
-            <View style={styles.above}>
-              <View style={[styles.time, { borderColor: p.line }]}>
-                <Text style={[styles.leave, { color: p.ink }]}>Leave at</Text>
-                <Step icon="minus" label="15 minutes earlier" onStep={() => step(-1)} />
-                <Text accessibilityLiveRegion="polite" style={[styles.clock, { color: p.ink }]}>{clockText(timeOn(day, minutes))}</Text>
-                <Step icon="plus" label="15 minutes later" onStep={() => step(1)} />
-              </View>
+      <Fold>
+        {day === null ? null : (
+          <View style={styles.above}>
+            <View style={[styles.time, { borderColor: p.line }]}>
+              <Text style={[styles.leave, { color: p.ink }]}>Leave at</Text>
+              <Step icon="minus" label="15 minutes earlier" onStep={() => step(-1)} />
+              <Text accessibilityLiveRegion="polite" style={[styles.clock, { color: p.ink }]}>{clockText(timeOn(day, minutes))}</Text>
+              <Step icon="plus" label="15 minutes later" onStep={() => step(1)} />
             </View>
-          )}
-        </Fold>
-        <View style={styles.save}><Button label="Save trip" onPress={() => setSaving(true)} /></View>
-      </View>
+          </View>
+        )}
+      </Fold>
+      <View style={styles.save}><Button label="Save trip" onPress={() => setSaving(true)} /></View>
     </Drawer>
   );
 }
@@ -135,12 +133,11 @@ const styles = StyleSheet.create({
   days: { gap: 8, paddingHorizontal: 20, paddingVertical: 4 },
   chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22 },
   chipText: { fontSize: 16, fontWeight: '600' },
-  side: { paddingHorizontal: 20 },
   // Inside what folds, so the gap opens with it.
   above: { paddingTop: 12 },
-  time: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1 },
+  time: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1 },
   leave: { flex: 1, fontSize: 17, fontWeight: '600' },
   clock: { width: 92, textAlign: 'center', fontSize: 19, fontWeight: '700', fontVariant: ['tabular-nums'] },
   step: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  save: { marginTop: 18 },
+  save: { marginTop: 18, paddingHorizontal: 20 },
 });

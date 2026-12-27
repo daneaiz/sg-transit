@@ -10,8 +10,7 @@ import { Text } from '../ui/Text';
 
 const STEPS = [
   { title: 'Open a stop', text: 'Find one in Explore.' },
-  { title: 'Tap “Ride this bus”', text: 'Only a peek. The ride doesn’t start yet.' },
-  { title: 'Tap the bookmark', text: 'It’s at the top, beside the bus number.', bookmark: true },
+  { title: 'Tap the bookmark', text: 'Every bus there has one, on the right.', bookmark: true },
 ];
 
 /** How to save a bus, step by step. */

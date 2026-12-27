@@ -75,5 +75,5 @@ const styles = StyleSheet.create({
   soft: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
   gap: { marginTop: 6 },
   wait: { minHeight: 72 },
-  rule: { height: 1 },
+  rule: { height: 1, marginHorizontal: -20 },
 });

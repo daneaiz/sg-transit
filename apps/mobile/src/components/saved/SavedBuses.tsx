@@ -5,6 +5,7 @@ import { useArrivals } from '../../hooks/useArrivals';
 import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
 import { savedBuses, useSavedList } from '../../hooks/useSaved';
+import { toEdges } from '../../lib/edges';
 import { openRide } from '../../lib/openRide';
 import { busKey, whereToCatch, type SavedBus } from '../../lib/savedThings';
 import { timesGrey } from '../../lib/stopView';
@@ -25,7 +26,7 @@ export function SavedBuses({ from, refreshToken }: { from: Point | null; refresh
     return (
       <Appear style={[styles.empty, { borderColor: p.line }]}>
         <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>No buses saved yet</Text>
-        <Text style={[styles.text, { color: p.mute }]}>Got a favourite? Three taps and it parks here.</Text>
+        <Text style={[styles.text, { color: p.mute }]}>Got a favourite? Two taps and it parks here.</Text>
         <BusSteps />
       </Appear>
     );
@@ -81,7 +82,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: '700' },
   text: { marginTop: 4, marginBottom: 8, fontSize: 16, lineHeight: 22 },
   side: { paddingHorizontal: 20 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 70, paddingVertical: 12, borderBottomWidth: 1 },
+  row: { ...toEdges, flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 70, paddingVertical: 12, borderBottomWidth: 1 },
   plate: { minWidth: 58, alignItems: 'flex-start' },
   main: { flex: 1, gap: 1 },
   name: { fontSize: 17, fontWeight: '600' },

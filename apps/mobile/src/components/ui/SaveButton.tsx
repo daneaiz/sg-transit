@@ -7,7 +7,14 @@ import { Press } from './Press';
 import { Text } from './Text';
 
 /** A bookmark to tap: outlined, and filled once saved. Its own margin lines it up with the edge of the page. */
-export function SaveButton({ name, on, onPress }: { /** What it saves, for a screen reader. */ name: string; on: boolean; onPress(): void }) {
+export function SaveButton({ name, on, small, onPress }: {
+  /** What it saves, for a screen reader. */
+  name: string;
+  on: boolean;
+  /** For a row that has other buttons: quieter until saved. */
+  small?: boolean;
+  onPress(): void;
+}) {
   const p = usePalette();
   return (
     <Press
@@ -19,7 +26,7 @@ export function SaveButton({ name, on, onPress }: { /** What it saves, for a scr
       accessibilityLabel={on ? `Remove ${name} from Saved` : `Save ${name}`}
       style={styles.button}
     >
-      <Pop on={on}><BookmarkIcon size={26} color={p.ink} filled={on} /></Pop>
+      <Pop on={on}><BookmarkIcon size={small ? 24 : 26} color={small && !on ? p.mute : p.ink} filled={on} /></Pop>
     </Press>
   );
 }

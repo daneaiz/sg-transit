@@ -5,6 +5,7 @@ import { LEVEL_SIZE, levelOf, type TripLogEntry } from '@transport/shared';
 import { useEmoji } from '../hooks/useEmoji';
 import { usePalette } from '../hooks/usePalette';
 import { useQuest } from '../hooks/useQuest';
+import { toEdges } from '../lib/edges';
 import { rideLabels } from '../lib/rideView';
 import { EmojiPicker } from './EmojiPicker';
 import { Emoji } from './ui/Emoji';
@@ -140,7 +141,7 @@ const styles = StyleSheet.create({
   // Out to the screen's edges.
   log: { marginTop: 28, marginHorizontal: -20 },
   empty: { paddingTop: 14, fontSize: 16, lineHeight: 22 },
-  trip: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 12, borderTopWidth: 1 },
+  trip: { ...toEdges, flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 12, borderTopWidth: 1 },
   tripText: { flex: 1, gap: 1 },
   to: { fontSize: 17, fontWeight: '600' },
   tripXp: { fontSize: 16, fontWeight: '700' },

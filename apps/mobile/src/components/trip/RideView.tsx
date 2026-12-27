@@ -386,7 +386,7 @@ function BoardTime({ service, code }: { service: string; code: string }) {
   const row = data && mergeServices(data.services, stopServices[code]).find((r) => r.service === service);
   const label = row?.operating ? row.next.map((b) => etaLabel(b.eta, now)).find((l) => l !== null) : undefined;
   const notice = useNotice(now);
-  if (label) return <Time strong big label={label} old={timesGrey(now, lastSuccess, error)} />;
+  if (label) return <Time strong size="big" label={label} old={timesGrey(now, lastSuccess, error)} />;
   if (!data && !error) return <View accessible accessibilityLabel="Loading bus time"><LoadingDots /></View>;
   // The banner about maintenance already says that trips still work.
   const said = notice?.on && !notice.hidden;

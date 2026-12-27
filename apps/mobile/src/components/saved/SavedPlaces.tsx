@@ -113,7 +113,7 @@ function Place({ saved: { place, visited }, onTick, onOpen, onRemove }: {
 
 const styles = StyleSheet.create({
   empty: { marginTop: 20 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 4, marginHorizontal: 20, borderBottomWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 20, borderBottomWidth: 1 },
   tick: { width: 44, height: 44, marginLeft: -10, alignItems: 'center', justifyContent: 'center' },
   circle: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   main: { flex: 1, minHeight: 68, justifyContent: 'center', gap: 1, paddingVertical: 12 },

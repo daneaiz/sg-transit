@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
   clear: { minHeight: 40, justifyContent: 'center', paddingLeft: 12 },
   clearText: { fontSize: 15, fontWeight: '600' },
   which: { paddingTop: 20 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, marginHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1 },
   main: { flex: 1, gap: 1 },
   title: { fontSize: 17, fontWeight: '600' },
   detail: { fontSize: 15 },

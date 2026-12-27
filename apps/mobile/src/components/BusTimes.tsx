@@ -6,8 +6,8 @@ import { DeckIcon } from './ui/Icons';
 import { Text } from './ui/Text';
 import { Time } from './ui/Time';
 
-/** A service's next three buses, each with its time, deck and anything unusual. `wide` when they have the row to themselves. */
-export function BusTimes({ row, now, stale, wide }: { row: ServiceRow; now: number; stale: boolean; wide?: boolean }) {
+/** A service's next three buses side by side, each with its time, deck and anything unusual. */
+export function BusTimes({ row, now, stale }: { row: ServiceRow; now: number; stale: boolean }) {
   const p = usePalette();
   const buses = dueBuses(row, now);
   if (buses.length === 0) {
@@ -18,13 +18,15 @@ export function BusTimes({ row, now, stale, wide }: { row: ServiceRow; now: numb
       {buses.map((x, i) => {
         const crowd = crowdLabel(x.bus.load);
         return (
-          <View key={i} style={[styles.bus, wide ? styles.start : styles.centred]}>
-            <Time label={x.label} strong={i === 0} old={stale} />
-            <View style={[styles.deck, wide ? styles.deckWide : styles.centred]}>
+          <View key={i} style={styles.bus}>
+            <View style={styles.time}>
+              <Time label={x.label} size="medium" strong={i === 0} old={stale} />
+              {crowd ? <Text style={[styles.crowd, { color: stale ? p.mute : p.ink }]}>{crowd}</Text> : null}
+            </View>
+            <View style={styles.deck}>
               <DeckIcon type={x.bus.type} color={p.mute} />
               <Text style={[styles.small, { color: p.mute }]}>{deckLabel(x.bus.type)}</Text>
             </View>
-            {crowd ? <Text style={[styles.small, styles.crowd, { color: p.ink }]}>{crowd}</Text> : null}
             {x.bus.wheelchair ? null : <Text style={[styles.small, { color: p.mute }]}>No wheelchair</Text>}
           </View>
         );
@@ -41,13 +43,12 @@ const dueBuses = (row: ServiceRow, now: number) =>
     .filter((x): x is { label: string; bus: NextBus } => x.label !== null);
 
 const styles = StyleSheet.create({
-  buses: { flex: 1, flexDirection: 'row' },
-  bus: { flex: 1, gap: 1 },
-  start: { alignItems: 'flex-start' },
-  centred: { alignItems: 'center' },
-  deck: { gap: 2 },
-  deckWide: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  buses: { flexGrow: 1, flexDirection: 'row', gap: 8 },
+  bus: { flex: 1, alignItems: 'flex-start', gap: 2 },
+  // The crowd goes below when the letters are set large.
+  time: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 5 },
+  crowd: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
+  deck: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   small: { fontSize: 14, lineHeight: 18 },
-  crowd: { fontWeight: '700' },
-  idle: { flex: 1, fontSize: 16 },
+  idle: { fontSize: 16 },
 });

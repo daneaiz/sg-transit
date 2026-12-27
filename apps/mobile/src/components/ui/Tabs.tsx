@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', marginHorizontal: 20 },
   tab: { flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center', paddingBottom: 3 },
   // Under every tab, with the bar of the chosen one on it.
-  under: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 1 },
+  under: { position: 'absolute', left: -20, right: -20, bottom: 0, height: 1 },
   line: { position: 'absolute', left: 0, bottom: 0, height: 3 },
   text: { fontSize: 16 },
 });

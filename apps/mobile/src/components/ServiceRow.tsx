@@ -1,12 +1,16 @@
 import { StyleSheet, View } from 'react-native';
 import { POINTS, etaLabel, type ServiceRow as Row } from '@transport/shared';
 import { usePalette } from '../hooks/usePalette';
+import { tick } from '../lib/haptics';
 import { BusTimes } from './BusTimes';
 import { Pop } from './ui/Appear';
 import { PinIcon } from './ui/Icons';
 import { Plate } from './ui/Plate';
 import { Press } from './ui/Press';
+import { SaveButton } from './ui/SaveButton';
 import { Text } from './ui/Text';
+
+type Switch = { on: boolean; onToggle(): void };
 
 type Props = {
   row: Row;
@@ -14,60 +18,75 @@ type Props = {
   stale: boolean;
   /** Times are missing at this stop, so they are left out. */
   noTimes?: boolean;
+  /** Where the bus is going, when known. */
   to?: string;
-  pin: { on: boolean; onToggle(): void };
+  pin: Switch;
+  /** Not given for a bus that ends here, as there is no ride to save. */
+  save?: Switch;
   /** Offers to ride the service. */
   ride?: { isNew: boolean; onPress(): void };
 };
 
-/** One service at a stop: its number, a pin, then its next buses. */
-export function ServiceRow({ row, now, stale, noTimes, to, pin, ride }: Props) {
+/** One service at a stop: its number and where it goes, a pin and a bookmark, then its next buses. A tap offers the ride. */
+export function ServiceRow({ row, now, stale, noTimes, to, pin, save, ride }: Props) {
   const p = usePalette();
   const due = row.operating && row.next.some((b) => etaLabel(b.eta, now) !== null);
   const spoken = `${row.service}${to ? ` to ${to}` : ''}`;
-  const rideButton = ride ? (
-    <Press
-      onPress={ride.onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`Ride bus ${spoken}`}
-      hitSlop={{ top: 2, bottom: 6 }}
-      style={[styles.ride, noTimes && styles.rideAlone]}
-    >
-      <Text style={[styles.rideText, { color: p.ink }]}>Ride this bus</Text>
-      {ride.isNew ? <Text style={[styles.first, { color: p.mute }]}>+{POINTS.firstRide} XP first ride</Text> : null}
-    </Press>
-  ) : null;
+  const name = (
+    <View style={styles.head}>
+      <View style={styles.number}><Plate label={row.service} faint={!due && !noTimes} /></View>
+      <View style={styles.words}>
+        {to ? <Text style={[styles.to, { color: p.ink }]} numberOfLines={2}>To {to}</Text> : null}
+        {ride?.isNew ? <Text style={[styles.first, { color: p.mute }]}>+{POINTS.firstRide} XP first ride</Text> : null}
+      </View>
+    </View>
+  );
+  const times = noTimes ? null : <BusTimes row={row} now={now} stale={stale} />;
   return (
-    <View style={[styles.outer, { borderBottomColor: p.line }]}>
-      <View style={styles.row}>
-        <View style={styles.number}>
-          <Plate label={row.service} faint={!due && !noTimes} />
-          {to ? <Text style={[styles.to, { color: p.mute }]} numberOfLines={2}>to {to}</Text> : null}
-        </View>
+    <View style={{ borderBottomWidth: 1, borderBottomColor: p.line }}>
+      {ride ? (
         <Press
-          onPress={pin.onToggle}
+          onPress={ride.onPress}
           accessibilityRole="button"
-          accessibilityLabel={`Bus ${spoken}. ${pin.on ? 'Unpin' : 'Pin to top'}`}
+          accessibilityLabel={`Bus ${spoken}. Ride this bus${ride.isNew ? `, first ride earns ${POINTS.firstRide} XP` : ''}`}
+          style={styles.row}
+        >
+          {name}
+          {times}
+        </Press>
+      ) : <View style={styles.row}>{name}{times}</View>}
+      {/* Beside the row and not in it, so a tap on one never opens the ride. */}
+      <View style={styles.buttons}>
+        <Press
+          onPress={() => {
+            tick();
+            pin.onToggle();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={`${pin.on ? 'Unpin' : 'Pin'} bus ${spoken}`}
           style={styles.pin}
         >
-          <Pop on={pin.on}><PinIcon color={pin.on ? p.ink : p.mute} filled={pin.on} /></Pop>
+          <Pop on={pin.on}><PinIcon big color={pin.on ? p.ink : p.mute} filled={pin.on} /></Pop>
         </Press>
-        {noTimes ? rideButton : <BusTimes row={row} now={now} stale={stale} />}
+        {save ? <SaveButton small name={`bus ${spoken}`} on={save.on} onPress={save.onToggle} /> : <View style={styles.noSave} />}
       </View>
-      {noTimes ? null : rideButton}
     </View>
   );
 }
 
+const BUTTON = 44;
+/** The bookmark's own margin, which lines it up with the edge of the page. */
+const OUT = 9;
+
 const styles = StyleSheet.create({
-  outer: { marginHorizontal: 20, paddingTop: 14, paddingBottom: 6, borderBottomWidth: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 60 },
-  number: { width: 66, alignItems: 'flex-start', gap: 4 },
-  to: { fontSize: 13, lineHeight: 16 },
-  pin: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  ride: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 38 },
-  // In place of the times, at the end of the row.
-  rideAlone: { flex: 1, flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'center', gap: 1 },
-  rideText: { fontSize: 16, fontWeight: '600' },
-  first: { fontSize: 16 },
+  row: { gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 13 },
+  // Keeps clear of the two buttons.
+  head: { flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingRight: 2 * BUTTON - OUT },
+  number: { minWidth: 68, paddingRight: 10, alignItems: 'flex-start' },
+  words: { flex: 1 },
+  to: { fontSize: 17, lineHeight: 21, fontWeight: '600' },
+  first: { fontSize: 14, lineHeight: 18 },
+  buttons: { position: 'absolute', top: 10, right: 20, flexDirection: 'row' },
+  pin: { width: BUTTON, height: BUTTON, alignItems: 'center', justifyContent: 'center' },
+  noSave: { width: BUTTON - OUT },
 });

@@ -132,5 +132,5 @@ const styles = StyleSheet.create({
   // As tall as a number and its time, so the list does not jump when they arrive.
   message: { minHeight: 57, fontSize: 16 },
   loading: { height: 57 },
-  rule: { height: 1, marginTop: 8 },
+  rule: { height: 1, marginTop: 8, marginHorizontal: -20 },
 });

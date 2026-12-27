@@ -86,7 +86,7 @@ export function ExplorePanel({ onSample }: { /** Starts the sample trip. */ onSa
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 20, paddingBottom: 12, borderBottomWidth: 1 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: 1 },
   title: { fontSize: 32, lineHeight: 38, fontWeight: '700' },
   place: { fontSize: 16, lineHeight: 21 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

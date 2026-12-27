@@ -1,4 +1,4 @@
-import { couldntUpdateLabel, isStale, nextBusesText, staleTimesLabel, timesGrey, busesNote, crowdLabel, deckLabel, lineCodeFromDataMall, stopTitle, updatedLabel, rowLabels, timesMissing } from './stopView';
+import { couldntUpdateLabel, isStale, nextBusesText, staleTimesLabel, timesGrey, busesNote, crowdLabel, deckLabel, lineCodeFromDataMall, stopTitle, updatedLabel, rowLabels, steadyKeys, timesMissing, towards } from './stopView';
 import { ServerError } from '../api';
 
 const stop = { code: '83139', name: 'Blk 1', road: 'Some Rd', lat: 1, lng: 1 };
@@ -116,6 +116,21 @@ describe('rowLabels', () => {
     const out = rowLabels([row('155'), row('155')], stopsList);
     expect(out[0].key).not.toBe(out[1].key);
     expect(out.map((o) => o.to)).toEqual([undefined, undefined]);
+  });
+});
+
+describe('the rows of the Stop screen', () => {
+  const list = [{ code: '84009', name: 'Bedok Int', road: 'Bedok Nth Dr', lat: 1.32, lng: 103.93 }];
+  const row = (service: string, destination?: string) => ({ service, operator: 'SBST', destination, next: [], operating: true });
+
+  it('say where the bus says it is going', () => expect(towards(row('155', '84009'), '99999', list)).toBe('Bedok Int'));
+  it('or where its route ends, when it does not say', () => expect(towards(row('155'), '84009', list)).toBe('Bedok Int'));
+  it('or nothing', () => expect(towards(row('155'), undefined, list)).toBeUndefined());
+  it('give the code of a stop that is not listed', () => expect(towards(row('155', '99999'), undefined, list)).toBe('Stop 99999'));
+
+  it('keep their keys when another bus comes or a destination becomes known', () => {
+    expect(steadyKeys([row('40'), row('155', '52009'), row('155', '84009')])).toEqual(['40|0', '155|0', '155|1']);
+    expect(steadyKeys([row('30'), row('40', '84009'), row('155')])).toEqual(['30|0', '40|0', '155|0']);
   });
 });
 

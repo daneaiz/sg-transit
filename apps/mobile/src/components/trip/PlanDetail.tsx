@@ -8,6 +8,7 @@ import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
 import { putTrip, savedText, savedTrips, toggleTrip, useSavedList } from '../../hooks/useSaved';
 import { useToast } from '../../hooks/useToast';
+import { toEdges } from '../../lib/edges';
 import { leaveText } from '../../lib/leaveTime';
 import { firstDay } from '../../lib/nightTrips';
 import { newTrip, tripKey } from '../../lib/savedThings';
@@ -152,7 +153,7 @@ const styles = StyleSheet.create({
   leave: { marginTop: 8, fontSize: 17, fontWeight: '600' },
   summary: { marginTop: 4, fontSize: 17 },
   reward: {
-    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, marginTop: 18, marginBottom: 22,
+    ...toEdges, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, marginTop: 18, marginBottom: 22,
     paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1,
   },
   xp: { fontSize: 28, lineHeight: 34 },

@@ -101,7 +101,7 @@ function Trip({ trip, when, collection, onOpen, onRemove }: {
 
 const styles = StyleSheet.create({
   empty: { marginTop: 20 },
-  trip: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, borderBottomWidth: 1 },
+  trip: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, borderBottomWidth: 1 },
   main: { flex: 1, paddingTop: 14, paddingBottom: 16 },
   when: { marginBottom: 3, fontSize: 15, fontWeight: '600' },
   to: { fontSize: 19, lineHeight: 24, fontWeight: '700' },

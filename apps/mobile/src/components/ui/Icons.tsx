@@ -114,12 +114,12 @@ export function RouteIcon({ size = 22, color }: Drawn) {
 }
 
 /** A map-tack: outlined, or filled when `filled`. */
-export function PinIcon({ color, filled }: { color: string; filled: boolean }) {
+export function PinIcon({ color, filled, big }: { color: string; filled: boolean; /** To tap, beside a bookmark. */ big?: boolean }) {
   return (
     <View style={styles.pin}>
-      <View style={[styles.head, { borderColor: color }, filled && { backgroundColor: color }]} />
-      <View style={[styles.plate, { backgroundColor: color }]} />
-      <View style={[styles.needle, { backgroundColor: color }]} />
+      <View style={[styles.head, big && styles.bigHead, { borderColor: color }, filled && { backgroundColor: color }]} />
+      <View style={[styles.plate, big && styles.bigPlate, { backgroundColor: color }]} />
+      <View style={[styles.needle, big && styles.bigNeedle, { backgroundColor: color }]} />
     </View>
   );
 }
@@ -136,4 +136,7 @@ const styles = StyleSheet.create({
   head: { width: 8, height: 8, borderWidth: 1.5, borderBottomWidth: 0, borderTopLeftRadius: 2, borderTopRightRadius: 2 },
   plate: { width: 12, height: 1.5, borderRadius: 1 },
   needle: { width: 1.5, height: 5 },
+  bigHead: { width: 10, height: 10, borderWidth: 2, borderBottomWidth: 0 },
+  bigPlate: { width: 15, height: 2 },
+  bigNeedle: { width: 2, height: 6 },
 });

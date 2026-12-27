@@ -92,6 +92,22 @@ export function lineCodeFromDataMall(line: string): string {
   return line.slice(0, 2).toUpperCase();
 }
 
+/** The name of the last stop of a bus, as far as that is known: the one it says, or else the end of its route. */
+export function towards(row: ServiceRow, end: string | undefined, stops: BusStop[]): string | undefined {
+  const code = row.destination ?? end;
+  return code === undefined ? undefined : stops.find((s) => s.code === code)?.name ?? `Stop ${code}`;
+}
+
+/** A key for each row that stays the same as times come in, whichever rows come and go around it. */
+export function steadyKeys(rows: ServiceRow[]): string[] {
+  const count = new Map<string, number>();
+  return rows.map((r) => {
+    const nth = count.get(r.service) ?? 0;
+    count.set(r.service, nth + 1);
+    return `${r.service}|${nth}`;
+  });
+}
+
 /**
  * A list key for each row, plus a destination name for any service listed more than once at
  * this stop (e.g. a loop service passing in both directions), so riders can tell them apart.

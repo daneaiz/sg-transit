@@ -34,7 +34,7 @@ export function SideQuests({ quests, onClose, emptyNote }: Props) {
         </>
       }
     >
-      <ScrollView contentContainerStyle={styles.list}>
+      <ScrollView>
         {quests.length === 0 ? (
           <Text style={[styles.empty, { color: p.ink, borderTopColor: p.line }]}>{emptyNote}</Text>
         ) : null}
@@ -77,9 +77,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   title: { fontSize: 32, lineHeight: 38, fontWeight: '700' },
   soft: { marginTop: 4, fontSize: 16, lineHeight: 21 },
-  list: { paddingHorizontal: 20 },
-  empty: { paddingVertical: 20, borderTopWidth: 1, fontSize: 16, lineHeight: 22 },
-  quest: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 68, paddingVertical: 10, borderTopWidth: 1 },
+  empty: { paddingHorizontal: 20, paddingVertical: 20, borderTopWidth: 1, fontSize: 16, lineHeight: 22 },
+  quest: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 68, paddingHorizontal: 20, paddingVertical: 10, borderTopWidth: 1 },
   plate: { width: 68, alignItems: 'flex-start' },
   stop: { fontSize: 16, fontWeight: '600' },
   reward: { fontSize: 15 },
