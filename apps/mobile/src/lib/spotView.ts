@@ -8,10 +8,9 @@ const EDGE = { side: 48, top: 50, bottom: 38 };
 /** What the way back and the button for the full map cover, from each side and down from the clock. */
 const BUTTONS = { left: 104, right: 60, down: 48 };
 
-/** How far the pin, the rider's dot and the bus's plate reach from their place on the map. */
+/** How far a pin, over the stop or the bus, and the rider's dot reach from their place on the map. */
 const PIN = { side: 20, up: 48 };
 const DOT = { side: 14, up: 14 };
-const BUS = { side: 34, up: 15 };
 
 type Size = { width: number; height: number };
 type Padding = { top: number; right: number; bottom: number; left: number };
@@ -23,7 +22,7 @@ type Padding = { top: number; right: number; bottom: number; left: number };
 export function spotView(stop: Point, me: Point | null, size: Size, top: number, bus: Point | null = null) {
   const shown: [Point, typeof PIN][] = [[stop, PIN]];
   if (me && inSingapore(me)) shown.push([me, DOT]);
-  if (bus) shown.push([bus, BUS]);
+  if (bus) shown.push([bus, PIN]);
   const bounds = boundsOf(shown.map(([at]) => at));
   const look = (padding: Padding) => ({
     ...fitCamera(bounds, size.width - padding.left - padding.right, size.height - padding.top - padding.bottom), padding,
@@ -38,8 +37,7 @@ export function spotView(stop: Point, me: Point | null, size: Size, top: number,
 
   // Below the buttons or between them, whichever stays closer.
   const below = look({ ...usual.padding, top: top + BUTTONS.down + PIN.up });
-  const side = bus ? BUS.side : PIN.side;
-  const between = look({ ...usual.padding, left: BUTTONS.left + side, right: BUTTONS.right + side });
+  const between = look({ ...usual.padding, left: BUTTONS.left + PIN.side, right: BUTTONS.right + PIN.side });
   return below.zoom >= between.zoom ? below : between;
 }
 

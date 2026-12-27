@@ -45,7 +45,7 @@ describe('spotView', () => {
       for (const far of [0.001, 0.01, 0.06]) {
         const bus = { lat: stop.lat + far * Math.sin((turn * Math.PI) / 180), lng: stop.lng + far * Math.cos((turn * Math.PI) / 180) };
         const view = spotView(stop, me, phone, 62, bus);
-        expect([turn, far, covered(stop, view, 20, 48), covered(me, view, 14, 14), covered(bus, view, 34, 15)]).toEqual([turn, far, false, false, false]);
+        expect([turn, far, covered(stop, view, 20, 48), covered(me, view, 14, 14), covered(bus, view, 20, 48)]).toEqual([turn, far, false, false, false]);
         for (const at of [stop, me, bus]) {
           const { x, y } = placeOf(at, view, phone);
           expect(x > 40 && x < phone.width - 40 && y > 62 && y < phone.height - 37).toBe(true);
