@@ -6,7 +6,7 @@ import {
   findStop, mergeServices, ridePlan, rideReward, seenKey, stopServices, stops, stopsBefore, type TripPlan,
 } from '@transport/shared';
 import { BusTimes } from '../../../components/BusTimes';
-import { SpotMap, SpotPicture } from '../../../components/SpotPicture';
+import { SpotTop } from '../../../components/SpotPicture';
 import { StopTimeline } from '../../../components/trip/StopTimeline';
 import { Toast } from '../../../components/trip/Toast';
 import { BackLink, Button } from '../../../components/ui/Button';
@@ -79,12 +79,7 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
 
   return (
     <View style={[styles.flex, { backgroundColor: p.bg }]}>
-      {SpotMap && spot ? (
-        <View>
-          <SpotPicture stop={spot} />
-          <BackLink over label="Back" onPress={goBack} />
-        </View>
-      ) : <View style={styles.side}><BackLink label="Back" onPress={goBack} /></View>}
+      <SpotTop stop={spot} />
       <View style={styles.side}>
         <View style={styles.plate}>
           <Plate size="large" label={leg.service} />

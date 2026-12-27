@@ -1,4 +1,4 @@
-import { spotView } from './spotView';
+import { placeOf, spotView } from './spotView';
 
 const stop = { lat: 1.34, lng: 103.88 };
 const size = { width: 390, height: 200 };
@@ -19,4 +19,24 @@ describe('spotView', () => {
     expect(far.zoom).toBeLessThan(near.zoom);
   });
   it('keeps clear of what covers the top', () => expect(spotView(stop, null, size, 60).padding.top).toBeGreaterThan(60));
+
+  // The buttons reach 48 below the clock, 104 in from the left and 60 from the right.
+  const phone = { width: 402, height: 212 };
+  const covered = (at: typeof stop, view: ReturnType<typeof spotView>, side: number, up: number) => {
+    const { x, y } = placeOf(at, view, phone);
+    return y - up < 62 + 48 - 0.01 && (x - side < 104 - 0.01 || x + side > phone.width - 60 + 0.01);
+  };
+  it('keeps the pin and the rider out from under the buttons, whichever way the rider is', () => {
+    for (let turn = 0; turn < 360; turn += 5) {
+      for (const far of [0.0005, 0.003, 0.03]) {
+        const me = { lat: stop.lat + far * Math.sin((turn * Math.PI) / 180), lng: stop.lng + far * Math.cos((turn * Math.PI) / 180) };
+        const view = spotView(stop, me, phone, 62);
+        expect([turn, far, covered(stop, view, 20, 48), covered(me, view, 14, 14)]).toEqual([turn, far, false, false]);
+        for (const at of [stop, me]) {
+          const { x, y } = placeOf(at, view, phone);
+          expect(x > 40 && x < phone.width - 40 && y > 62 && y < phone.height - 20).toBe(true);
+        }
+      }
+    }
+  });
 });

@@ -6,8 +6,9 @@ import type { BusStop } from '@transport/shared';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
 import { usePalette } from '../hooks/usePalette';
 import { inExpoGo } from '../lib/expoGo';
+import { goBack } from '../lib/goBack';
 import type { SpotMapProps } from './SpotMap';
-import { BACK_REACH } from './ui/Button';
+import { BACK_REACH, BackLink } from './ui/Button';
 import { Icon } from './ui/Icons';
 import { Press } from './ui/Press';
 
@@ -20,8 +21,19 @@ export const SpotMap: ComponentType<SpotMapProps> | null = inExpoGo
 /** How tall it is below the clock, and at most how much of the screen it takes. */
 const SIZE = { height: 150, share: 0.25 };
 
+/** The top of a stop's screen, or of a bus from it: the way back, on a map of where the stop is when there is one to show. */
+export function SpotTop({ stop }: { stop: BusStop | undefined }) {
+  if (!SpotMap || !stop) return <View style={styles.side}><BackLink label="Back" onPress={goBack} /></View>;
+  return (
+    <View>
+      <SpotPicture stop={stop} />
+      <BackLink over label="Back" onPress={goBack} />
+    </View>
+  );
+}
+
 /** Where a stop is, across the top of its screen. A tap opens the map in full. */
-export function SpotPicture({ stop }: { stop: BusStop }) {
+function SpotPicture({ stop }: { stop: BusStop }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -48,6 +60,7 @@ export function SpotPicture({ stop }: { stop: BusStop }) {
 const OPEN = 44;
 
 const styles = StyleSheet.create({
+  side: { paddingHorizontal: 20 },
   // Level with the way back.
   open: { position: 'absolute', right: 16, width: OPEN, height: OPEN, borderRadius: OPEN / 2, alignItems: 'center', justifyContent: 'center' },
 });

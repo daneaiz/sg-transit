@@ -5,9 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { findStop, findRoute, mergeServices, stopServices, stops, theme, type ServiceRow as ServiceRowData } from '@transport/shared';
 import { AlertBanner } from '../../components/AlertBanner';
 import { ServiceRow } from '../../components/ServiceRow';
+import { SpotTop } from '../../components/SpotPicture';
 import { Toast } from '../../components/trip/Toast';
 import { Appear } from '../../components/ui/Appear';
-import { BackLink } from '../../components/ui/Button';
 import { Fold } from '../../components/ui/Fold';
 import { GlideList } from '../../components/ui/GlideList';
 import { LoadingNote } from '../../components/ui/Loading';
@@ -24,7 +24,6 @@ import { useQuest } from '../../hooks/useQuest';
 import { usePins } from '../../hooks/usePins';
 import { savedBuses, savedText, toggleBus, useSavedList } from '../../hooks/useSaved';
 import { useToast } from '../../hooks/useToast';
-import { goBack } from '../../lib/goBack';
 import { openRide } from '../../lib/openRide';
 import { busKey, type SavedBus } from '../../lib/savedThings';
 import { NO_TIMES, busesNote, isStale, staleTimesLabel, steadyKeys, stopTitle, timesMissing, towards, updatedLabel } from '../../lib/stopView';
@@ -102,8 +101,8 @@ function StopScreen({ code }: { code: string }) {
 
   return (
     <View style={[styles.flex, { backgroundColor: p.bg }]}>
+      <SpotTop stop={stop} />
       <View style={styles.head}>
-        <BackLink label="Back" onPress={goBack} />
         <View style={styles.titleRow}>
           <Text accessibilityRole="header" style={[styles.name, { color: p.ink }]}>{stopTitle(stop, code)}</Text>
           <SaveButton
@@ -153,7 +152,7 @@ function StopScreen({ code }: { code: string }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   head: { paddingHorizontal: 20 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10 },
   name: { flex: 1, fontSize: 29, lineHeight: 34, fontWeight: '700' },
   where: { marginTop: 2, fontSize: 17 },
   rule: { height: 1, marginTop: 12, marginHorizontal: -20 },

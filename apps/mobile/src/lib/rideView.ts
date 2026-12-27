@@ -277,8 +277,8 @@ export function tripEnds(plan: TripPlan): [Point | undefined, Point | undefined]
 }
 
 /** How the map's flat square of the world counts north, from 0 at the equator: half of it up to 85 degrees. */
-const northOf = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
-const WORLD = 512; // points across at zoom 0
+export const northOf = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI);
+export const WORLD = 512; // points across at zoom 0
 const CLOSEST = 16;
 
 /** Where to look, flat and north up, to fit bounds in a space of width by height points. */
