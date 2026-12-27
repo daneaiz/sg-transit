@@ -74,6 +74,8 @@ type Props = {
 
 /** The keyboard still comes up by itself if the phone is found this soon after opening. Later, it would only get in the way. */
 const KEYBOARD_MS = 2000;
+/** Both ends of the trip are searched for in the same way. */
+const PLACEHOLDER = 'Place, bus stop or postal code';
 
 export function Planner({ going, ahead, collection, onStart, onClose, onSaved }: Props) {
   const p = usePalette();
@@ -300,7 +302,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
           <View style={styles.line} onLayout={(e) => setStartHeight(e.nativeEvent.layout.height)}>
             <View style={[styles.dot, { borderColor: p.mute }]} />
             {choosingStart ? (
-              <Field label="Where from?" placeholder="Stop name, number or place" value={fromQuery} onChange={setFromQuery} autoFocus={changingStart} />
+              <Field label="Where from?" placeholder={PLACEHOLDER} value={fromQuery} onChange={setFromQuery} autoFocus={changingStart} />
             ) : (
               <Start
                 name={start ? placeName(start) : 'Your location'}
@@ -320,7 +322,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
               <Field
                 key={starts}
                 label="Where to?"
-                placeholder="Place, bus stop or postal code"
+                placeholder={PLACEHOLDER}
                 value={toQuery}
                 onChange={setToQuery}
                 ref={toField}
