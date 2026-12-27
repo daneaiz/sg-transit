@@ -27,6 +27,7 @@ import { Appear } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Fold } from '../ui/Fold';
+import { FootFade } from '../ui/FootFade';
 import { Icon, StopSignIcon } from '../ui/Icons';
 import { LoadingDots } from '../ui/Loading';
 import { LegPlate } from '../ui/Plate';
@@ -37,7 +38,7 @@ import { BoardButton } from './BoardButton';
 import { LocationBanner } from './LocationBanner';
 import { OtherBuses } from './OtherBuses';
 import { JourneyTimeline } from './JourneyTimeline';
-import { DrawerFade, StopDrawer } from './StopDrawer';
+import { StopDrawer } from './StopDrawer';
 import { ROW, StopRows, StopTimeline } from './StopTimeline';
 import { Toast } from './Toast';
 import { TripNotice } from './TripNotice';
@@ -296,7 +297,7 @@ export function RideView() {
           <StopDrawer key={trip.leg} room={room} from={firstShown(stops.findIndex((s) => s.current), stops.length) * ROW}>
             <Appear from={0} style={leg.mode === 'walk' ? styles.journeyInDrawer : styles.stops}>{ahead}</Appear>
           </StopDrawer>
-          <DrawerFade />
+          <FootFade />
         </View>
       ) : (
         <>

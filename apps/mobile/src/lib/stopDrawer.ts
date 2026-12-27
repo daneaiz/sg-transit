@@ -1,5 +1,5 @@
 /** The drawer of stops on the ride screen. `closed` shows its top and four rows, the last fading out. */
-export const DRAWER = { top: 28, closed: 184, radius: 18, fade: 48, /** The map left above it when open, for the distance. */ strip: 48 };
+export const DRAWER = { top: 28, closed: 184, radius: 18, /** The map left above it when open, for the distance. */ strip: 48 };
 
 /**
  * How tall the drawer is, and how far it slides between closed and open. No taller than its content, which counts

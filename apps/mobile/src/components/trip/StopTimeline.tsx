@@ -5,6 +5,7 @@ import { theme } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import type { TimelineStop } from '../../lib/rideView';
 import { Appear, Pop } from '../ui/Appear';
+import { FADE, FootFade } from '../ui/FootFade';
 import { Glow } from '../ui/Glow';
 import { Icon } from '../ui/Icons';
 import { Text } from '../ui/Text';
@@ -21,7 +22,7 @@ type Props = {
   guess?: boolean;
 };
 
-/** The current leg's stops, scrolled to where the rider is. */
+/** The current leg's stops, scrolled to where the rider is, fading out above what is under them. */
 export function StopTimeline(props: Props) {
   const scroll = useRef<ScrollViewInstance>(null);
   const current = props.stops.findIndex((s) => s.current);
@@ -33,17 +34,20 @@ export function StopTimeline(props: Props) {
   }, [y]);
 
   return (
-    <ScrollView
-      ref={scroll}
-      style={styles.list}
-      contentContainerStyle={styles.content}
-      onContentSizeChange={() => {
-        laidOut.current = true;
-        scroll.current?.scrollTo({ y, animated: false });
-      }}
-    >
-      <StopRows {...props} />
-    </ScrollView>
+    <View style={styles.list}>
+      <ScrollView
+        ref={scroll}
+        style={styles.list}
+        contentContainerStyle={styles.content}
+        onContentSizeChange={() => {
+          laidOut.current = true;
+          scroll.current?.scrollTo({ y, animated: false });
+        }}
+      >
+        <StopRows {...props} />
+      </ScrollView>
+      <FootFade />
+    </View>
   );
 }
 
@@ -116,7 +120,7 @@ const EDGE = 3;
 
 const styles = StyleSheet.create({
   list: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingVertical: 8 },
+  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: FADE },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16, height: ROW },
   rail: { width: 16, height: ROW, alignItems: 'center', justifyContent: 'center' },
   above: { position: 'absolute', top: 0, height: ROW / 2, width: 3 },

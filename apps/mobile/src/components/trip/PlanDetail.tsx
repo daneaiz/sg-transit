@@ -19,6 +19,7 @@ import { newOnTheWay, planSummary } from '../../lib/tripPlanner';
 import type { LocationState } from '../../lib/tripLocation';
 import { AlertBanner } from '../AlertBanner';
 import { BACK_REACH, BackLink, Button } from '../ui/Button';
+import { FADE, FootFade } from '../ui/FootFade';
 import { LoadingLine } from '../ui/Loading';
 import { SaveForLater } from '../ui/SaveButton';
 import { Text } from '../ui/Text';
@@ -136,7 +137,7 @@ export function PlanDetail({ plan, reward, start, address, end, location, later,
             <NextBuses service={leg.service} code={leg.stops[0].code} />
           ) : null)}
         />
-      </ScrollView><Toast low toast={toast} onGone={clear} /></View>
+      </ScrollView><FootFade /><Toast low toast={toast} onGone={clear} /></View>
       <View style={[styles.side, styles.actions, { paddingBottom: insets.bottom + 12 }]}>
         {later ? (
           <Button label={firstDay(later, now) === 'today' ? 'Save for today' : 'Save for tomorrow'} onPress={() => setAsking(true)} />
@@ -165,7 +166,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   fill: { flex: 1 },
   side: { paddingHorizontal: 20 },
-  content: { paddingBottom: 12 },
+  content: { paddingBottom: FADE },
   belowMap: { paddingTop: 10 },
   title: { marginTop: 6, fontSize: 32, lineHeight: 36, fontWeight: '700' },
   leave: { marginTop: 8, fontSize: 17, fontWeight: '600' },

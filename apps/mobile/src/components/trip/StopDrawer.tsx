@@ -4,6 +4,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { usePalette } from '../../hooks/usePalette';
 import { MOVE_MS, SCREEN_MS, SETTLE } from '../../lib/motion';
 import { DRAWER, drawerSizes, restingScroll } from '../../lib/stopDrawer';
+import { FADE } from '../ui/FootFade';
 
 /** Dragged this much of the way, or flicked, it goes the rest by itself. */
 const ENOUGH = 0.25;
@@ -148,12 +149,6 @@ export function StopDrawer({ room, from, children }: {
   );
 }
 
-/** The drawer's rows fading out above what is under it. Goes at the bottom of the drawer's parent, after it. */
-export function DrawerFade() {
-  const { bg } = usePalette();
-  return <View pointerEvents="none" style={[styles.fade, { backgroundImage: `linear-gradient(${bg}00, ${bg})` }]} />;
-}
-
 const styles = StyleSheet.create({
   drawer: {
     // Not selectable, so that dragging on the words moves the drawer.
@@ -163,6 +158,5 @@ const styles = StyleSheet.create({
   top: { height: DRAWER.top, alignItems: 'center', paddingTop: 10 },
   handle: { width: 36, height: 4, borderRadius: 2 },
   list: { flex: 1 },
-  content: { paddingBottom: DRAWER.fade },
-  fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: DRAWER.fade },
+  content: { paddingBottom: FADE },
 });
