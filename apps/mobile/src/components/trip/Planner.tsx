@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
-import { ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { distanceKm, formatKm, inSingapore, nearestStops, planReward, stops, theme } from '@transport/shared';
 import type { BusStop, Collection, PlaceResult, Point, TripPlan } from '@transport/shared';
@@ -34,6 +34,7 @@ import { PulseDot } from '../ui/PulseDot';
 import { SaveButton } from '../ui/SaveButton';
 import { Stage } from '../ui/Stage';
 import { Text, TextInput } from '../ui/Text';
+import { canPickOnMap, PickOnMap } from './PickOnMap';
 import { PlanCard } from './PlanCard';
 import { PlanDetail } from './PlanDetail';
 import { Toast } from './Toast';
@@ -80,7 +81,7 @@ const PLACEHOLDER = 'Place, bus stop or postal code';
 export function Planner({ going, ahead, collection, onStart, onClose, onSaved }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { device, state, request } = useDeviceLocation();
+  const { device, locate, state, request } = useDeviceLocation();
   // Where to start, when it is not where the phone is.
   const [start, setStart] = useState<PlaceResult | null>(going?.from ?? null);
   const [changingStart, setChangingStart] = useState(false);
@@ -89,6 +90,9 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
   const [place, setPlace] = useState<PlaceResult | null>(going?.to ?? null);
   const [fromQuery, setFromQuery] = useState('');
   const [toQuery, setToQuery] = useState('');
+  // The end being picked on the map. It stays known while the map leaves.
+  const [mapEnd, setMapEnd] = useState<'start' | 'destination'>('start');
+  const [mapOpen, setMapOpen] = useState(false);
   const [liner] = useState(pickLiner);
   const [search, setSearch] = useState<Search>({ status: 'idle' });
   const [chosen, setChosen] = useState<TripPlan | null>(null);
@@ -197,6 +201,19 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
     />
   ) : null);
 
+  const openMap = (end: 'start' | 'destination') => {
+    Keyboard.dismiss();
+    // Closing the map comes back to the same box.
+    setChangingStart(end === 'start');
+    setMapEnd(end);
+    setMapOpen(true);
+  };
+  const pickedOnMap = (pl: PlaceResult) => {
+    setMapOpen(false);
+    if (mapEnd === 'start') pickStart(pl);
+    else pickPlace(pl);
+  };
+
   /** null: from where the phone is. */
   const pickStart = (pl: PlaceResult | null) => {
     setStart(pl);
@@ -302,7 +319,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
           <View style={styles.line} onLayout={(e) => setStartHeight(e.nativeEvent.layout.height)}>
             <View style={[styles.dot, { borderColor: p.mute }]} />
             {choosingStart ? (
-              <Field label="Where from?" placeholder={PLACEHOLDER} value={fromQuery} onChange={setFromQuery} autoFocus={changingStart} />
+              <Field label="Where from?" placeholder={PLACEHOLDER} value={fromQuery} onChange={setFromQuery} autoFocus={changingStart} onMap={canPickOnMap ? () => openMap('start') : undefined} />
             ) : (
               <Start
                 name={start ? placeName(start) : 'Your location'}
@@ -325,8 +342,10 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
                 placeholder={PLACEHOLDER}
                 value={toQuery}
                 onChange={setToQuery}
+                onMap={canPickOnMap ? () => openMap('destination') : undefined}
                 ref={toField}
-                autoFocus={keyboard || starts > 0 || toOpen}
+                // Back from the map while changing the start, the box above has the keyboard.
+                autoFocus={!changingStart && (keyboard || starts > 0 || toOpen)}
                 onFocus={() => {
                   setToOpen(true);
                   setChangingStart(false);
@@ -355,9 +374,11 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
 
   return (
     <Stage
-      id={chosen && place ? 'detail' : 'list'}
-      move={(_, to) => (to === 'detail' ? 'push' : 'pop')}
-      render={(shown) => (shown === 'detail' ? detail() : list())}
+      id={mapOpen ? 'map' : chosen && place ? 'detail' : 'list'}
+      move={(from, to) => (to === 'map' ? 'rise' : from === 'map' ? 'sink' : to === 'detail' ? 'push' : 'pop')}
+      render={(shown) => (shown === 'map' ? (
+        <PickOnMap end={mapEnd} me={device ?? null} location={state} onLocate={() => locate(true)} onPick={pickedOnMap} onClose={() => setMapOpen(false)} />
+      ) : shown === 'detail' ? detail() : list())}
     />
   );
 }
@@ -422,16 +443,23 @@ function Picked({ label, name, onClear }: { label: string; name: string; onClear
   );
 }
 
-export function Field({ ref, label, placeholder = label, value, autoFocus, onChange, onFocus }: {
+export function Field({ ref, label, placeholder = label, value, autoFocus, onChange, onFocus, onMap }: {
   ref?: Ref<TextInputInstance>; label: string; placeholder?: string; value: string; autoFocus?: boolean; onChange(q: string): void; onFocus?(): void;
+  /** Adds a button to pick on a map instead, while there is nothing typed yet. */
+  onMap?(): void;
 }) {
   const p = usePalette();
-  return (
+  const [focused, setFocused] = useState(false);
+  const input = (
     <TextInput
       ref={ref}
       value={value}
       onChangeText={onChange}
-      onFocus={onFocus}
+      onFocus={() => {
+        setFocused(true);
+        onFocus?.();
+      }}
+      onBlur={() => setFocused(false)}
       placeholder={placeholder}
       autoFocus={autoFocus}
       placeholderTextColor={p.mute}
@@ -442,6 +470,20 @@ export function Field({ ref, label, placeholder = label, value, autoFocus, onCha
       accessibilityLabel={label}
       style={[styles.input, { color: p.ink }]}
     />
+  );
+  if (!onMap) return input;
+  return (
+    <View style={styles.withMap}>
+      {input}
+      {/* Where the button to clear what is typed comes later. */}
+      <Reveal from={0} style={styles.mapButton}>
+        {focused && value === '' ? (
+          <Press onPress={onMap} accessibilityRole="button" accessibilityLabel="Pick on the map" style={styles.mapPress}>
+            <Icon name="map" size={21} color={p.ink} />
+          </Press>
+        ) : null}
+      </Reveal>
+    </View>
   );
 }
 
@@ -611,6 +653,10 @@ const styles = StyleSheet.create({
   hereStopName: { flexShrink: 1, fontSize: 15, fontWeight: '600' },
   lineText: { fontSize: 17, fontWeight: '600' },
   input: { flex: 1, alignSelf: 'stretch', minHeight: 50, paddingRight: 12, fontSize: 17, fontWeight: '500' },
+  withMap: { flex: 1, alignSelf: 'stretch', flexDirection: 'row' },
+  // Its icon lines up with the end of the line below.
+  mapButton: { position: 'absolute', right: -11, top: 0, bottom: 0, justifyContent: 'center' },
+  mapPress: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   picked: { flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12 },
   pickedName: { flex: 1 },
   change: { fontSize: 15, fontWeight: '600' },

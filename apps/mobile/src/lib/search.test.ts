@@ -1,5 +1,5 @@
 import { stops } from '@transport/shared';
-import { calmCase, createRequestGate, localStopResults, placeDetail, shouldSearchPlaces, stopAsPlace } from './search';
+import { calmCase, createRequestGate, localStopResults, placeDetail, shouldSearchPlaces, stationAsPlace, stopAsPlace } from './search';
 
 describe('shouldSearchPlaces', () => {
   it('rejects empty and 1-char', () => {
@@ -31,6 +31,17 @@ describe('stopAsPlace', () => {
     expect(stopAsPlace(stop)).toEqual({
       building: 'Hotel Grand Pacific', address: '01012 · Victoria St', postcode: '', lat: 1.2968, lng: 103.8525,
     });
+  });
+});
+
+describe('stationAsPlace', () => {
+  it('keeps the name and position, and shows the numbers as they are', () => {
+    const pl = stationAsPlace({ name: 'Bugis', lat: 1.3, lng: 103.85, codes: ['EW12', 'DT14'] });
+    expect(pl).toEqual({ building: 'Bugis Stn', address: 'Station EW12, DT14', postcode: '', lat: 1.3, lng: 103.85 });
+    expect(placeDetail(pl)).toBe('Station EW12, DT14');
+  });
+  it('does without numbers', () => {
+    expect(stationAsPlace({ name: 'Beach', lat: 1.25, lng: 103.82, codes: [] }).address).toBe('Train station');
   });
 });
 

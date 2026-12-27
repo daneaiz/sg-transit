@@ -19,7 +19,8 @@ import { Press } from './ui/Press';
 import { SectionHead } from './ui/SectionHead';
 import { Text } from './ui/Text';
 
-const StopMap: ComponentType<ComponentProps<typeof StopMapType>> | null = inExpoGo
+/** null in Expo Go, which cannot show it. */
+export const StopMap: ComponentType<ComponentProps<typeof StopMapType>> | null = inExpoGo
   ? null
   : // eslint-disable-next-line @typescript-eslint/no-require-imports
     require('./StopMap').default;

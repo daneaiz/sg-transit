@@ -1,5 +1,5 @@
 import { searchStops, stops } from '@transport/shared';
-import type { BusStop, PlaceResult } from '@transport/shared';
+import type { BusStop, PlaceResult, Station } from '@transport/shared';
 
 export const MIN_PLACE_QUERY = 2;
 export const MAX_PLACE_QUERY = 80;
@@ -17,6 +17,12 @@ export function localStopResults(q: string): BusStop[] {
 /** A bus stop as a destination for the trip planner. */
 export function stopAsPlace(s: BusStop): PlaceResult {
   return { building: s.name, address: `${s.code} · ${s.road}`, postcode: '', lat: s.lat, lng: s.lng };
+}
+
+/** A station as either end of a trip. */
+export function stationAsPlace(s: Station): PlaceResult {
+  const address = s.codes.length > 0 ? `Station ${s.codes.join(', ')}` : 'Train station';
+  return { building: `${s.name} Stn`, address, postcode: '', lat: s.lat, lng: s.lng };
 }
 
 export const placeName = (pl: PlaceResult) => calmCase(pl.building || pl.address);
