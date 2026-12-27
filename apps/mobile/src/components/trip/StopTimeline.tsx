@@ -20,6 +20,8 @@ type Props = {
   earning?: boolean;
   /** Where the rider is comes from the time, not from location: the next stop blinks grey, like the dot on the map. */
   guess?: boolean;
+  /** Still at the stop last reached: that one blinks, and the next only once the ride has left it. */
+  at?: boolean;
 };
 
 /** The current leg's stops, scrolled to where the rider is, fading out above what is under them. */
@@ -52,10 +54,10 @@ export function StopTimeline(props: Props) {
 }
 
 /**
- * Reached stops in yellow and ticked, new ones marked, the next one blinking. Before the ride, the ones the bus has
+ * Reached stops in yellow and ticked, new ones marked. The one the ride is at blinks, or on the way the next one. Before the ride, the ones the bus has
  * already left are grey, and the rider's own is filled. Each is ROW high.
  */
-export function StopRows({ stops, color, riding = false, earning = true, guess = false }: Props) {
+export function StopRows({ stops, color, riding = false, earning = true, guess = false, at = false }: Props) {
   const p = usePalette();
   const current = stops.findIndex((s) => s.current);
   return (
@@ -64,7 +66,8 @@ export function StopRows({ stops, color, riding = false, earning = true, guess =
         const reached = riding && (s.passed || s.current);
         const lit = reached && earning;
         const gone = s.passed && !riding;
-        const next = riding && i === current + 1;
+        const here = riding && at && s.current;
+        const next = riding && !at && i === current + 1;
         return (
           <View key={i} style={styles.row}>
             <View style={styles.rail}>
@@ -75,9 +78,10 @@ export function StopRows({ stops, color, riding = false, earning = true, guess =
                 <View
                   style={[
                     styles.dot,
-                    { borderColor: next && !guess ? theme.alertDeep : reached || s.current ? p.ink : gone ? p.line : p.mute, backgroundColor: lit ? theme.accent : s.current && !riding ? p.ink : p.bg },
+                    { borderColor: next && !guess ? theme.alertDeep : reached || s.current ? p.ink : gone ? p.line : p.mute, backgroundColor: here ? p.bg : lit ? theme.accent : s.current && !riding ? p.ink : p.bg },
                   ]}
                 />
+                {here ? <Blink color={earning ? theme.accent : p.ink} /> : null}
                 {next ? <Blink color={guess ? theme.light.mute : theme.alert} /> : null}
               </Pop>
             </View>
@@ -101,7 +105,7 @@ export function StopRows({ stops, color, riding = false, earning = true, guess =
   );
 }
 
-/** Fills the next stop's dot, on and off at once. Steady with Reduce Motion. */
+/** Fills a stop's dot, on and off at once. Steady with Reduce Motion. */
 function Blink({ color }: { color: string }) {
   const still = useReducedMotion();
   const [on, setOn] = useState(true);

@@ -1,5 +1,5 @@
 import {
-  bearingAt, canAdvance, FIX_FRESH_MS, isGoodFix, lastKnown, legAward, lineColor, lineUntil, locationLost, seenKey, theme, timeIndex, timeKm,
+  bearingAt, canAdvance, distanceKm, FIX_FRESH_MS, isGoodFix, lastKnown, legAward, lineColor, lineUntil, locationLost, pointAtKm, seenKey, theme, timeIndex, timeKm,
   isRide, type MapColors, type ActiveTrip, type Collection, type DirectionState, type Fix, type Point, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
 } from '@transport/shared';
 import { boundsOf } from './mapData';
@@ -160,6 +160,23 @@ export function guessKm(t: ActiveTrip, now: number): number {
   const leg = t.plan.legs[t.leg], { reached } = t.legs[t.leg];
   const next = leg.stops[Math.min(reached + 1, leg.stops.length - 1)];
   return Math.min(Math.max(timeKm(leg, lastKnown(t), now), leg.stops[reached].km), next.km);
+}
+
+/** How far past a stop still counts as at it, in km. A train is longer, and its station too. */
+const AT_STOP_KM = { bus: 0.05, mrt: 0.1 };
+
+/**
+ * On board and still at the stop last reached, so not yet on the way to the next. Goes by the timetable when location is
+ * lost, on a bus too: its dot on the map waits at the stop then.
+ */
+export function atStop(t: ActiveTrip, now: number): boolean {
+  const leg = t.plan.legs[t.leg], s = t.legs[t.leg];
+  if (!isVehicle(leg) || s.status !== 'riding') return false;
+  const stop = leg.stops[s.reached];
+  const km = locationLost(t, now) ? guessKm(t, now) : currentKm(t, now);
+  const near = AT_STOP_KM[leg.mode === 'bus' ? 'bus' : 'mrt'];
+  // By its place too, as its km along the line can be a little out.
+  return km - stop.km <= near || distanceKm(pointAtKm(leg, km), stop) <= near;
 }
 
 /** Which ride buttons apply now: the same rules the trip machine uses. */

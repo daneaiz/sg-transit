@@ -16,7 +16,7 @@ import { useSampleLocation } from '../../hooks/useSampleLocation';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, passedLines, rideButtons, rideSummary,
+  atStop, advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, passedLines, rideButtons, rideSummary,
   timelineStops, tripLit, walkOver, wayNotice,
 } from '../../lib/rideView';
 import { DRAWER, firstShown } from '../../lib/stopDrawer';
@@ -217,7 +217,7 @@ export function RideView() {
 
   // A walk has no stops of its own: what comes after it says more.
   const stops = leg.mode === 'walk' ? [] : timelineStops(trip, collection);
-  const timeline = { stops, color, riding, earning: !trip.noPoints, guess };
+  const timeline = { stops, color, riding, earning: !trip.noPoints, guess, at: atStop(trip, now) };
   const ahead = leg.mode === 'walk' ? (
     <JourneyTimeline
       legs={trip.plan.legs.slice(trip.leg)}

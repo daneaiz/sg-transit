@@ -2,7 +2,7 @@ import {
   boardingStep, emptyCollection, startTrip, tripStep, type BoardingState,
   type ActiveTrip, type Collection, type Fix, type TripEffect, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
-import { findingStop, resultHeadline,
+import { atStop, findingStop, resultHeadline,
   advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, endTripBody, fitCamera, followBearing, tripBounds, tripEnds, noFixFallback,
   noXpNote, passedLines, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
@@ -410,6 +410,47 @@ describe('guessing where a train is', () => {
   it('says why', () => {
     expect(guessNote('granted')).toContain('No GPS down here');
     expect(guessNote('denied')).toContain('Location is off');
+  });
+});
+
+describe('atStop', () => {
+  const MIN = 60_000;
+  const fixAt = (km: number, at: number): TripEvent =>
+    ({ type: 'fix', fix: { lat: 1.3 + km * KM_LAT, lng: 103.8, accuracy: 10, speed: 0, at }, now: at });
+  const on = (l: TripLeg, ...events: TripEvent[]) =>
+    run(start(emptyCollection(), l), { type: 'board', at: T0, evidence: 'moving' }, ...events);
+  const at = (l: TripLeg, km: number) => atStop(on(l, fixAt(km, T0 + MIN)), T0 + MIN);
+
+  it('is not before boarding, nor on a walk', () => {
+    expect(atStop(start(), T0)).toBe(false);
+    expect(atStop(start(emptyCollection(), walk), T0)).toBe(false);
+  });
+  it('is from reaching a stop until the bus has left it', () => {
+    expect(at(bus, 0.9)).toBe(false);
+    expect(at(bus, 0.98)).toBe(true);
+    expect(at(bus, 1.04)).toBe(true);
+    expect(at(bus, 1.07)).toBe(false);
+  });
+  it('gives a train more room', () => {
+    expect(at(mrt, 1.08)).toBe(true);
+    expect(at(mrt, 1.12)).toBe(false);
+  });
+  it('stays while the bus waits there', () => {
+    const t = on(bus, ...[1, 2, 3, 4].map((n) => fixAt(1.01, T0 + n * MIN)));
+    expect(atStop(t, T0 + 4 * MIN)).toBe(true);
+  });
+  it('is when the rider says so, ahead of the location', () => {
+    expect(atStop(on(bus, fixAt(0.8, T0 + MIN), { type: 'nextStop', now: T0 + MIN }), T0 + MIN)).toBe(true);
+  });
+  it('goes by the place when the km of a stop is a little out', () => {
+    const out = { ...bus, stops: bus.stops.map((s, i) => (i === 1 ? { ...s, km: 0.92 } : s)) };
+    expect(at(out, 1)).toBe(true);
+  });
+  it('moves on by the time once location is lost, on a bus too', () => {
+    // 1 km every 200 seconds.
+    const t = on(bus, fixAt(1, T0 + 4 * MIN));
+    expect(atStop(t, T0 + 4 * MIN + 29_000)).toBe(true);
+    expect(atStop(t, T0 + 5 * MIN)).toBe(false);
   });
 });
 
