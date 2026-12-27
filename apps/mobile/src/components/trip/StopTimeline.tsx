@@ -49,7 +49,7 @@ export function StopTimeline(props: Props) {
 
 /**
  * Reached stops in yellow and ticked, new ones marked, the next one blinking. Before the ride, the ones the bus has
- * already left are grey. Each is ROW high.
+ * already left are grey, and the rider's own is filled. Each is ROW high.
  */
 export function StopRows({ stops, color, riding = false, earning = true, guess = false }: Props) {
   const p = usePalette();
@@ -71,7 +71,7 @@ export function StopRows({ stops, color, riding = false, earning = true, guess =
                 <View
                   style={[
                     styles.dot,
-                    { borderColor: next && !guess ? theme.alertDeep : reached || s.current ? p.ink : gone ? p.line : p.mute, backgroundColor: lit ? theme.accent : p.bg },
+                    { borderColor: next && !guess ? theme.alertDeep : reached || s.current ? p.ink : gone ? p.line : p.mute, backgroundColor: lit ? theme.accent : s.current && !riding ? p.ink : p.bg },
                   ]}
                 />
                 {next ? <Blink color={guess ? theme.light.mute : theme.alert} /> : null}

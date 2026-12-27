@@ -4,6 +4,8 @@ export type Palette = {
   button: string; onButton: string;
   /** What lies behind cards, the cards, and the soft edge under anything raised. */
   page: string; card: string; edge: string;
+  /** Groups things within a row, straight on bg. */
+  block: string;
 };
 
 /** ink: outlines that must stand out from the ground, and names. edge: around white and yellow dots. */
@@ -14,11 +16,13 @@ export const theme = {
     bg: "#ffffff", ink: "#152238", mute: "#566575", line: "#dce4e8", panel: "#eef2f4",
     button: "#152238", onButton: "#ffffff",
     page: "#e6ecef", card: "#ffffff", edge: "#b9c6ce",
+    block: "#eef2f4",
   } satisfies Palette,
   dark: {
     bg: "#0f1928", ink: "#edf2f6", mute: "#a3b3c2", line: "#2a3a4e", panel: "#1a2738",
     button: "#edf2f6", onButton: "#152238",
     page: "#0a121d", card: "#1a2738", edge: "#33465c",
+    block: "#22324a",
   } satisfies Palette,
   /** Yellow, only for what the rider has earned or lit. Text and icons on it use onAccent. */
   accent: "#fed415",
