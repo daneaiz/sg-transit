@@ -12,9 +12,10 @@ const mrt = readFileSync(new URL("../packages/shared/src/mrt.ts", import.meta.ur
 const lines = [...mrt.matchAll(/code: "(\w+)", name: "[^"]+", color: "(#\w+)"/g)].map((m) => [m[1], m[2]]);
 if (lines.length === 0) throw new Error("no line colours found");
 
+// The stem is grey on the dark map, where a light one is lost in the white dot of the stop.
 const MODES = {
-  light: { edge: "#ffffff", exit: "#566575", picked: "#fed415", pickedEdge: "#152238", pin: "#152238", hole: "#ffffff" },
-  dark: { edge: "#0f1928", exit: "#a3b3c2", picked: "#fed415", pickedEdge: "#0f1928", pin: "#edf2f6", hole: "#152238" },
+  light: { edge: "#ffffff", exit: "#566575", picked: "#fed415", pickedEdge: "#152238", pin: "#152238", stem: "#152238", hole: "#ffffff" },
+  dark: { edge: "#0f1928", exit: "#a3b3c2", picked: "#fed415", pickedEdge: "#0f1928", pin: "#edf2f6", stem: "#7d8ea0", hole: "#152238" },
 };
 
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -91,13 +92,13 @@ function onSign(px, py) {
 }
 
 /** A round marker with a bus stop's sign in it, on a stem, 38 by 52. */
-function pin({ fill, edge, hole }) {
-  const [inner, outer, sign] = [rgb(fill), rgb(edge), rgb(hole)];
+function pin({ fill, stem, edge, hole }) {
+  const [inner, stalk, outer, sign] = [rgb(fill), rgb(stem), rgb(edge), rgb(hole)];
   return [38, 52, (x, y) => {
     const far = Math.hypot(x - HEAD.x, y - HEAD.y) - HEAD.r;
     if (far <= 0) return onSign(x, y) ? sign : inner;
     if (far <= PIN_EDGE) return outer;
-    return toLine(x, y, [HEAD.x, HEAD.y, HEAD.x, FOOT - STEM]) <= STEM ? inner : null;
+    return toLine(x, y, [HEAD.x, HEAD.y, HEAD.x, FOOT - STEM]) <= STEM ? stalk : null;
   }];
 }
 
@@ -109,7 +110,7 @@ const write = (name, picture) => {
 for (const [mode, m] of Object.entries(MODES)) {
   write(`exit-${mode}`, plate({ width: 18, height: 18, radius: 5, border: 4 / 3, fill: m.exit, edge: m.edge }));
   write(`picked-exit-${mode}`, plate({ width: 28, height: 28, radius: 7, border: 2, fill: m.picked, edge: m.pickedEdge }));
-  write(`pin-${mode}`, pin({ fill: m.pin, edge: m.edge, hole: m.hole }));
+  write(`pin-${mode}`, pin({ fill: m.pin, stem: m.stem, edge: m.edge, hole: m.hole }));
   for (const [line, fill] of [...lines, ["LRT", LRT]]) {
     write(`plate-${line.toLowerCase()}-${mode}`, plate({ width: 40, height: 20, radius: 5, border: 4 / 3, fill, edge: m.edge }));
   }
