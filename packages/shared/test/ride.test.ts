@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   boardingStep, busRoutes, closeTrip, emptyCollection, findRoute, isRide, pointAtKm, ridePlan, rideReward, startTrip,
-  stops, tripStep, type ActiveTrip, type BoardingState, type Collection, type Fix, type TripEffect, type TripEvent,
+  stops, stopsBefore, tripStep, type ActiveTrip, type BoardingState, type Collection, type Fix, type TripEffect, type TripEvent,
 } from "../src";
 
 const T0 = 1_800_000_000_000;
@@ -29,6 +29,23 @@ function ride(events: TripEvent[], c: Collection = emptyCollection()) {
   return { trip, close: close?.type === "close" ? close : undefined };
 }
 const fix = (km: number, at: number, off = 0): TripEvent => ({ type: "fix", fix: fixAt(km, at, off), now: at });
+
+describe("stopsBefore", () => {
+  it("lists where the bus has been, from the start of its route", () => {
+    const before = stopsBefore("154", ROUTE.stops[5]);
+    expect(before.map((s) => s.code)).toEqual(ROUTE.stops.slice(0, 5));
+    expect(before.every((s) => s.name)).toBe(true);
+  });
+  it("goes by the bus's direction", () => {
+    for (const route of busRoutes["154"]) {
+      expect(stopsBefore("154", route.stops[3], route.stops.at(-1)).map((s) => s.code)).toEqual(route.stops.slice(0, 3));
+    }
+  });
+  it("is empty where the route starts and for an unknown service", () => {
+    expect(stopsBefore("154", ROUTE.stops[0], ROUTE.stops.at(-1))).toEqual([]);
+    expect(stopsBefore("nope", ROUTE.stops[5])).toEqual([]);
+  });
+});
 
 describe("findRoute", () => {
   it("picks the direction that ends at the bus's destination", () => {

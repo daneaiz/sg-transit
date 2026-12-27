@@ -47,7 +47,10 @@ export function StopTimeline(props: Props) {
   );
 }
 
-/** Reached stops in yellow and ticked, new ones marked, the next one blinking. Each is ROW high. */
+/**
+ * Reached stops in yellow and ticked, new ones marked, the next one blinking. Before the ride, the ones the bus has
+ * already left are grey. Each is ROW high.
+ */
 export function StopRows({ stops, color, riding = false, earning = true, guess = false }: Props) {
   const p = usePalette();
   const current = stops.findIndex((s) => s.current);
@@ -56,6 +59,7 @@ export function StopRows({ stops, color, riding = false, earning = true, guess =
       {stops.map((s, i) => {
         const reached = riding && (s.passed || s.current);
         const lit = reached && earning;
+        const gone = s.passed && !riding;
         const next = riding && i === current + 1;
         return (
           <View key={i} style={styles.row}>
@@ -67,13 +71,14 @@ export function StopRows({ stops, color, riding = false, earning = true, guess =
                 <View
                   style={[
                     styles.dot,
-                    { borderColor: next && !guess ? theme.alertDeep : reached || s.current ? p.ink : p.mute, backgroundColor: lit ? theme.accent : p.bg },
+                    { borderColor: next && !guess ? theme.alertDeep : reached || s.current ? p.ink : gone ? p.line : p.mute, backgroundColor: lit ? theme.accent : p.bg },
                   ]}
                 />
                 {next ? <Blink color={guess ? theme.light.mute : theme.alert} /> : null}
               </Pop>
             </View>
             <Text
+              accessibilityLabel={gone ? `${s.name}, before your stop` : undefined}
               style={[styles.name, { color: s.passed ? p.mute : p.ink, fontWeight: s.current ? '700' : '500' }]}
               numberOfLines={1}
             >

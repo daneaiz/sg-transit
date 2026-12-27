@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  mergeServices, ridePlan, rideReward, seenKey, stopServices, type TripPlan,
+  mergeServices, ridePlan, rideReward, seenKey, stopServices, stopsBefore, type TripPlan,
 } from '@transport/shared';
 import { BusTimes } from '../../../components/BusTimes';
 import { StopTimeline } from '../../../components/trip/StopTimeline';
@@ -64,12 +64,14 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
   };
 
   const known = new Set(collection.seen);
-  const stops = leg.stops.map((s, i) => {
+  const ahead = leg.stops.map((s, i) => {
     const key = seenKey(leg, s);
     const isNew = i > 0 && !known.has(key);
     known.add(key);
     return { code: s.code, name: s.name, passed: false, current: i === 0, isNew };
   });
+  const before = stopsBefore(leg.service, from.code, destination)
+    .map((s) => ({ ...s, passed: true, current: false, isNew: false }));
 
   const { points } = rideReward(plan, collection);
 
@@ -89,7 +91,7 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
         </Text>
       </View>
       <View style={styles.flex}>
-        <StopTimeline stops={stops} color={p.ink} />
+        <StopTimeline stops={[...before, ...ahead]} color={p.ink} />
         <Toast low toast={toast} onGone={clear} />
       </View>
       <View style={[styles.side, styles.actions, { paddingBottom: 8 + insets.bottom }]}>

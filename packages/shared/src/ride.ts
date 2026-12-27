@@ -22,6 +22,16 @@ export function findRoute(service: string, stop: string, destination?: string): 
   return exact ?? (destination === stop ? null : options[0] ?? null);
 }
 
+/** Where the bus has been before it reaches the stop, from the start of its route. Empty where it starts. */
+export function stopsBefore(service: string, stop: string, destination?: string): { code: string; name: string }[] {
+  const found = findRoute(service, stop, destination);
+  if (!found) return [];
+  return found.route.stops.slice(0, found.from).flatMap((code) => {
+    const s = byCode.get(code);
+    return s ? [{ code, name: s.name }] : [];
+  });
+}
+
 /** The ride from the stop to the end of the route. */
 export function ridePlan(service: string, stop: string, destination?: string): TripPlan | null {
   const found = findRoute(service, stop, destination);
