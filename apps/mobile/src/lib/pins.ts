@@ -23,7 +23,12 @@ export function pinsToToggle(pins: string[], stop: string, row: ServiceRow, rows
   return on.length > 0 ? on : [pinKey(stop, row)];
 }
 
-/** Pinned items first; the order is otherwise kept. */
-export function pinnedFirst<T>(items: T[], pinned: (item: T) => boolean): T[] {
-  return [...items.filter(pinned), ...items.filter((i) => !pinned(i))];
+type Marked<T> = { item: T; /** Shows the pin that stands for the whole block. */ pin: boolean };
+
+/** Pinned items in a block of their own, the last one marked, and the rest. The order is otherwise kept. */
+export function splitPinned<T>(items: T[], pinned: (item: T) => boolean): { block: Marked<T>[]; rest: Marked<T>[] } {
+  return {
+    block: items.filter(pinned).map((item, i, all) => ({ item, pin: i === all.length - 1 })),
+    rest: items.filter((i) => !pinned(i)).map((item) => ({ item, pin: false })),
+  };
 }

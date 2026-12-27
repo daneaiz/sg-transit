@@ -9,7 +9,7 @@ import { useNow } from '../hooks/useNow';
 import { usePalette } from '../hooks/usePalette';
 import { usePins } from '../hooks/usePins';
 import { nextPerService } from '../lib/nextPerService';
-import { pinnedFirst } from '../lib/pins';
+import { splitPinned } from '../lib/pins';
 import { NO_TIMES, couldntUpdateLabel, rowLabels, stopTitle, timesGrey, timesMissing } from '../lib/stopView';
 import { Appear } from './ui/Appear';
 import { PinIcon } from './ui/Icons';
@@ -47,19 +47,19 @@ export function StopCard({
   const rows = data ? mergeServices(data.services, stopServices[code]) : [];
   const labels = rowLabels(rows, stops);
   const { pinned } = usePins(code, rows);
-  const next = pinnedFirst(
+  const { block, rest } = splitPinned(
     nextPerService(rows, now).map((n) => ({ ...n, pinned: pinned(rows[n.index]) })),
     (n) => n.pinned,
   );
-  const pins = next.filter((n) => n.pinned).length;
-  const time = (n: (typeof next)[number], i: number) => (
+  const next = [...block, ...rest].map((n) => n.item);
+  const time = ({ item: n, pin }: (typeof block)[number]) => (
     <BusTime
       key={labels[n.index].key}
       service={n.service}
       label={n.label}
       to={labels[n.index].to}
       pinned={n.pinned}
-      pin={i === pins - 1}
+      pin={pin}
       grey={grey}
     />
   );
@@ -90,8 +90,8 @@ export function StopCard({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.times}
         >
-          {pins > 0 ? <View style={[styles.block, { backgroundColor: p.block }]}>{next.slice(0, pins).map(time)}</View> : null}
-          {next.slice(pins).map((n) => time(n, -1))}
+          {block.length > 0 ? <View style={[styles.block, { backgroundColor: p.block }]}>{block.map(time)}</View> : null}
+          {rest.map(time)}
         </ScrollView></Appear>
       ) : message === null ? (
         <LoadingLine text="Loading" style={styles.loading} />
@@ -137,8 +137,9 @@ const styles = StyleSheet.create({
   // The room above and below the times is for the block behind the pinned ones.
   strip: { marginHorizontal: -20, marginTop: -4, marginBottom: -BLOCK.y },
   times: { gap: 10, paddingHorizontal: 20, paddingVertical: BLOCK.y },
+  // Only as tall as its own times: another bus may have a line more.
   block: {
-    flexDirection: 'row', gap: 10, borderRadius: 10, paddingHorizontal: BLOCK.x, paddingVertical: BLOCK.y,
+    flexDirection: 'row', alignSelf: 'flex-start', gap: 10, borderRadius: 10, paddingHorizontal: BLOCK.x, paddingVertical: BLOCK.y,
     marginLeft: -BLOCK.x, marginRight: 4, marginVertical: -BLOCK.y,
   },
   time: { minWidth: 64, maxWidth: 130, alignItems: 'flex-start', gap: 5 },

@@ -1,5 +1,5 @@
 import type { ServiceRow } from '@transport/shared';
-import { isPinned, pinnedFirst, pinsToToggle } from './pins';
+import { isPinned, pinsToToggle, splitPinned } from './pins';
 
 const row = (service: string, destination?: string): ServiceRow => ({
   service, destination, operator: '', next: [], operating: true,
@@ -33,8 +33,18 @@ describe('pins', () => {
   });
 });
 
-describe('pinnedFirst', () => {
-  it('moves pinned items up and keeps the order', () => {
-    expect(pinnedFirst([1, 2, 3, 4, 5], (n) => n === 2 || n === 4)).toEqual([2, 4, 1, 3, 5]);
+describe('splitPinned', () => {
+  const split = (pins: number[]) => splitPinned([1, 2, 3, 4, 5], (n) => pins.includes(n));
+  it('sets pinned items apart, keeps the order and marks the last one', () => {
+    expect(split([2, 4])).toEqual({
+      block: [{ item: 2, pin: false }, { item: 4, pin: true }],
+      rest: [1, 3, 5].map((item) => ({ item, pin: false })),
+    });
+  });
+  it('marks the only pinned item', () => {
+    expect(split([3]).block).toEqual([{ item: 3, pin: true }]);
+  });
+  it('marks nothing when nothing is pinned', () => {
+    expect(split([])).toEqual({ block: [], rest: [1, 2, 3, 4, 5].map((item) => ({ item, pin: false })) });
   });
 });
