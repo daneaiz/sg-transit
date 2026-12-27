@@ -3,7 +3,7 @@ import { theme } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import { Text } from './Text';
 
-/** When a bus comes: green once it is arriving, unless the time may be `old`. */
+/** When a bus comes: green once it is arriving, unless the time may be `old` or its stop is too far. */
 export function Time({ label, strong, size, old }: { label: string; strong?: boolean; size?: 'medium' | 'big'; old?: boolean }) {
   const p = usePalette();
   const arriving = label === 'Arr' && !old;

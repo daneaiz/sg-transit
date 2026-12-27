@@ -68,11 +68,14 @@ export function whereToCatch(bus: SavedBus, from: Point | null): { stop: BusStop
 /** Further than anyone would walk for a bus. */
 const TOO_FAR_KM = 1;
 
+/** Whether a bus's stop is too far to catch it. Not known without the rider's location. */
+export const tooFar = (at: ReturnType<typeof whereToCatch>) => at?.km !== undefined && at.km > TOO_FAR_KM;
+
 /** The line under a saved bus: its stop and how far that is, or that it is too far. */
 export function catchLine(at: ReturnType<typeof whereToCatch>): string {
   if (!at) return 'Stop not found';
   if (at.km === undefined) return at.stop.name;
-  return `${at.km > TOO_FAR_KM ? 'Bus stop too far away' : at.stop.name}, ${formatKm(at.km)}`;
+  return `${tooFar(at) ? 'Bus stop too far away' : at.stop.name}, ${formatKm(at.km)}`;
 }
 
 /** How far from a place its trip may end: planned to the nearest stop, or to another door. */

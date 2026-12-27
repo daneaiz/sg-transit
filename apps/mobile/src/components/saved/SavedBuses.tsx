@@ -7,7 +7,7 @@ import { usePalette } from '../../hooks/usePalette';
 import { savedBuses, useSavedList } from '../../hooks/useSaved';
 import { toEdges } from '../../lib/edges';
 import { openRide } from '../../lib/openRide';
-import { busKey, catchLine, whereToCatch, type SavedBus } from '../../lib/savedThings';
+import { busKey, catchLine, tooFar, whereToCatch, type SavedBus } from '../../lib/savedThings';
 import { timesGrey } from '../../lib/stopView';
 import { Appear } from '../ui/Appear';
 import { LoadingDots } from '../ui/Loading';
@@ -71,7 +71,7 @@ function Bus({ bus, from, refreshToken }: { bus: SavedBus; from: Point | null; r
         <Text style={[styles.detail, { color: p.mute }]} numberOfLines={1}>{where}</Text>
       </View>
       {time === null ? <LoadingDots />
-        : label ? <Time strong label={label} old={timesGrey(now, lastSuccess, error)} />
+        : label ? <Time strong label={label} old={tooFar(at) || timesGrey(now, lastSuccess, error)} />
         : <Text style={[styles.detail, { color: p.mute }]}>{time}</Text>}
     </Press>
   );

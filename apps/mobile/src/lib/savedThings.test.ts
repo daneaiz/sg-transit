@@ -1,6 +1,6 @@
 import { busRoutes, findStop, stops, type PlaceResult, type TripPlan } from '@transport/shared';
 import {
-  busKey, byDay, byVisit, catchLine, isSavedPlace, isSavedTrip, newTrip, placeKey, restored, ticked, toggled, visitedByTrip, whereToCatch, withoutMade,
+  busKey, byDay, byVisit, catchLine, isSavedPlace, isSavedTrip, newTrip, placeKey, restored, ticked, toggled, tooFar, visitedByTrip, whereToCatch, withoutMade,
   type SavedPlace,
 } from './savedThings';
 
@@ -56,6 +56,7 @@ it('names the stop of a saved bus, unless it is over 1 km away', () => {
   expect(catchLine({ stop, km: 1.6 })).toBe('Bus stop too far away, 1.6 km');
   expect(catchLine({ stop })).toBe(stop.name);
   expect(catchLine(null)).toBe('Stop not found');
+  expect([{ stop, km: 1 }, { stop, km: 1.6 }, { stop }, null].map(tooFar)).toEqual([false, true, false, false]);
 });
 
 it('marks a place once a trip there is finished, not one of the same name elsewhere', () => {
