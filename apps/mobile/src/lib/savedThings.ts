@@ -1,4 +1,4 @@
-import { busRoutes, distanceKm, findStop, stops, type BusStop, type PlaceResult, type Point, type TripPlan } from '@transport/shared';
+import { busRoutes, distanceKm, findStop, formatKm, stops, type BusStop, type PlaceResult, type Point, type TripPlan } from '@transport/shared';
 import { dayPassed } from './leaveTime';
 import { placeName } from './search';
 
@@ -63,6 +63,16 @@ export function whereToCatch(bus: SavedBus, from: Point | null): { stop: BusStop
     return best && best.km <= km ? best : { stop, km };
   }, null);
   return near ?? (saved ? { stop: saved, km: distanceKm(from, saved) } : null);
+}
+
+/** Further than anyone would walk for a bus. */
+const TOO_FAR_KM = 1;
+
+/** The line under a saved bus: its stop and how far that is, or that it is too far. */
+export function catchLine(at: ReturnType<typeof whereToCatch>): string {
+  if (!at) return 'Stop not found';
+  if (at.km === undefined) return at.stop.name;
+  return `${at.km > TOO_FAR_KM ? 'Bus stop too far away' : at.stop.name}, ${formatKm(at.km)}`;
 }
 
 /** How far from a place its trip may end: planned to the nearest stop, or to another door. */

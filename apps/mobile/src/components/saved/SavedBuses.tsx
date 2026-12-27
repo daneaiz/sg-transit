@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { etaLabel, findRoute, findStop, formatKm, stops, type Point } from '@transport/shared';
+import { etaLabel, findRoute, findStop, stops, type Point } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
 import { savedBuses, useSavedList } from '../../hooks/useSaved';
 import { toEdges } from '../../lib/edges';
 import { openRide } from '../../lib/openRide';
-import { busKey, whereToCatch, type SavedBus } from '../../lib/savedThings';
+import { busKey, catchLine, whereToCatch, type SavedBus } from '../../lib/savedThings';
 import { timesGrey } from '../../lib/stopView';
 import { Appear } from '../ui/Appear';
 import { LoadingDots } from '../ui/Loading';
@@ -57,12 +57,12 @@ function Bus({ bus, from, refreshToken }: { bus: SavedBus; from: Point | null; r
     ?? rows.find((r) => at && findRoute(bus.service, at.stop.code, r.destination)?.route.stops.at(-1) === bus.end);
   const label = row?.next.map((b) => etaLabel(b.eta, now)).find((l) => l !== null) ?? null;
   const time = label ?? (data ? 'Not due' : error || !at ? 'No times' : null);
-  const where = at ? `${at.stop.name}${at.km === undefined ? '' : `, ${formatKm(at.km)}`}` : 'Stop not found';
+  const where = catchLine(at);
   return (
     <Press
       onPress={() => (at ? openRide(at.stop.code, { service: bus.service, destination: bus.end }) : undefined)}
       accessibilityRole="button"
-      accessibilityLabel={`Bus ${bus.service} to ${end}, at ${where}. ${label === 'Arr' ? 'Arriving' : time ?? 'Loading'}`}
+      accessibilityLabel={`Bus ${bus.service} to ${end}. ${where}. ${label === 'Arr' ? 'Arriving' : time ?? 'Loading'}`}
       style={[styles.row, { borderBottomColor: p.line }]}
     >
       <View style={styles.plate}><Plate label={bus.service} /></View>
