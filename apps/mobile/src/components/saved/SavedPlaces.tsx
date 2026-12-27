@@ -14,10 +14,11 @@ import { Icon } from '../ui/Icons';
 import { Note } from '../ui/Note';
 import { Press } from '../ui/Press';
 import { SaveButton } from '../ui/SaveButton';
+import type { HeadIcon } from '../ui/SectionHead';
 import { Text } from '../ui/Text';
 import { AddButton, Heading } from './ListParts';
 
-type Row = { key: string; heading: string } | { key: string; saved: SavedPlace };
+type Row = { key: string; heading: string; icon: HeadIcon } | { key: string; saved: SavedPlace };
 
 const keyOf = (s: SavedPlace) => placeKey(s.place);
 
@@ -27,9 +28,9 @@ export function SavedPlaces({ onPlan, say }: { onPlan(going: Going): void; say(t
   const rows = useMemo((): Row[] => {
     const { toVisit, been } = byVisit(items);
     return [
-      ...(toVisit.length ? [{ key: 'visit', heading: 'To visit' }] : []),
+      ...(toVisit.length ? [{ key: 'visit', heading: 'To visit', icon: 'map-pin' as const }] : []),
       ...toVisit.map((s) => ({ key: `v:${keyOf(s)}`, saved: s })),
-      ...(been.length ? [{ key: 'been', heading: 'Been there' }] : []),
+      ...(been.length ? [{ key: 'been', heading: 'Been there', icon: 'check-circle' as const }] : []),
       ...been.map((s) => ({ key: `b:${keyOf(s)}`, saved: s })),
     ];
   }, [items]);
@@ -52,7 +53,7 @@ export function SavedPlaces({ onPlan, say }: { onPlan(going: Going): void; say(t
     <>
       <GlideList
         items={rows}
-        render={(r) => ('heading' in r ? <Heading text={r.heading} /> : (
+        render={(r) => ('heading' in r ? <Heading text={r.heading} icon={r.icon} /> : (
           <Place
             saved={r.saved}
             onTick={() => void onTick(r.saved)}

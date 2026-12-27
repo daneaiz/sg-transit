@@ -2,10 +2,10 @@ import { StyleSheet, View } from 'react-native';
 import { usePalette } from '../../hooks/usePalette';
 import { Icon } from '../ui/Icons';
 import { Press } from '../ui/Press';
-import { SectionHead } from '../ui/SectionHead';
+import { SectionHead, type HeadIcon } from '../ui/SectionHead';
 import { Text } from '../ui/Text';
 
-export const Heading = ({ text }: { text: string }) => <SectionHead title={text} style={styles.heading} />;
+export const Heading = ({ text, icon }: { text: string; icon: HeadIcon }) => <SectionHead title={text} icon={icon} style={styles.heading} />;
 
 /** Adds to the list above it. */
 export function AddButton({ label, onPress }: { label: string; onPress(): void }) {

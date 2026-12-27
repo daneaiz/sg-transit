@@ -72,27 +72,32 @@ function plate({ width, height, radius, border, fill, edge }) {
   }];
 }
 
-const HEAD = { y: 18, r: 15 }, TIP = { y: 41, r: 1.2 }, PIN_EDGE = 2.4, HOLE = 5.2;
+const HEAD = { x: 19, y: 19, r: 16.3 }, PIN_EDGE = 2.7, STEM = 2, FOOT = 48.7;
+/** The bus stop sign, on a grid of 24: its pole, foot and the line on its board, and the board's edge. */
+const SIGN = { scale: 0.77, x: 11.7, y: 12, lines: [[7.5, 1.8, 7.5, 22], [4.5, 22, 10.5, 22], [11.5, 8.75, 14.5, 8.75]], board: [7.5, 5, 18.5, 12.5, 1.5] };
 
-/** How far a spot is outside a round head joined to a small round tip below it; negative inside. */
-function outsidePin(x, y) {
-  const [px, py] = [Math.abs(x - 18), y - HEAD.y];
-  const long = TIP.y - HEAD.y;
-  const b = (HEAD.r - TIP.r) / long;
-  const a = Math.sqrt(1 - b * b);
-  const k = -b * px + a * py;
-  if (k < 0) return Math.hypot(px, py) - HEAD.r;
-  if (k > a * long) return Math.hypot(px, py - long) - TIP.r;
-  return px * a + py * b - HEAD.r;
+function toLine(x, y, [x1, y1, x2, y2]) {
+  const along = Math.min(1, Math.max(0, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / ((x2 - x1) ** 2 + (y2 - y1) ** 2)));
+  return Math.hypot(x - x1 - along * (x2 - x1), y - y1 - along * (y2 - y1));
 }
 
-/** A map pin with a hole in its head, 36 by 46. */
+function onSign(px, py) {
+  const [x, y] = [(px - HEAD.x) / SIGN.scale + SIGN.x, (py - HEAD.y) / SIGN.scale + SIGN.y];
+  if (SIGN.lines.some((l) => toLine(x, y, l) <= 1)) return true;
+  const [left, top, right, bottom, r] = SIGN.board;
+  // Square on the side of the pole, which hides its corners.
+  const dx = Math.abs(x - (left + right) / 2) - (right - left) / 2 + r, dy = Math.abs(y - (top + bottom) / 2) - (bottom - top) / 2 + r;
+  return Math.abs(Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - r) <= 1;
+}
+
+/** A round marker with a bus stop's sign in it, on a stem, 38 by 52. */
 function pin({ fill, edge, hole }) {
-  const [inner, outer, middle] = [rgb(fill), rgb(edge), rgb(hole)];
-  return [36, 46, (x, y) => {
-    if (Math.hypot(x - 18, y - HEAD.y) <= HOLE) return middle;
-    const far = outsidePin(x, y);
-    return far <= 0 ? inner : far <= PIN_EDGE ? outer : null;
+  const [inner, outer, sign] = [rgb(fill), rgb(edge), rgb(hole)];
+  return [38, 52, (x, y) => {
+    const far = Math.hypot(x - HEAD.x, y - HEAD.y) - HEAD.r;
+    if (far <= 0) return onSign(x, y) ? sign : inner;
+    if (far <= PIN_EDGE) return outer;
+    return toLine(x, y, [HEAD.x, HEAD.y, HEAD.x, FOOT - STEM]) <= STEM ? inner : null;
   }];
 }
 

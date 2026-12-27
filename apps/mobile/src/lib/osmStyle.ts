@@ -12,11 +12,11 @@ export const mapColors = (mode: MapMode): MapColors => (mode === 'dark' ? theme.
 const GROUND = {
   light: {
     sea: '#c4d7e2', grass: '#d5e3d8', park: '#cbdccf', building: '#d9e1e6', buildingEdge: '#ccd6dc', roadEdge: '#cdd8de',
-    path: '#f6f8f9', rail: '#b4c1ca', halo: '#eef2f4', seaName: '#5b7f95',
+    path: '#f6f8f9', rail: '#b4c1ca', halo: '#eef2f4', seaName: '#5b7f95', landmark: '#2f4260',
   },
   dark: {
     sea: '#0a121d', grass: '#172c30', park: '#162a2c', building: '#1b2a3e', buildingEdge: '#24364d', roadEdge: '#0f1928',
-    path: '#26384e', rail: '#40546c', halo: '#0f1928', seaName: '#5f7f97',
+    path: '#26384e', rail: '#40546c', halo: '#0f1928', seaName: '#5f7f97', landmark: '#c6d2dc',
   },
 };
 
@@ -40,8 +40,20 @@ const ROADS: { id: string; classes: string[]; from: number; widths: Widths }[] =
   { id: 'motorway', classes: ['motorway'], from: 12, widths: [[12, 2.6], [13, 3.6], [15, 10], [17, 24]] },
 ];
 
-/** `namesUntil`: how far in the station names go, for a map that draws its own from there. */
-export function osmStyle(mode: MapMode, namesUntil = 24): StyleSpecification {
+/** Buildings people find their way by, then those that only show close up. OpenStreetMap has no names of homes or offices here. */
+const LANDMARKS = ['mall', 'hospital', 'school', 'college', 'university', 'community_centre', 'library', 'museum', 'stadium', 'attraction', 'zoo', 'theme_park'];
+const MORE_LANDMARKS = ['hotel', 'food_court', 'marketplace', 'sports_centre', 'police', 'fire_station'];
+export const LANDMARKS_FROM = 14.6;
+const MORE_FROM = 16;
+
+type Options = {
+  /** How far in the station names go, for a map that draws its own from there. */
+  stationNamesUntil?: number;
+  /** Names malls, schools and the like. */
+  buildings?: boolean;
+};
+
+export function osmStyle(mode: MapMode, { stationNamesUntil = 24, buildings = false }: Options = {}): StyleSpecification {
   const m = mapColors(mode);
   const g = GROUND[mode];
   const osm = { source: 'osm' } as const;
@@ -54,6 +66,16 @@ export function osmStyle(mode: MapMode, namesUntil = 24): StyleSpecification {
       'line-opacity': byZoom(STREETS_FROM, 0, STREETS_FULL, 1),
     },
   }));
+  const landmarks = (id: string, minzoom: number, which: any): Layer => ({
+    id, type: 'symbol', ...osm, 'source-layer': 'poi', minzoom, filter: ['all', ['has', 'name'], which],
+    layout: {
+      'text-field': NAME, 'text-font': ['Noto Sans Bold'], 'text-size': byZoom(14.6, 10.5, 17, 12), 'text-max-width': 8, 'text-padding': 6,
+      // The better known of two that are close.
+      'symbol-sort-key': ['to-number', ['get', 'rank'], 999],
+    },
+    paint: { 'text-color': g.landmark, 'text-halo-color': g.halo, 'text-halo-width': 1.5 },
+  });
+  const kind = (...subclasses: string[]) => ['match', ['get', 'subclass'], subclasses, true, false];
   return {
     version: 8,
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
@@ -109,6 +131,10 @@ export function osmStyle(mode: MapMode, namesUntil = 24): StyleSpecification {
         },
         paint: { 'text-color': m.walk, 'text-halo-color': g.halo, 'text-halo-width': 1.4 },
       },
+      ...(buildings ? [
+        landmarks('more-landmarks', MORE_FROM, ['any', oneOf('place_of_worship'), kind(...MORE_LANDMARKS)]),
+        landmarks('landmarks', LANDMARKS_FROM, kind(...LANDMARKS)),
+      ] : []),
       {
         id: 'sea-name', type: 'symbol', ...osm, 'source-layer': 'water_name', minzoom: 12,
         layout: { 'text-field': NAME, 'text-font': ['Noto Sans Italic'], 'text-size': 12 },
@@ -121,10 +147,10 @@ export function osmStyle(mode: MapMode, namesUntil = 24): StyleSpecification {
         paint: { 'text-color': m.ink, 'text-halo-color': g.halo, 'text-halo-width': 1.6 },
       },
       {
-        id: 'station-name', type: 'symbol', source: 'station-names', minzoom: 13, maxzoom: namesUntil,
+        id: 'station-name', type: 'symbol', source: 'station-names', minzoom: 13, maxzoom: stationNamesUntil,
         layout: {
           'text-field': ['to-string', ['get', 'name']], 'text-font': ['Noto Sans Bold'], 'text-size': 13,
-          'text-anchor': 'bottom', 'text-offset': [0, -0.9],
+          'text-anchor': 'bottom', 'text-offset': [0, -1],
         },
         paint: { 'text-color': m.ink, 'text-halo-color': g.halo, 'text-halo-width': 1.8 },
       },

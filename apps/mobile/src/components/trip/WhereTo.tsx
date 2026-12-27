@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentProps } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { distanceKm, formatKm, stops, type BusStop, type PlaceResult, type Point } from '@transport/shared';
 import { useFavourites } from '../../hooks/useFavourites';
@@ -15,7 +15,7 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icons';
 import { Note } from '../ui/Note';
 import { Press } from '../ui/Press';
-import { SectionHead } from '../ui/SectionHead';
+import { SectionHead, type HeadIcon } from '../ui/SectionHead';
 import { Text } from '../ui/Text';
 
 /** Where to go, before anything is typed: the places last picked, then what is saved, farthest first. A line of cheer when there are neither. */
@@ -41,21 +41,20 @@ export function WhereTo({ from, liner, onPick }: {
     <Appear key={recent.length > 0 ? 'recent' : 'saved'}>
       {recent.length > 0 ? (
         <View style={styles.section}>
-          <ClearableHead title="Recent" label="Clear recent places" onClear={() => void recentPlaces.clear()} />
+          <ClearableHead title="Recent" icon="clock" label="Clear recent places" onClear={() => void recentPlaces.clear()} />
           {recent.map((pl) => (
-            <Row key={placeKey(pl)} icon="clock" title={placeName(pl)} detail={placeDetail(pl)} onPress={() => onPick(pl)} />
+            <Row key={placeKey(pl)} title={placeName(pl)} detail={placeDetail(pl)} onPress={() => onPick(pl)} />
           ))}
         </View>
       ) : null}
       {saved.length > 0 ? (
         <View style={styles.section}>
-          <SectionHead title="Saved" />
+          <SectionHead title="Saved" icon="bookmark" />
           {/* A new order fades in, rather than have rows jump. */}
           <Appear key={saved.map((o) => o.key).join()} from={0}>
             {saved.map((o) => (
               <Row
                 key={o.key}
-                icon={o.icon}
                 title={o.name}
                 detail={o.close ? "You're close by to this 👀" : o.detail}
                 far={o.km === null ? undefined : formatKm(o.km)}
@@ -81,7 +80,7 @@ export function StopChoice({ at, onPick }: { at: Located; onPick(s: BusStop): vo
   const near = useMemo(() => stopsWithin({ lat, lng, accuracy }), [lat, lng, accuracy]);
   return (
     <Appear>
-      <SectionHead title="Which stop are you at?" style={styles.which} />
+      <SectionHead title="Which stop are you at?" icon="stop sign" style={styles.which} />
       {(all ? near : near.slice(0, FEW)).map((s) => (
         <Row key={s.code} title={s.name} detail={`Stop ${s.code}, ${s.road}`} onPress={() => onPick(s)} />
       ))}
@@ -113,11 +112,12 @@ export function RoughNote({ onPage, onPickStop }: { /** Lies on the grey page ra
 }
 
 /** Names a list that can be cleared. */
-export function ClearableHead({ title, label, onClear }: { title: string; label: string; onClear(): void }) {
+export function ClearableHead({ title, icon, label, onClear }: { title: string; icon: HeadIcon; label: string; onClear(): void }) {
   const p = usePalette();
   return (
     <SectionHead
       title={title}
+      icon={icon}
       end={
         <Press onPress={onClear} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={styles.clear}>
           <Text style={[styles.clearText, { color: p.mute }]}>Clear</Text>
@@ -127,8 +127,8 @@ export function ClearableHead({ title, label, onClear }: { title: string; label:
   );
 }
 
-export function Row({ icon, title, detail, far, disabled, onPress }: {
-  icon?: ComponentProps<typeof Icon>['name']; title: string; detail: string; /** The distance to it. */ far?: string; disabled?: boolean; onPress(): void;
+export function Row({ title, detail, far, disabled, onPress }: {
+  title: string; detail: string; /** The distance to it. */ far?: string; disabled?: boolean; onPress(): void;
 }) {
   const p = usePalette();
   return (
@@ -140,7 +140,6 @@ export function Row({ icon, title, detail, far, disabled, onPress }: {
       accessibilityState={{ disabled: !!disabled }}
       style={[styles.row, { borderBottomColor: p.line }]}
     >
-      {icon ? <Icon name={icon} size={20} color={p.mute} /> : null}
       <View style={styles.main}>
         <Text style={[styles.title, { color: disabled ? p.mute : p.ink }]} numberOfLines={1}>{title}</Text>
         {detail ? <Text style={[styles.detail, { color: p.mute }]} numberOfLines={1}>{detail}</Text> : null}
@@ -152,7 +151,7 @@ export function Row({ icon, title, detail, far, disabled, onPress }: {
 
 const styles = StyleSheet.create({
   section: { marginBottom: 20 },
-  clear: { minHeight: 40, justifyContent: 'center', paddingLeft: 12 },
+  clear: { minHeight: 44, justifyContent: 'center', paddingLeft: 12 },
   clearText: { fontSize: 15, fontWeight: '600' },
   which: { paddingTop: 20 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 64, paddingHorizontal: 20, paddingVertical: 10, borderBottomWidth: 1 },

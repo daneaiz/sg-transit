@@ -60,7 +60,7 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
 
   const stationName = picked && 'station' in picked ? picked.station : null;
   const stopCode = picked && 'stop' in picked ? picked.stop : null;
-  const style = useMemo(() => osmStyle(mode, NUMBERS_FROM), [mode]);
+  const style = useMemo(() => osmStyle(mode, { stationNamesUntil: NUMBERS_FROM, buildings: true }), [mode]);
   const more = useMemo(() => exploreLook(mode, colors, stationName !== null), [mode, colors, stationName]);
 
   const lit = useMemo(() => litStops(collection), [collection]);
@@ -147,9 +147,11 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
           <Layer id="stop-dot" type="circle" minzoom={STOPS_FROM} style={more.stop} />
         </GeoJSONSource>
         <GeoJSONSource id="station-dots" data={stationData} hitbox={FINGER} onPress={pressed('station')}>
+          <Layer id="station-ring" type="circle" style={look.stationRing} />
           <Layer id="station-dot" type="circle" style={more.station} />
         </GeoJSONSource>
         <GeoJSONSource id="picked-station" data={pickedStation}>
+          <Layer id="picked-ring" type="circle" style={more.pickedRing} />
           <Layer id="picked-station" type="circle" style={more.pickedStation} />
         </GeoJSONSource>
         <GeoJSONSource id="me" data={here}>

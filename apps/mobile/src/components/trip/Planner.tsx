@@ -560,7 +560,7 @@ export function PlaceResults({ query, onPick, say }: { query: string; onPick?(pl
   return (
     <View>
       {places.length > 0 || message ? (
-        <SectionHead title="Places" />
+        <SectionHead title="Places" icon="map-pin" />
       ) : null}
       {message === SEARCHING ? <LoadingLine text={message} style={styles.searching} />
         : message ? <Text style={[styles.message, { color: p.mute }]}>{message}</Text> : null}
@@ -574,7 +574,7 @@ export function PlaceResults({ query, onPick, say }: { query: string; onPick?(pl
         />
       ))}
       {onPick && stopResults.length > 0 ? (
-        <SectionHead title="Bus stops" style={places.length > 0 || message ? styles.heading : undefined} />
+        <SectionHead title="Bus stops" icon="stop sign" style={places.length > 0 || message ? styles.heading : undefined} />
       ) : null}
       {onPick && stopResults.map((s) => (
         <Result

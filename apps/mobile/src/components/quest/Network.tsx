@@ -19,10 +19,23 @@ export function Streets({ look, alone, stopsUntil }: { look: LineLook; alone: bo
   );
 }
 
-export function Stations({ look }: { look: LineLook }) {
+const FADE = { duration: 250, delay: 0 };
+
+/** `plain`: with a single edge, for where a trip is drawn over them. */
+export function Stations({ look, plain }: { look: LineLook; plain?: boolean }) {
+  const shown = plain ? 0 : 1;
   return (
     <GeoJSONSource id="stations" data={ALL_STATIONS}>
-      <Layer id="station" type="circle" style={look.station} />
+      <Layer
+        id="station-ring"
+        type="circle"
+        style={{ ...look.stationRing, circleOpacity: shown, circleStrokeOpacity: shown, circleOpacityTransition: FADE, circleStrokeOpacityTransition: FADE }}
+      />
+      <Layer
+        id="station"
+        type="circle"
+        style={{ ...(plain ? look.plainStation : look.station), circleRadiusTransition: FADE, circleStrokeWidthTransition: FADE }}
+      />
     </GeoJSONSource>
   );
 }

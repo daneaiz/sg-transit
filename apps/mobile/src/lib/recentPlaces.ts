@@ -70,7 +70,6 @@ const CLOSE_KM = 0.1;
 
 export type Offer = {
   key: string;
-  icon: 'map-pin' | 'bookmark';
   name: string;
   detail: string;
   place: PlaceResult;
@@ -88,9 +87,9 @@ export function savedToOffer(places: PlaceResult[], stops: BusStop[], from: Poin
   };
   const all = [
     ...places.filter((pl) => !recent.some((r) => same(r, pl)))
-      .map((pl) => measured({ key: `p:${pl.building}|${pl.address}`, icon: 'map-pin', name: placeName(pl), detail: placeDetail(pl), place: pl })),
+      .map((pl) => measured({ key: `p:${pl.building}|${pl.address}`, name: placeName(pl), detail: placeDetail(pl), place: pl })),
     ...stops.filter((s) => !recent.some((r) => r.lat === s.lat && r.lng === s.lng))
-      .map((s) => measured({ key: `s:${s.code}`, icon: 'bookmark', name: s.name, detail: `Stop ${s.code}, ${s.road}`, place: stopAsPlace(s) })),
+      .map((s) => measured({ key: `s:${s.code}`, name: s.name, detail: `Stop ${s.code}, ${s.road}`, place: stopAsPlace(s) })),
   ];
   return all.sort((a, b) => (b.km ?? 0) - (a.km ?? 0));
 }

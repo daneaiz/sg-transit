@@ -26,7 +26,7 @@ export default function ResultMap({ ridden, top }: ResultMapProps) {
       <Map key={mode} style={styles.fill} mapStyle={style} attribution={false} logo={false} onDidFinishLoadingMap={onFinished}>
         <Camera initialViewState={{ bounds, padding: { top: top + EDGE, right: EDGE, bottom: EDGE, left: EDGE } }} />
         <Streets look={look} alone={ready && !finished} />
-        <Stations look={look} />
+        <Stations look={look} plain />
         <GeoJSONSource id="ridden-glow" data={stops}>
           <Layer id="glow" type="circle" style={look.bigGlow} />
         </GeoJSONSource>

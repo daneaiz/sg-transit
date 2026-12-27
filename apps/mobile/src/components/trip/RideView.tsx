@@ -282,6 +282,7 @@ export function RideView() {
             <TripMap
               plan={trip.plan}
               legIndex={trip.leg}
+              waiting={waitingVehicle(trip)}
               marker={marker}
               bearing={followBearing(leg, km, fix, now)}
               passed={passed}

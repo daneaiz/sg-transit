@@ -47,7 +47,7 @@ export function StopSearch() {
       </View>
       <ScrollView
         style={styles.fill}
-        contentContainerStyle={{ paddingTop: 16, paddingBottom: insets.bottom + 24 }}
+        contentContainerStyle={{ paddingTop: 10, paddingBottom: insets.bottom + 24 }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
@@ -72,22 +72,21 @@ function Known({ from, onPick }: { from: Point | null; onPick(s: BusStop): void 
     <Appear key={recent.length > 0 ? 'recent' : 'saved'}>
       {recent.length > 0 ? (
         <View style={styles.section}>
-          <ClearableHead title="Recent" label="Clear recent stops" onClear={() => void recentStops.clear()} />
+          <ClearableHead title="Recent" icon="clock" label="Clear recent stops" onClear={() => void recentStops.clear()} />
           {recent.map((pl) => {
             const s = stopOf(pl);
-            return s ? <Row key={s.code} icon="clock" title={s.name} detail={`Stop ${s.code}, ${s.road}`} onPress={() => onPick(s)} /> : null;
+            return s ? <Row key={s.code} title={s.name} detail={`Stop ${s.code}, ${s.road}`} onPress={() => onPick(s)} /> : null;
           })}
         </View>
       ) : null}
       {saved.length > 0 ? (
         <View style={styles.section}>
-          <SectionHead title="Saved" />
+          <SectionHead title="Saved" icon="bookmark" />
           {/* A new order fades in, rather than have rows jump. */}
           <Appear key={saved.map(({ stop }) => stop.code).join()} from={0}>
             {saved.map(({ stop: s, km }) => (
               <Row
                 key={s.code}
-                icon="bookmark"
                 title={s.name}
                 detail={`Stop ${s.code}, ${s.road}`}
                 far={km === null ? undefined : formatKm(km)}

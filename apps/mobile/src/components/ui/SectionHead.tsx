@@ -1,14 +1,20 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { usePalette } from '../../hooks/usePalette';
+import { Icon, RouteIcon, StopSignIcon } from './Icons';
 import { Text } from './Text';
 
-/** Names the part of a list below it: a band from edge to edge, so that it is not taken for one of the rows. */
-export function SectionHead({ title, lead, end, style }: {
+const SIZE = 16;
+
+export type HeadIcon = ComponentProps<typeof Icon>['name'] | 'stop sign' | 'route';
+
+/** Names the part of a list below it, with an icon for what is in it, so that its rows need none. */
+export function SectionHead({ title, icon, lead, end, style }: {
   title: string;
-  /** Before the name. */
+  icon?: HeadIcon;
+  /** In place of an icon. */
   lead?: ReactNode;
-  /** At the far end of the band. */
+  /** At the far end of the line. */
   end?: ReactNode;
   /** For the space around it. */
   style?: StyleProp<ViewStyle>;
@@ -16,8 +22,11 @@ export function SectionHead({ title, lead, end, style }: {
   const p = usePalette();
   return (
     <View style={style}>
-      <View style={[styles.band, { backgroundColor: p.panel }]}>
+      <View style={styles.line}>
         {lead}
+        {icon === 'stop sign' ? <StopSignIcon size={SIZE} color={p.ink} />
+          : icon === 'route' ? <RouteIcon size={SIZE} color={p.ink} />
+          : icon ? <Icon name={icon} size={SIZE} color={p.ink} /> : null}
         <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>{title}</Text>
         {end}
       </View>
@@ -26,6 +35,6 @@ export function SectionHead({ title, lead, end, style }: {
 }
 
 const styles = StyleSheet.create({
-  band: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40, paddingHorizontal: 20 },
-  title: { flex: 1, fontSize: 17, lineHeight: 22, fontWeight: '700' },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, paddingHorizontal: 20 },
+  title: { flex: 1, fontSize: 16, lineHeight: 22, fontWeight: '600' },
 });

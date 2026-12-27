@@ -88,7 +88,7 @@ export function StatsPanel({ onSettings }: { /** Opens the settings, from the ge
             ))}
           </View>
 
-          <SectionHead title="Trip log" style={styles.log} />
+          <SectionHead title="Trip log" icon="route" style={styles.log} />
         </View>
       }
       ListEmptyComponent={

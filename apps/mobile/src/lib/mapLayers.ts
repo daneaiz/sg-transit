@@ -10,6 +10,14 @@ const round = { lineCap: 'round', lineJoin: 'round' } as const;
 // Lies on the ground, so it flattens as the map tilts.
 const light = { circleColor: theme.accent, circleBlur: 1, circleOpacity: 0.75, circlePitchAlignment: 'map' } as const;
 
+/** A station up close: a dot with an edge, and around it a ring with a gap between, which tells it from a bus stop. */
+const inner = { circleRadius: byZoom([10.8, 0], [12, 4], [15, 6]), circleStrokeWidth: byZoom([10.8, 0], [12, 1.8], [15, 2]) };
+/** The ring hides under the dot until there is room for both. */
+const outer = {
+  circleColor: '#ffffff', circleRadius: byZoom([10.8, 0], [12, 4], [12.6, 4.4], [13.4, 7.7], [15, 9.7]),
+  circleStrokeWidth: byZoom([12.6, 0], [13.4, 1.7], [15, 2]),
+};
+
 export const lineLook = (m: MapColors) => ({
   /** Our bus lines, straight from stop to stop, until the real streets come in. */
   street: { lineColor: m.road, lineWidth: byZoom([10, 0.7], [12, 2.6], [14, 7]), lineOpacity: byZoom([STREETS_FROM, 1], [STREETS_FULL, 0]), ...round },
@@ -36,12 +44,13 @@ export const lineLook = (m: MapColors) => ({
     circleColor: theme.accent, circleRadius: byZoom([10, 1.7], [12, 3.5], [14, 5.5], [16, 8]),
     circleStrokeColor: theme.accentDeep, circleStrokeWidth: byZoom([12, 0], [14, 1]),
   },
-  station: {
+  /** Under `station` and `litStation`. */
+  stationRing: { ...outer, circleStrokeColor: m.edge },
+  station: { ...inner, circleColor: '#ffffff', circleStrokeColor: m.edge },
+  litStation: { ...inner, circleColor: theme.accent, circleStrokeColor: m.edge },
+  /** Without the ring, for where a trip is drawn over it. */
+  plainStation: {
     circleColor: '#ffffff', circleStrokeColor: m.edge,
-    circleRadius: byZoom([10.8, 0], [12, 4], [15, 8]), circleStrokeWidth: byZoom([10.8, 0], [12, 1.8], [15, 3]),
-  },
-  litStation: {
-    circleColor: theme.accent, circleStrokeColor: m.edge,
     circleRadius: byZoom([10.8, 0], [12, 4], [15, 8]), circleStrokeWidth: byZoom([10.8, 0], [12, 1.8], [15, 3]),
   },
   halo: { circleColor: theme.alert, circleOpacity: 0.25, circleRadius: byZoom([10, 12], [12, 24]) },
@@ -89,14 +98,12 @@ export function exploreLook(mode: MapMode, m: MapColors, faded: boolean) {
       circleColor: lit, circleStrokeColor: m.edge,
       circleRadius: byZoom([STOPS_FROM, 0], [15, 5], [16, 7]), circleStrokeWidth: byZoom([STOPS_FROM, 0], [15, 2.2], [16, 3]), ...dimmed,
     },
-    station: {
-      circleColor: lit, circleStrokeColor: m.edge,
-      circleRadius: byZoom([10.8, 0], [12, 4], [15, 8]), circleStrokeWidth: byZoom([10.8, 0], [12, 1.8], [15, 3]),
-    },
+    station: { ...inner, circleColor: lit, circleStrokeColor: m.edge },
     /** In the yellow of its exits. */
-    pickedStation: { circleColor: theme.accent, circleRadius: 10, circleStrokeColor: m.edge, circleStrokeWidth: 3 },
-    /** Its tip is on the stop, which shows below it. */
-    pin: { iconImage: `pin-${mode}`, iconAnchor: 'bottom' as const, iconOffset: [0, 4] as [number, number], iconAllowOverlap: true, iconIgnorePlacement: true },
+    pickedRing: { circleColor: '#ffffff', circleRadius: 11.4, circleStrokeColor: m.edge, circleStrokeWidth: 2.2 },
+    pickedStation: { circleColor: theme.accent, circleRadius: 7.4, circleStrokeColor: m.edge, circleStrokeWidth: 2.3 },
+    /** Its stem ends in the middle of the stop, which shows around it. */
+    pin: { iconImage: `pin-${mode}`, iconAnchor: 'bottom' as const, iconOffset: [0, 3] as [number, number], iconAllowOverlap: true, iconIgnorePlacement: true },
     exit: {
       ...badge(11), iconImage: `exit-${mode}`, textColor: mode === 'dark' ? '#0f1928' : '#ffffff',
       iconOpacity: strength, textOpacity: strength, iconOpacityTransition: FADE, textOpacityTransition: FADE,

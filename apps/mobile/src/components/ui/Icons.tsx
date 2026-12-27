@@ -30,7 +30,8 @@ export function BusIcon({ size = 22, color }: Drawn) {
 /** A bus stop's sign: a pole with a small board on it. */
 export function StopSignIcon({ size = 22, color }: Drawn) {
   const u = size / 24;
-  const w = Math.max(2, 2 * u);
+  // Thinner when small, like the icons of the set.
+  const w = size > 16 ? Math.max(2, 2 * u) : 2 * u;
   const bar = { position: 'absolute' as const, height: w, borderRadius: w / 2, backgroundColor: color };
   return (
     <View style={{ width: size, height: size }}>

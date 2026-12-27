@@ -50,7 +50,7 @@ export function SavedTrips({ onPlan, say }: { onPlan(going?: Going): void; say(t
     <>
       <GlideList
         items={rows}
-        render={(r) => ('heading' in r ? <Heading text={r.heading} />
+        render={(r) => ('heading' in r ? <Heading text={r.heading} icon="calendar" />
           : <Trip trip={r.trip} when={r.when} collection={collection} onOpen={() => onPlan(r.trip)} onRemove={() => void remove(r.trip)} />)}
       />
       {items.length === 0 ? (

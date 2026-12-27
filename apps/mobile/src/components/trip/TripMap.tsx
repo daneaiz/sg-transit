@@ -23,6 +23,8 @@ export type TripMapLabel = { key: string; name: string; at: Point };
 export type TripMapProps = {
   plan: TripPlan;
   legIndex: number;
+  /** For a bus or train, so not under way. */
+  waiting: boolean;
   /** Where the rider is now. */
   marker: Point;
   /** Follow mode's rotation, degrees from north. */
@@ -62,7 +64,7 @@ export default function TripMap(props: TripMapProps) {
   return <Route key={map.mode} {...props} map={map} />;
 }
 
-function Route({ plan, legIndex, marker, bearing, passed, lit, labels, note, km, foot, map }: TripMapProps & { map: ReturnType<typeof useMapLook> }) {
+function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, note, km, foot, map }: TripMapProps & { map: ReturnType<typeof useMapLook> }) {
   const p = usePalette();
   const { look, colors } = map;
   const camera = useRef<CameraRef>(null);
@@ -134,7 +136,7 @@ function Route({ plan, legIndex, marker, bearing, passed, lit, labels, note, km,
         }}
       >
         <Camera ref={camera} initialViewState={{ bounds }} />
-        <Stations look={look} />
+        <Stations look={look} plain={!waiting} />
         <GeoJSONSource id="trip-glow" data={glow}>
           <Layer id="glow" type="circle" style={look.glow} />
         </GeoJSONSource>
