@@ -3,9 +3,10 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  mergeServices, ridePlan, rideReward, seenKey, stopServices, stopsBefore, type TripPlan,
+  findStop, mergeServices, ridePlan, rideReward, seenKey, stopServices, stops, stopsBefore, type TripPlan,
 } from '@transport/shared';
 import { BusTimes } from '../../../components/BusTimes';
+import { SpotMap, SpotPicture } from '../../../components/SpotPicture';
 import { StopTimeline } from '../../../components/trip/StopTimeline';
 import { Toast } from '../../../components/trip/Toast';
 import { BackLink, Button } from '../../../components/ui/Button';
@@ -48,6 +49,7 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
   const [failed, setFailed] = useState(false);
   const leg = plan.legs[0];
   const from = leg.stops[0];
+  const spot = findStop(stops, from.code);
 
   const { toast, say, clear } = useToast();
   const bus: SavedBus = { service: leg.service, end: leg.stops[leg.stops.length - 1].code, stop: from.code };
@@ -77,8 +79,13 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
 
   return (
     <View style={[styles.flex, { backgroundColor: p.bg }]}>
+      {SpotMap && spot ? (
+        <View>
+          <SpotPicture stop={spot} />
+          <BackLink over label="Back" onPress={goBack} />
+        </View>
+      ) : <View style={styles.side}><BackLink label="Back" onPress={goBack} /></View>}
       <View style={styles.side}>
-        <BackLink label="Back" onPress={goBack} />
         <View style={styles.plate}>
           <Plate size="large" label={leg.service} />
           <SaveButton name={`bus ${leg.service}`} on={saved} onPress={() => void save()} />
@@ -123,7 +130,7 @@ function NextBuses({ stop, service, destination }: { stop: string; service: stri
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   side: { paddingHorizontal: 20 },
-  plate: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 10 },
+  plate: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 10 },
   title: { fontSize: 25, lineHeight: 30, fontWeight: '700' },
   from: { marginTop: 2, fontSize: 17 },
   times: { ...toEdges, flexDirection: 'row', alignItems: 'center', minHeight: 74, marginTop: 14, paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1 },
