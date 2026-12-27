@@ -79,7 +79,7 @@ export function StopRows({ stops, color, riding = false, earning = true, guess =
             </View>
             <Text
               accessibilityLabel={gone ? `${s.name}, before your stop` : undefined}
-              style={[styles.name, { color: s.passed ? p.mute : p.ink, fontWeight: s.current ? '700' : '500' }]}
+              style={[styles.name, { color: s.passed ? p.mute : p.ink, fontWeight: s.current ? '700' : '500' }, gone && styles.gone]}
               numberOfLines={1}
             >
               {s.name}
@@ -126,6 +126,7 @@ const styles = StyleSheet.create({
     position: 'absolute', left: EDGE, top: EDGE, width: DOT - EDGE * 2, height: DOT - EDGE * 2, borderRadius: DOT / 2 - EDGE,
   },
   name: { flex: 1, fontSize: 17 },
+  gone: { opacity: 0.65 },
   lit: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   label: { fontSize: 15, fontWeight: '500', fontVariant: ['tabular-nums'] },
 });
