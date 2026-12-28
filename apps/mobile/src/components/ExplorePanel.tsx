@@ -14,6 +14,7 @@ import { NearbyStops } from './StopSections';
 import { StopsOnMap } from './StopsOnMap';
 import { Appear } from './ui/Appear';
 import { Icon } from './ui/Icons';
+import { PanelTop } from './ui/PanelTop';
 import { Press } from './ui/Press';
 import { Text } from './ui/Text';
 
@@ -35,11 +36,10 @@ export function ExplorePanel({ onSample }: { /** Starts the sample trip. */ onSa
   const other: StopsView = view === 'map' ? 'nearby' : 'map';
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      <View style={[styles.top, { borderBottomColor: p.line }]}>
-        <View style={styles.fill}>
-          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Explore</Text>
-          <Appear key={place} from={0}><Text style={[styles.place, { color: p.mute }]} numberOfLines={1}>{place}</Text></Appear>
-        </View>
+      <PanelTop
+        title="Explore"
+        under={<Appear key={place} from={0}><Text style={[styles.place, { color: p.mute }]} numberOfLines={1}>{place}</Text></Appear>}
+      >
         <Press
           onPress={() => router.push('/find-stop')}
           accessibilityRole="button"
@@ -57,7 +57,7 @@ export function ExplorePanel({ onSample }: { /** Starts the sample trip. */ onSa
         >
           <Appear key={other} from={0}><Icon name={other === 'map' ? 'map' : 'list'} size={21} color={p.ink} /></Appear>
         </Press>
-      </View>
+      </PanelTop>
       {/* Only the chosen view is mounted, so the other stops polling. */}
       <Appear key={view} from={0} style={styles.fill}>
         {view === 'map' ? (
@@ -84,8 +84,6 @@ export function ExplorePanel({ onSample }: { /** Starts the sample trip. */ onSa
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: 1 },
-  title: { fontSize: 32, lineHeight: 38, fontWeight: '700' },
   place: { fontSize: 16, lineHeight: 21 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   alert: { marginHorizontal: 20, marginTop: 10 },

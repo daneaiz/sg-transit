@@ -11,6 +11,7 @@ import { EmojiPicker } from './EmojiPicker';
 import { Emoji } from './ui/Emoji';
 import { Icon } from './ui/Icons';
 import { LoadingNote } from './ui/Loading';
+import { PanelTop } from './ui/PanelTop';
 import { Press } from './ui/Press';
 import { SectionHead } from './ui/SectionHead';
 import { LevelBar } from './ui/Progress';
@@ -24,9 +25,6 @@ export function StatsPanel({ onSettings }: { /** Opens the settings, from the ge
   const emoji = useEmoji();
   const [picking, setPicking] = useState(false);
   const donePicking = useCallback(() => setPicking(false), []);
-  // Zeros before the saved collection has loaded would look like it was lost.
-  if (!ready) return <LoadingNote text="Loading your stats" />;
-
   const { level, into, toNext } = levelOf(c.points);
   const stats = [
     { label: 'travelled', value: `${c.km > 0 ? c.km.toFixed(1) : 0} km` },
@@ -35,69 +33,71 @@ export function StatsPanel({ onSettings }: { /** Opens the settings, from the ge
   ];
 
   return (
-    <FlatList
-      // The gear is taller than the title, and the list would cut its top off.
-      style={styles.list}
-      data={c.trips}
-      keyExtractor={(t, i) => `${t.at}-${i}`}
-      renderItem={({ item, index }) => <TripRow trip={item} first={index === 0} />}
-      contentContainerStyle={{ paddingTop: OVER, paddingHorizontal: 20, paddingBottom: 24 + insets.bottom }}
-      ListHeaderComponent={
-        <View>
-          <View style={styles.top}>
-            <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Me</Text>
-            <Press
-              onPress={onSettings}
-              accessibilityRole="button"
-              accessibilityLabel="Settings"
-              style={[styles.gear, { backgroundColor: p.panel }]}
-            >
-              <Icon name="settings" size={21} color={p.ink} />
-            </Press>
-          </View>
-          <View style={styles.profile}>
-            <Press sinks onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel="Change your emoji">
-              <Emoji emoji={emoji} size={76} ground={p.panel} />
-              <View style={[styles.edit, { borderColor: p.bg, backgroundColor: p.button }]}>
-                <Icon name="edit-2" size={12} color={p.onButton} />
+    <View style={styles.fill}>
+      <PanelTop title="Me">
+        <Press
+          onPress={onSettings}
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          style={[styles.gear, { backgroundColor: p.panel }]}
+        >
+          <Icon name="settings" size={21} color={p.ink} />
+        </Press>
+      </PanelTop>
+      {/* Zeros before the saved collection has loaded would look like it was lost. */}
+      {ready ? (
+        <FlatList
+          data={c.trips}
+          keyExtractor={(t, i) => `${t.at}-${i}`}
+          renderItem={({ item, index }) => <TripRow trip={item} first={index === 0} />}
+          contentContainerStyle={{ paddingTop: 20, paddingHorizontal: 20, paddingBottom: 24 + insets.bottom }}
+          ListHeaderComponent={
+            <View>
+              <View style={styles.profile}>
+                <Press sinks onPress={() => setPicking(true)} accessibilityRole="button" accessibilityLabel="Change your emoji">
+                  <Emoji emoji={emoji} size={76} ground={p.panel} />
+                  <View style={[styles.edit, { borderColor: p.bg, backgroundColor: p.button }]}>
+                    <Icon name="edit-2" size={12} color={p.onButton} />
+                  </View>
+                </Press>
+                <View style={styles.levelSide}>
+                  <View style={styles.levelRow}>
+                    <Text accessibilityRole="header" style={[styles.level, { color: p.ink }]}>Level {level}</Text>
+                    <Text style={[styles.xp, { color: p.ink }]}>{c.points.toLocaleString('en-SG')} XP</Text>
+                  </View>
+                  <View
+                    accessibilityRole="progressbar"
+                    accessibilityValue={{ min: 0, max: LEVEL_SIZE, now: into }}
+                    style={styles.bar}
+                  >
+                    <LevelBar share={into / LEVEL_SIZE} color={p.ink} track={p.line} />
+                  </View>
+                  <Text style={[styles.soft, { color: p.mute }]}>{toNext} XP to Level {level + 1}</Text>
+                </View>
               </View>
-            </Press>
-            <View style={styles.levelSide}>
-              <View style={styles.levelRow}>
-                <Text accessibilityRole="header" style={[styles.level, { color: p.ink }]}>Level {level}</Text>
-                <Text style={[styles.xp, { color: p.ink }]}>{c.points.toLocaleString('en-SG')} XP</Text>
+
+              <View style={styles.stats}>
+                {stats.map((s) => (
+                  <View key={s.label} accessible>
+                    <Text style={[styles.statValue, { color: p.ink }]}>{s.value}</Text>
+                    <Text style={[styles.soft, { color: p.mute }]}>{s.label}</Text>
+                  </View>
+                ))}
               </View>
-              <View
-                accessibilityRole="progressbar"
-                accessibilityValue={{ min: 0, max: LEVEL_SIZE, now: into }}
-                style={styles.bar}
-              >
-                <LevelBar share={into / LEVEL_SIZE} color={p.ink} track={p.line} />
-              </View>
-              <Text style={[styles.soft, { color: p.mute }]}>{toNext} XP to Level {level + 1}</Text>
+
+              <SectionHead title="Trip log" icon="route" style={styles.log} />
             </View>
-          </View>
-          {picking ? <EmojiPicker onClose={donePicking} /> : null}
-
-          <View style={styles.stats}>
-            {stats.map((s) => (
-              <View key={s.label} accessible>
-                <Text style={[styles.statValue, { color: p.ink }]}>{s.value}</Text>
-                <Text style={[styles.soft, { color: p.mute }]}>{s.label}</Text>
-              </View>
-            ))}
-          </View>
-
-          <SectionHead title="Trip log" icon="route" style={styles.log} />
-        </View>
-      }
-      ListEmptyComponent={
-        <Text style={[styles.empty, { color: p.mute }]}>No trips yet. The bus is waiting 🚌 Finished trips show here, kept on this phone only.</Text>
-      }
-      ListFooterComponent={
-        c.trips.length > 0 ? <Text style={[styles.footer, { color: p.mute }]}>Kept on this phone only.</Text> : undefined
-      }
-    />
+          }
+          ListEmptyComponent={
+            <Text style={[styles.empty, { color: p.mute }]}>No trips yet. The bus is waiting 🚌 Finished trips show here, kept on this phone only.</Text>
+          }
+          ListFooterComponent={
+            c.trips.length > 0 ? <Text style={[styles.footer, { color: p.mute }]}>Kept on this phone only.</Text> : undefined
+          }
+        />
+      ) : <LoadingNote text="Loading your stats" />}
+      {picking ? <EmojiPicker onClose={donePicking} /> : null}
+    </View>
   );
 }
 
@@ -117,14 +117,10 @@ function TripRow({ trip, first }: { trip: TripLogEntry; first: boolean }) {
   );
 }
 
-/** How far the gear reaches above the title. */
-const OVER = 3;
-
 const styles = StyleSheet.create({
-  list: { marginTop: -OVER },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-  title: { fontSize: 32, lineHeight: 38, fontWeight: '700' },
-  gear: { width: 44, height: 44, marginVertical: -OVER, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  fill: { flex: 1 },
+  // Taller than the title, which is to be as high up as on the other tabs.
+  gear: { width: 44, height: 44, marginVertical: -3, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   edit: {
     position: 'absolute', right: -4, bottom: -2, width: 28, height: 28, alignItems: 'center', justifyContent: 'center',

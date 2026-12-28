@@ -6,6 +6,7 @@ import { useQuest } from '../hooks/useQuest';
 import { stickerCount, type EarnedSticker } from '../lib/badges';
 import { BadgeDrawer, BadgeGrid } from './trip/BadgeGrid';
 import { LoadingNote } from './ui/Loading';
+import { PanelTop } from './ui/PanelTop';
 import { Text } from './ui/Text';
 
 /** How far down the screen a row must be before it is scrolled up to, and where it is scrolled to. */
@@ -28,35 +29,36 @@ export function BadgesPanel({ landing }: { /** Stickers just out of the pack, to
     const y = Math.min(k.row - ROW_AT, k.content - k.view);
     if (y > 0) page.current?.scrollTo({ y, animated: false });
   };
-  // Empty outlines before the saved collection has loaded would look like it was lost.
-  if (!ready) return <LoadingNote text="Loading your stickers" />;
-
-  const { held, all } = stickerCount(c);
+  const count = ready ? stickerCount(c) : null;
   return (
-    <ScrollView
-      ref={page}
-      onLayout={(e) => place({ view: e.nativeEvent.layout.height })}
-      onContentSizeChange={(_, content) => place({ content })}
-      contentContainerStyle={styles.page}
-    >
-      <View style={styles.top}>
-        <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Stickers</Text>
-        <Text style={[styles.count, { color: p.mute }]}>
-          <Text style={{ color: p.ink, fontWeight: '700' }}>{held}</Text> of {all} collected
-        </Text>
-      </View>
-      <BadgeGrid collection={c} onOpen={setOpen} landing={landing} onPlaced={(row) => place({ row })} />
+    <View style={styles.fill}>
+      <PanelTop title="Stickers">
+        {count ? (
+          <Text style={[styles.count, { color: p.mute }]}>
+            <Text style={{ color: p.ink, fontWeight: '700' }}>{count.held}</Text> of {count.all} collected
+          </Text>
+        ) : null}
+      </PanelTop>
+      {/* Empty outlines before the saved collection has loaded would look like it was lost. */}
+      {ready ? (
+        <ScrollView
+          ref={page}
+          onLayout={(e) => place({ view: e.nativeEvent.layout.height })}
+          onContentSizeChange={(_, content) => place({ content })}
+          contentContainerStyle={styles.page}
+        >
+          <BadgeGrid collection={c} onOpen={setOpen} landing={landing} onPlaced={(row) => place({ row })} />
+        </ScrollView>
+      ) : <LoadingNote text="Loading your stickers" />}
       {open ? <BadgeDrawer badge={open} collection={c} onClose={close} /> : null}
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 20, paddingBottom: 28 },
-  top: {
-    marginBottom: 20, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between',
-    columnGap: 12,
-  },
-  title: { fontSize: 32, lineHeight: 38, fontWeight: '700' },
-  count: { fontSize: 17 },
+  fill: { flex: 1 },
+  // Room above for the glow of a sticker landing in the first row.
+  page: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 28 },
+  // On the same line as the title's larger letters.
+  count: { top: 5, fontSize: 17, lineHeight: 21 },
 });
