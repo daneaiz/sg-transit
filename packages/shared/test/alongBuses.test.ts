@@ -43,9 +43,16 @@ describe("placesAlong", () => {
   });
   it("puts the bus with the least walking first, then the quickest", () => {
     // Ang Mo Kio Int.
-    const { minutes, buses } = placesAlong("54009").find((p) => p.name === "Broadway Plaza")!;
+    const { buses } = placesAlong("54009").find((p) => p.name === "Broadway Plaza")!;
     expect(buses.map((b) => b.service)).toEqual(["138M", "86", "138", "265"]);
-    expect(minutes).toBe(buses[3].minutes);
+  });
+  it("gives the time of the quickest way there, with the walk", () => {
+    // MacPherson Stn Exit C: some buses ride a minute less than 28 but leave 300 m to walk.
+    const { minutes, buses } = placesAlong("70251").find((p) => p.name === "Bartley")!;
+    expect(buses[0]).toMatchObject({ service: "28", minutes: 10 });
+    expect(Math.min(...buses.map((b) => b.minutes))).toBe(9);
+    expect(minutes).toBe(11);
+    for (const p of along) expect(p.minutes).toBeGreaterThanOrEqual(Math.min(...p.buses.map((b) => b.minutes)));
   });
   it("leaves out what is there already", () => expect(along.some((p) => p.name === "MacPherson")).toBe(false));
   it("lists a place once", () => {

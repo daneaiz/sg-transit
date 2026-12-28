@@ -87,7 +87,7 @@ function Places({ stop, kind, places, foot, up, onUp, onPulled }: {
       extraData={open}
       keyExtractor={(place) => place.name}
       contentContainerStyle={{ paddingBottom: foot }}
-      ListHeaderComponent={<Text style={[styles.about, { color: p.mute }]}>Rough ride times. Waiting not included.</Text>}
+      ListHeaderComponent={<Text style={[styles.about, { color: p.mute }]}>Rough times with the walk, not the wait.</Text>}
       scrollEnabled={up}
       // Pulled down from the top of the list: put away.
       onScrollEndDrag={(e) => onPulled(e.nativeEvent.contentOffset.y)}
@@ -122,7 +122,7 @@ function PlaceRow({ stop, place, open, onToggle }: { stop: string; place: PlaceA
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${name}${codes.length > 0 ? ' station' : ''}, about ${minutes} min by bus ${buses.map((b) => b.service).join(', ')}`}
+        accessibilityLabel={`${name}${codes.length > 0 ? ' station' : ''}, about ${minutes} min with the walk, by bus ${buses.map((b) => b.service).join(', ')}`}
         style={styles.row}
       >
         <View style={styles.line}>
