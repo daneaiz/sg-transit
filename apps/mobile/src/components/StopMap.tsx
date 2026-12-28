@@ -22,6 +22,7 @@ import { MapButton, MapButtons } from './ui/MapButton';
 import { MeMark } from './MeMark';
 import { MapCredit } from './ui/MapCredit';
 import { MapVeil } from './ui/MapVeil';
+import { NorthButton, type NorthRef } from './ui/NorthButton';
 
 /** A stop, by its code, or a station, by its name. */
 export type Picked = { stop: string } | { station: string } | null;
@@ -56,6 +57,7 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
   const { mode, colors, look } = map;
   const { collection } = useQuest();
   const camera = useRef<CameraRef>(null);
+  const north = useRef<NorthRef>(null);
   const { ready, finished, onFinished } = useMapLoaded();
   const [locating, setLocating] = useState(false);
   const lastPress = useRef(0);
@@ -127,6 +129,7 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
         onRegionWillChange={(e) => {
           if (e.nativeEvent.userInteraction) settled.current = true;
         }}
+        onRegionIsChanging={(e) => north.current?.see(e)} onRegionDidChange={(e) => north.current?.see(e)}
         onPress={() => {
           // A tap on a stop can also reach the map; don't let it clear what was just picked.
           if (Date.now() - lastPress.current > 300) onPick(null);
@@ -172,12 +175,13 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
       </Map>
 
       <MapVeil ready={ready} colors={colors} />
-      <View style={styles.controls}>
+      <View pointerEvents="box-none" style={styles.controls}>
         <MapButtons palette={p}>
           <MapButton label={off ? 'Near me. Location is off' : 'Near me'} faint={off} onPress={() => void near()}>
             {locating ? <ActivityIndicator color={p.ink} /> : <Icon name="crosshair" color={p.ink} />}
           </MapButton>
         </MapButtons>
+        <NorthButton ref={north} camera={camera} style={styles.north} />
       </View>
       <MapCredit bottom={foot + 6} />
     </View>
@@ -187,4 +191,5 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   controls: { position: 'absolute', top: 16, right: 16 },
+  north: { marginTop: 10 },
 });

@@ -8,6 +8,7 @@ import { ISLAND, islandPadding, pointsGeoJSON, stopsGeoJSON } from '../../lib/ma
 import { useMapLoaded } from '../../hooks/useMapLoaded';
 import { useMapLook } from '../../hooks/useMapLook';
 import { MapVeil } from '../ui/MapVeil';
+import type { NorthRef } from '../ui/NorthButton';
 import type { LocationState } from '../../lib/tripLocation';
 import { MapControls } from './MapControls';
 import { Stations, Streets } from './Network';
@@ -46,6 +47,7 @@ export default function QuestMap(props: QuestMapProps) {
 function Board({ lit, stations, me, lastPlace, top, location, onLocate, map }: QuestMapProps & { map: ReturnType<typeof useMapLook> }) {
   const { look, colors } = map;
   const camera = useRef<CameraRef>(null);
+  const north = useRef<NorthRef>(null);
   const collected = useMemo(() => stopsGeoJSON(stops.filter((s) => lit.has(s.code))), [lit]);
   const trains = useMemo(() => pointsGeoJSON(stations), [stations]);
 
@@ -99,6 +101,7 @@ function Board({ lit, stations, me, lastPlace, top, location, onLocate, map }: Q
           onRegionWillChange={(e) => {
             if (e.nativeEvent.userInteraction) view.current = 'free';
           }}
+          onRegionIsChanging={(e) => north.current?.see(e)} onRegionDidChange={(e) => north.current?.see(e)}
         >
           <Camera
             ref={camera}
@@ -124,7 +127,7 @@ function Board({ lit, stations, me, lastPlace, top, location, onLocate, map }: Q
         </Map>
       ) : null}
       <MapVeil ready={ready} colors={colors} top={top} />
-      <MapControls me={me} location={location} onLocate={onLocate} onNear={nearMe} onIsland={wholeIsland} />
+      <MapControls camera={camera} north={north} me={me} location={location} onLocate={onLocate} onNear={nearMe} onIsland={wholeIsland} />
     </View>
   );
 }

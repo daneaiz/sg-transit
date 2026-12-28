@@ -20,6 +20,7 @@ import { Streets } from './quest/Network';
 import { MapCredit } from './ui/MapCredit';
 import { MapRuler, type MapRulerRef } from './ui/MapRuler';
 import { MapVeil } from './ui/MapVeil';
+import { NorthButton, type NorthRef } from './ui/NorthButton';
 
 export type SpotMapProps = {
   stop: BusStop;
@@ -36,7 +37,7 @@ export type SpotMapProps = {
   height: number;
   /** Covered by the clock and the way back, in points. */
   top?: number;
-  /** Can be moved around, and has a ruler. Otherwise it is a picture. */
+  /** Can be moved around, and has a ruler and a way back to north up, which leaves room above it for one button. Otherwise it is a picture. */
   moves?: boolean;
   /** Change this value to see the stop and the rider again, after moving around. */
   reset?: number;
@@ -68,9 +69,11 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
   );
   const [start] = useState(view);
   const ruler = useRef<MapRulerRef>(null);
+  const north = useRef<NorthRef>(null);
   const measure = moves ? (e: NativeSyntheticEvent<ViewStateChangeEvent>) => {
     const { zoom, center } = e.nativeEvent;
     ruler.current?.see({ zoom, lat: center[1] });
+    north.current?.see(e);
   } : undefined;
 
   // Takes in the rider and the bus once they are found, and follows as they move, unless the rider is looking around.
@@ -116,9 +119,13 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
       </Map>
       <MapVeil ready={ready} colors={colors} top={top} />
       <MapCredit />
+      {moves ? <NorthButton ref={north} camera={camera} style={styles.north} /> : null}
       {moves ? <MapRuler ref={ruler} start={{ zoom: start.zoom, lat: start.center[1] }} /> : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  north: { position: 'absolute', top: 70, right: 16 },
+});

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import type { CameraRef } from '@maplibre/maplibre-react-native';
+import { useEffect, useRef, useState, type Ref, type RefObject } from 'react';
 import { ActivityIndicator, Animated, StyleSheet, View } from 'react-native';
 import { theme, type Point } from '@transport/shared';
 import { openSettings } from '../../lib/openSettings';
@@ -9,12 +10,16 @@ import { Reveal } from '../ui/Appear';
 import { Icon } from '../ui/Icons';
 import { MapButton, MapButtons } from '../ui/MapButton';
 import { MapCredit } from '../ui/MapCredit';
+import { NorthButton, type NorthRef } from '../ui/NorthButton';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 
 const NOTE_MS = 5000;
 
 type Props = {
+  camera: RefObject<CameraRef | null>;
+  /** Told of each move of the map. */
+  north: Ref<NorthRef>;
   me: Point | null;
   location: LocationState;
   /** Looks for the phone, asking for permission if need be. */
@@ -24,7 +29,7 @@ type Props = {
 };
 
 /** The map's buttons. With location off, "Near me" is greyed, and a bar below says how to turn it on. */
-export function MapControls({ me, location, onLocate, onNear, onIsland }: Props) {
+export function MapControls({ camera, north, me, location, onLocate, onNear, onIsland }: Props) {
   const p = usePalette();
   const [finding, setFinding] = useState(false);
   const [lost, setLost] = useState(false);
@@ -69,6 +74,7 @@ export function MapControls({ me, location, onLocate, onNear, onIsland }: Props)
       <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { transform: [{ translateY }] }]}>
       <MapCredit bottom={SHEET + 6} />
       <View pointerEvents="box-none" style={styles.controls}>
+        <NorthButton ref={north} camera={camera} style={styles.north} />
         <MapButtons palette={p}>
           <MapButton label={off ? 'Near me. Location is off' : 'Near me'} faint={off} onPress={() => void near()}>
             {finding ? <ActivityIndicator color={p.ink} /> : <Icon name="crosshair" color={p.ink} />}
@@ -105,6 +111,7 @@ const BAR = 48;
 const l = theme.light;
 const styles = StyleSheet.create({
   controls: { position: 'absolute', right: 16, bottom: SHEET + 12 },
+  north: { marginBottom: 10 },
   barPlace: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   // Edge to edge, and on behind the sheet's rounded top.
   bar: {
