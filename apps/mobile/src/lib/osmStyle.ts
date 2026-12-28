@@ -12,11 +12,11 @@ export const mapColors = (mode: MapMode): MapColors => (mode === 'dark' ? theme.
 const GROUND = {
   light: {
     sea: '#c4d7e2', grass: '#d5e3d8', park: '#cbdccf', building: '#d9e1e6', buildingEdge: '#ccd6dc', roadEdge: '#cdd8de',
-    path: '#f6f8f9', rail: '#b4c1ca', halo: '#eef2f4', seaName: '#5b7f95', landmark: '#2f4260',
+    path: '#f6f8f9', rail: '#b4c1ca', halo: '#eef2f4', seaName: '#5b7f95', landmark: '#2f4260', quiet: '#8494a3',
   },
   dark: {
     sea: '#0a121d', grass: '#172c30', park: '#162a2c', building: '#1b2a3e', buildingEdge: '#24364d', roadEdge: '#0f1928',
-    path: '#26384e', rail: '#40546c', halo: '#0f1928', seaName: '#5f7f97', landmark: '#c6d2dc',
+    path: '#26384e', rail: '#40546c', halo: '#0f1928', seaName: '#5f7f97', landmark: '#c6d2dc', quiet: '#6d8095',
   },
 };
 
@@ -51,11 +51,14 @@ type Options = {
   stationNamesUntil?: number;
   /** Names malls, schools and the like. */
   buildings?: boolean;
+  /** Dims the names of areas, stations and roads, for a map whose own route and stops should stand out. */
+  quiet?: boolean;
 };
 
-export function osmStyle(mode: MapMode, { stationNamesUntil = 24, buildings = false }: Options = {}): StyleSpecification {
+export function osmStyle(mode: MapMode, { stationNamesUntil = 24, buildings = false, quiet = false }: Options = {}): StyleSpecification {
   const m = mapColors(mode);
   const g = GROUND[mode];
+  const names = quiet ? g.quiet : m.ink;
   const osm = { source: 'osm' } as const;
   const roadLines = (edge: boolean) => ROADS.map((r): Layer => ({
     id: `road-${r.id}${edge ? '-edge' : ''}`,
@@ -129,7 +132,7 @@ export function osmStyle(mode: MapMode, { stationNamesUntil = 24, buildings = fa
           'symbol-placement': 'line', 'symbol-spacing': 320, 'text-field': NAME, 'text-font': ['Noto Sans Regular'],
           'text-size': byZoom(14, 11, 17, 14),
         },
-        paint: { 'text-color': m.walk, 'text-halo-color': g.halo, 'text-halo-width': 1.4 },
+        paint: { 'text-color': quiet ? g.quiet : m.walk, 'text-halo-color': g.halo, 'text-halo-width': 1.4 },
       },
       ...(buildings ? [
         landmarks('more-landmarks', MORE_FROM, ['any', oneOf('place_of_worship'), kind(...MORE_LANDMARKS)]),
@@ -144,7 +147,7 @@ export function osmStyle(mode: MapMode, { stationNamesUntil = 24, buildings = fa
         id: 'place', type: 'symbol', ...osm, 'source-layer': 'place', minzoom: 13, maxzoom: 16,
         filter: oneOf('town', 'village', 'suburb', 'quarter', 'neighbourhood'),
         layout: { 'text-field': NAME, 'text-font': ['Noto Sans Bold'], 'text-size': byZoom(13, 12, 15, 14), 'text-max-width': 7 },
-        paint: { 'text-color': m.ink, 'text-halo-color': g.halo, 'text-halo-width': 1.6 },
+        paint: { 'text-color': names, 'text-halo-color': g.halo, 'text-halo-width': 1.6 },
       },
       {
         id: 'station-name', type: 'symbol', source: 'station-names', minzoom: 13, maxzoom: stationNamesUntil,
@@ -152,7 +155,7 @@ export function osmStyle(mode: MapMode, { stationNamesUntil = 24, buildings = fa
           'text-field': ['to-string', ['get', 'name']], 'text-font': ['Noto Sans Bold'], 'text-size': 13,
           'text-anchor': 'bottom', 'text-offset': [0, -1],
         },
-        paint: { 'text-color': m.ink, 'text-halo-color': g.halo, 'text-halo-width': 1.8 },
+        paint: { 'text-color': names, 'text-halo-color': g.halo, 'text-halo-width': 1.8 },
       },
     ],
   };

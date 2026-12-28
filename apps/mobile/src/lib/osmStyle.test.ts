@@ -13,6 +13,14 @@ describe.each(['light', 'dark'] as const)('osmStyle, %s', (mode) => {
     expect(landmarks(named)).toHaveLength(2);
     expect(validateStyleMin(named)).toEqual([]);
   });
+  it('dims the names of areas and stations only where asked to', () => {
+    const colours = (s: ReturnType<typeof osmStyle>) => ['place', 'station-name'].map((id) => (s.layers.find((l) => l.id === id)!.paint as any)['text-color']);
+    const ink = mapColors(mode).ink;
+    expect(colours(style)).toEqual([ink, ink]);
+    const quiet = osmStyle(mode, { quiet: true });
+    expect(colours(quiet)).not.toContain(ink);
+    expect(validateStyleMin(quiet)).toEqual([]);
+  });
   it('lies on the ground the screens draw behind it', () => {
     expect(style.layers[0]).toMatchObject({ type: 'background', paint: { 'background-color': mapColors(mode).ground } });
   });

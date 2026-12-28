@@ -64,7 +64,7 @@ const JUMP_KM = { bus: 1, walk: 1, mrt: 8 };
  * Loaded only outside Expo Go, which has no MapLibre native code.
  */
 export default function TripMap(props: TripMapProps) {
-  const map = useMapLook();
+  const map = useMapLook(true);
   return <Route key={map.mode} {...props} map={map} />;
 }
 
