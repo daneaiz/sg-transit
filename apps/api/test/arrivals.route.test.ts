@@ -30,7 +30,7 @@ describe("GET /api/lta/arrivals", () => {
     vi.stubGlobal("fetch", f);
     const ok = await GET(req("?stop=01012"));
     expect(ok.status).toBe(200);
-    expect(ok.headers.get("cache-control")).toBe("public, s-maxage=8");
+    expect(ok.headers.get("cache-control")).toBe("public, s-maxage=4");
     const body = await ok.json();
     expect(body.stop).toBe("01012");
     const [url, init] = f.mock.calls[0];

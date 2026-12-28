@@ -34,7 +34,7 @@ export function useBusMove(line: TripLeg | null, at: Point, km: number | null, e
     before.current = on;
 
     const going = on && was && on.line === was.line && last.current.km !== null && goesOn(was.report, on.report);
-    let along = going ? last.current.km : km;
+    let along = going ? last.current.km : on ? guessAt(on.report, on.line.km, now) : km;
     const place = (): Point => (on && along !== null ? pointAtKm(on.line, along) : { lat, lng });
     if (!going) {
       const { here } = last.current, to = place();

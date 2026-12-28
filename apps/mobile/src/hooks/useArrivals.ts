@@ -6,8 +6,8 @@ import { useAppActive } from './useAppActive';
 import { useShown } from './useShown';
 
 const POLL_MS = 30_000;
-/** To follow a bus on a map: LTA has a new place for it every 20 seconds or so. */
-export const FOLLOW_POLL_MS = 10_000;
+/** To follow a bus on a map: LTA has a new place for it every 12 to 24 seconds, and this is how soon that shows. */
+export const FOLLOW_POLL_MS = 5_000;
 
 /** Live arrivals at a stop, refreshed while on screen. Without a code it does nothing. */
 export function useArrivals(code: string | undefined, pollMs = POLL_MS) {

@@ -1,10 +1,15 @@
 // How a bus on a map moves between two updates of where it is. Distances in km along its way, times in ms.
 
-/** Where a bus was last said to be, when that came in, and how fast it needs to go to be on time. */
+/** Where a bus was last said to be, when it was there, and how fast it needs to go to be on time. */
 export type Report = { km: number; at: number; perMs: number };
 
-/** Goes on this long without a new place: a little longer than they usually take to come. Then it may be standing still. */
-export const HOLD_MS = 35_000;
+/**
+ * How long ago a bus was at its place, when that comes in. LTA's places reach a stop about 40 seconds after the bus is due there, by
+ * the middle one of 20 buses watched on 2026-12-28. Less than that, as it is better a little behind than ahead.
+ */
+export const LATE_MS = 30_000;
+/** Goes on this long after it was at a place: a little longer than a new one usually takes to come. Then it may be standing still. */
+export const HOLD_MS = LATE_MS + 35_000;
 /** How long it takes to make up about two thirds of being behind. */
 const LAG_MS = 5_000;
 /** 60 km/h. */
@@ -12,7 +17,9 @@ const MOST_PER_MS = 60 / 3_600_000;
 /** Said to be this much further back than before: another bus, not a small error. */
 const BACK_KM = 0.1;
 
-export function reportOf(km: number, endKm: number, at: number, eta: number): Report {
+/** came: when the place came in. */
+export function reportOf(km: number, endKm: number, came: number, eta: number): Report {
+  const at = came - LATE_MS;
   const left = Math.max(endKm - km, 0);
   return { km, at, perMs: eta > at ? Math.min(left / (eta - at), MOST_PER_MS) : MOST_PER_MS };
 }

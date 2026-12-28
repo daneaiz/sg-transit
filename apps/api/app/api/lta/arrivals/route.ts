@@ -11,8 +11,8 @@ export async function GET(request: Request) {
   try {
     const raw = await datamall("v3/BusArrival", { BusStopCode: stop });
     return NextResponse.json(normaliseArrivals(raw, new Date().toISOString()), {
-      // Under the 10 seconds between the app's requests when it follows a bus, and never an older answer first.
-      headers: { "Cache-Control": "public, s-maxage=8" },
+      // Under the 5 seconds between the app's requests when it follows a bus, and never an older answer first.
+      headers: { "Cache-Control": "public, s-maxage=4" },
     });
   } catch (err) {
     console.error(err);
