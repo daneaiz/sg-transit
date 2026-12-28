@@ -17,7 +17,7 @@ import { usePalette } from '../../hooks/usePalette';
 import { goBack } from '../../lib/goBack';
 import { openSettings } from '../../lib/openSettings';
 
-const ROUGH = 'Bus spot is a rough guess.';
+const ROUGH = 'Bus location is a rough guess.';
 const GONE = 'Grey bus just left.';
 
 /** Where a stop is, on a map that fills the screen. With a service, about that bus: where it goes, when it comes and where it is. */
