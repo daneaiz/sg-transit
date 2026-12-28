@@ -44,11 +44,18 @@ export function BusMark({ at, turn, ...rest }: Props) {
   return place ? <Mark key={last.turn} {...rest} at={place} shown={at !== null && !other} /> : null;
 }
 
-/** A bus that has just left the stop: grey and without a light, going on along its route. Fades in once found, and out after its minute. */
-export function LeftMark({ service, at, leg, end }: Left & { service: string }) {
-  const [last, setLast] = useState(at);
-  if (at !== null && at !== last) setLast(at);
-  return last ? <LeftPin service={service} at={last} leg={leg} end={end} shown={at !== null} /> : null;
+/** A bus that has just left the stop: grey and without a light, going on along its route. Fades in once found, and out once far enough away, or when another one leaves. */
+export function LeftMark({ service, id, at, leg, end }: Left & { service: string }) {
+  const [last, setLast] = useState<Left>({ id, at, leg, end });
+  const other = id !== last.id && last.at !== null;
+  if (at !== null && at !== last.at && !other) setLast({ id, at, leg, end });
+  // The one before fades out where it was first.
+  useEffect(() => {
+    if (!other) return;
+    const timer = setTimeout(() => setLast({ id, at, leg, end }), QUICK_MS);
+    return () => clearTimeout(timer);
+  }, [other, id, at, leg, end]);
+  return last.at ? <LeftPin key={last.id} service={service} at={last.at} leg={last.leg} end={last.end} shown={at !== null && !other} /> : null;
 }
 
 function LeftPin({ service, at, leg, end, shown }: Omit<Left, 'id' | 'at'> & { service: string; at: LeftBus; shown: boolean }) {

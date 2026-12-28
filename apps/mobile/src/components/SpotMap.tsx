@@ -114,7 +114,7 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
         <GeoJSONSource id="spot-pin" data={at}>
           <Layer id="pin" type="symbol" style={{ ...pin, ...drop }} />
         </GeoJSONSource>
-        {bus?.left ? <LeftMark key={bus.left.id} service={bus.service} {...bus.left} /> : null}
+        {bus?.left ? <LeftMark service={bus.service} {...bus.left} /> : null}
         {bus ? <BusMark turn={bus.turn} service={bus.service} at={coming} eta={bus.at?.eta ?? 0} line={line} guessKm={guessKm} under="spot-dot" /> : null}
       </Map>
       <MapVeil ready={ready} colors={colors} top={top} />
