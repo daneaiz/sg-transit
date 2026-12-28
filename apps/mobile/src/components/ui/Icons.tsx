@@ -63,22 +63,16 @@ export function TrainIcon({ size = 22, color }: Drawn) {
   );
 }
 
-/** A bus from the side: one deck or two; a bendy bus is longer, with a joint. */
+const DECKS: Record<NextBus['type'], { source: number; width: number }> = {
+  SD: { source: require('../../../assets/images/bus-single.png'), width: 22 },
+  DD: { source: require('../../../assets/images/bus-double.png'), width: 22 },
+  BD: { source: require('../../../assets/images/bus-bendy.png'), width: 33 },
+};
+
+/** A bus from the side: one deck or two; a bendy bus is longer, with a joint. All stand on the same line. */
 export function DeckIcon({ type, color }: { type: NextBus['type']; color: string }) {
-  const line = { height: 1.5, backgroundColor: color };
-  return (
-    <View style={styles.side}>
-      <View style={[styles.body, { borderColor: color, width: type === 'BD' ? 27 : 18, height: type === 'DD' ? 15 : 9 }]}>
-        <View style={[line, { marginTop: 3 }]} />
-        {type === 'DD' ? <View style={[line, { marginTop: 3 }]} /> : null}
-        {type === 'BD' ? <View style={[styles.joint, { backgroundColor: color }]} /> : null}
-      </View>
-      <View style={styles.wheels}>
-        <View style={[styles.wheel, { backgroundColor: color }]} />
-        <View style={[styles.wheel, { backgroundColor: color }]} />
-      </View>
-    </View>
-  );
+  const { source, width } = DECKS[type] ?? DECKS.SD;
+  return <Image source={source} tintColor={color} style={{ width, height: 22 }} />;
 }
 
 /** A bookmark: outlined, or filled when `filled`. The fill lies under the outline, in the same shape. */
@@ -127,12 +121,6 @@ export function PinIcon({ color, filled, big }: { color: string; filled: boolean
 
 const styles = StyleSheet.create({
   abs: { position: 'absolute' },
-  // Tall enough for two decks, so single deckers stand on the same line.
-  side: { height: 18, justifyContent: 'flex-end', alignItems: 'center' },
-  body: { borderWidth: 1.5, borderRadius: 2.5 },
-  joint: { position: 'absolute', top: 0, bottom: 0, left: 11, width: 1.5 },
-  wheels: { flexDirection: 'row', gap: 6 },
-  wheel: { width: 2, height: 2.5, borderBottomLeftRadius: 1, borderBottomRightRadius: 1 },
   pin: { alignItems: 'center' },
   head: { width: 8, height: 8, borderWidth: 1.5, borderBottomWidth: 0, borderTopLeftRadius: 2, borderTopRightRadius: 2 },
   plate: { width: 12, height: 1.5, borderRadius: 1 },
