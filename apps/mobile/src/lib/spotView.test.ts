@@ -1,4 +1,4 @@
-import { placeOf, spotView } from './spotView';
+import { placeOf, SAID, spotView } from './spotView';
 
 const stop = { lat: 1.34, lng: 103.88 };
 const size = { width: 390, height: 200 };
@@ -19,6 +19,19 @@ describe('spotView', () => {
     expect(far.zoom).toBeLessThan(near.zoom);
   });
   it('keeps clear of what covers the top', () => expect(spotView(stop, null, size, 60).padding.top).toBeGreaterThan(60));
+
+  it('makes room for a bubble over a bus, only when it has too little', () => {
+    const full = { width: 390, height: 570 }, bus = { lat: 1.325, lng: 103.885 };
+    for (const left of [{ lat: 1.349, lng: 103.88 }, { lat: 1.341, lng: 103.871 }, { lat: 1.335, lng: 103.889 }]) {
+      const view = spotView(stop, null, full, 0, bus, [left], left);
+      const { x, y } = placeOf(left, view, full);
+      expect(x - SAID.width / 2).toBeGreaterThanOrEqual(0);
+      expect(x + SAID.width / 2).toBeLessThanOrEqual(full.width);
+      expect(y - 49 - SAID.height).toBeGreaterThanOrEqual(0);
+    }
+    const below = { lat: 1.332, lng: 103.881 };
+    expect(spotView(stop, null, full, 0, bus, [below], below)).toEqual(spotView(stop, null, full, 0, bus, [below]));
+  });
 
   // The buttons reach 48 below the clock, 104 in from the left and 60 from the right.
   const phone = { width: 402, height: 212 };

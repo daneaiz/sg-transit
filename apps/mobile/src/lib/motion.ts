@@ -8,6 +8,8 @@ export const SCREEN_MS = 340;
 export const SPOT_MS = 700;
 /** The same map, keeping up with a bus it already shows: slowly, as the bus creeps along. */
 export const FOLLOW_MS = 2500;
+/** Close in on a bus: one short move after another, so that they run together. */
+export const CHASE_MS = 1000;
 
 /** Off at once, then settling gently. */
 export const SETTLE = Easing.bezier(0.2, 0.8, 0.2, 1);

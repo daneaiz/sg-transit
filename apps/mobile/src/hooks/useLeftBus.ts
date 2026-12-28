@@ -9,13 +9,18 @@ export type Left = {
   /** null before it is found, while it is lost, and once it is far enough away. */
   at: LeftBus | null;
   leg: TripLeg;
+  /** About when it left, in ms since the epoch. */
+  leftAt: number;
   /** About when it gets to the end of its route, in ms since the epoch. */
   end: number;
 };
 
 type Followed = {
   id: number;
+  /** When it was gone from the times. */
   since: number;
+  /** About when it left: LTA goes on listing a bus for a while. */
+  leftAt: number;
   /** Where it was last seen, and when. null before it is found. */
   bus: LeftBus | null;
   seen: number;
@@ -58,7 +63,7 @@ export function useLeftBus(stop: string, service: string | undefined, destinatio
     setSeen({ eta });
     if (seen && hasLeft(seen.eta, eta, at)) {
       setTurn(turn + 1);
-      setLeft({ id: at, since: at, bus: null, seen: at, known: false, beforeKm: over ? undefined : left?.bus?.km });
+      setLeft({ id: at, since: at, leftAt: Math.min(seen.eta ?? at, at), bus: null, seen: at, known: false, beforeKm: over ? undefined : left?.bus?.km });
       setOver(false);
       setLooked(true);
       setChecked(undefined);
@@ -69,7 +74,8 @@ export function useLeftBus(stop: string, service: string | undefined, destinatio
       setLooked(true);
       const bus = justLeft(buses, leg, place);
       if (bus) {
-        setLeft({ id: came, since: came - agoOf(bus.km), bus, seen: came, known: true });
+        const since = came - agoOf(bus.km);
+        setLeft({ id: came, since, leftAt: since, bus, seen: came, known: true });
         setOver(false);
       }
     } else if (left && !over) {
@@ -87,5 +93,5 @@ export function useLeftBus(stop: string, service: string | undefined, destinatio
   }, [until]);
 
   const found = left && !over && left.known ? left.bus : null;
-  return { turn, left: left && leg ? { id: left.id, at: found, leg, end: left.since + leg.minutes * 60_000 } satisfies Left : null };
+  return { turn, left: left && leg ? { id: left.id, at: found, leg, leftAt: left.leftAt, end: left.since + leg.minutes * 60_000 } satisfies Left : null };
 }

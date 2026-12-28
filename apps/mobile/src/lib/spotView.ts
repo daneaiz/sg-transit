@@ -12,14 +12,18 @@ const BUTTONS = { left: 104, right: 60, down: 48 };
 const PIN = { side: 20, up: 48 };
 const DOT = { side: 14, up: 14 };
 
+/** The bubble over a bus that left. */
+export const SAID = { width: 148, height: 38 };
+
 type Size = { width: number; height: number };
 type Padding = { top: number; right: number; bottom: number; left: number };
 
 /**
  * Where to look to see a stop, the rider too when they are in Singapore, and the bus to come when it is known. top: covered by the clock, with the way back
  * and the button for the full map below it in the corners. 0 when nothing lies on the map. way: a line to keep in the picture too.
+ * said: a bus with a bubble over it, which gets the room it needs.
  */
-export function spotView(stop: Point, me: Point | null, size: Size, top: number, bus: Point | null = null, way: Point[] = []) {
+export function spotView(stop: Point, me: Point | null, size: Size, top: number, bus: Point | null = null, way: Point[] = [], said: Point | null = null) {
   const shown: [Point, typeof PIN][] = [[stop, PIN]];
   if (me && inSingapore(me)) shown.push([me, DOT]);
   if (bus) shown.push([bus, PIN]);
@@ -28,6 +32,11 @@ export function spotView(stop: Point, me: Point | null, size: Size, top: number,
     ...fitCamera(bounds, size.width - padding.left - padding.right, size.height - padding.top - padding.bottom), padding,
   });
   const usual = look({ top: top + EDGE.top, right: EDGE.side, bottom: EDGE.bottom, left: EDGE.side });
+  if (said) {
+    const { x, y } = placeOf(said, usual, size), side = SAID.width / 2 + 4, up = top + EDGE.top + SAID.height;
+    if (y >= up && x >= side && x <= size.width - side) return usual;
+    return look({ top: up, right: side, bottom: EDGE.bottom, left: side });
+  }
 
   const clear = ([at, reach]: (typeof shown)[number]) => {
     const { x, y } = placeOf(at, usual, size);
