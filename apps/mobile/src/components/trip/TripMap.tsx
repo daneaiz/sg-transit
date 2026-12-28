@@ -1,14 +1,18 @@
 import { Camera, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
-import type { CameraRef } from '@maplibre/maplibre-react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import type { CameraRef, ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { Animated, Image, StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { stopOnLine, theme, type Point, type TripPlan } from '@transport/shared';
+import { useChase } from '../../hooks/useChase';
+import { useFacing } from '../../hooks/useFacing';
 import { useGlide } from '../../hooks/useGlide';
 import { useMapLoaded } from '../../hooks/useMapLoaded';
 import { useMapLook } from '../../hooks/useMapLook';
 import { usePalette } from '../../hooks/usePalette';
+import { onScreen } from '../../lib/compass';
 import { linesGeoJSON, pointsGeoJSON } from '../../lib/mapData';
+import { FACING_ICON } from '../../lib/mapIcons';
 import { MOVE_MS, SETTLE } from '../../lib/motion';
 import { fitCamera, guessNote, tripBounds, tripLinesGeoJSON, tripStopsGeoJSON } from '../../lib/rideView';
 import { Stations } from '../quest/Network';
@@ -68,6 +72,8 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
   const p = usePalette();
   const { look, colors } = map;
   const camera = useRef<CameraRef>(null);
+  const rider = useRef<RiderRef>(null);
+  const turned = (e: NativeSyntheticEvent<ViewStateChangeEvent>) => rider.current?.see({ bearing: e.nativeEvent.bearing, pitch: e.nativeEvent.pitch });
   const [mode, setMode] = useState<'follow' | 'overview'>('follow');
   const [detached, setDetached] = useState(false);
   const { ready, onFinished } = useMapLoaded();
@@ -135,6 +141,7 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
         onRegionWillChange={(e) => {
           if (e.nativeEvent.userInteraction && mode === 'follow') setDetached(true);
         }}
+        onRegionIsChanging={turned} onRegionDidChange={turned}
       >
         <Camera ref={camera} initialViewState={{ bounds }} />
         <Stations look={look} plain={!waiting} />
@@ -176,7 +183,7 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
             </Animated.View>
           </Marker>
         ))}
-        <Rider at={marker} jumpKm={JUMP_KM[leg.mode]} guessed={guessed} flat={flat} />
+        <Rider ref={rider} at={marker} jumpKm={JUMP_KM[leg.mode]} guess={guess} guessed={guessed} flat={flat} />
       </Map>
 
       <MapVeil ready={ready} colors={colors} />
@@ -246,8 +253,24 @@ function Foot({ foot, note, guessed, lift, onHeight }: {
   );
 }
 
-/** Drawn by itself, so that only the dot is drawn again as it glides. Grey in a wide ring when its place is a guess. */
-function Rider({ at, jumpKm, guessed, flat }: { at: Point; jumpKm: number; guessed: Animated.Value; flat: Animated.Value }) {
+/** How the map is turned and leans now. */
+type Lie = { bearing: number; pitch: number };
+type RiderRef = { see(now: Lie): void };
+
+/**
+ * Drawn by itself, so that only the dot is drawn again as it glides and turns. An arrow shows the way the phone is facing,
+ * and it is told through its ref how the map lies, to point along it. Grey in a wide ring, with no arrow, when its place is a guess.
+ */
+function Rider({ at, jumpKm, guess, guessed, flat, ref }: {
+  at: Point; jumpKm: number; guess: boolean; guessed: Animated.Value; flat: Animated.Value; ref: Ref<RiderRef>;
+}) {
+  const [lie, setLie] = useState<Lie>({ bearing: 0, pitch: 0 });
+  useImperativeHandle(ref, () => ({
+    see: (now) => setLie((was) => (was.bearing === now.bearing && was.pitch === now.pitch ? was : now)),
+  }), []);
+  const { facing, known: faces } = useFacing(!guess);
+  const turn = onScreen(useChase(facing, 0.5, !faces), lie.bearing, lie.pitch);
+  const arrow = useFade(faces);
   const { lat, lng } = useGlide(at, FOLLOW_MS, jumpKm);
   const [known] = useState(() => guessed.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }));
   const [scaleY] = useState(() => flat.interpolate({ inputRange: [0, 1], outputRange: [LEANT, 1] }));
@@ -256,6 +279,9 @@ function Rider({ at, jumpKm, guessed, flat }: { at: Point; jumpKm: number; guess
       <View style={styles.around} accessibilityLabel="You are here">
         <Animated.View style={[styles.ring, { opacity: guessed, transform: [{ scaleY }] }]} />
         <Animated.View style={[styles.halo, { opacity: known, transform: [{ scaleY }] }]} />
+        <Animated.View style={[styles.facing, { opacity: arrow, transform: [{ rotate: `${turn}deg` }] }]}>
+          <Image source={FACING_ICON.facing} style={styles.arrow} />
+        </Animated.View>
         <View style={styles.rider} />
         <Animated.View style={[styles.rider, styles.guess, { opacity: guessed }]} />
       </View>
@@ -266,6 +292,8 @@ function Rider({ at, jumpKm, guessed, flat }: { at: Point; jumpKm: number; guess
 const RING = 88;
 const HALO = 48;
 const DOT = 20;
+/** The arrow's picture, with the dot in its middle. */
+const ARROW = 48;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
@@ -288,6 +316,8 @@ const styles = StyleSheet.create({
     position: 'absolute', left: (RING - HALO) / 2, top: (RING - HALO) / 2, width: HALO, height: HALO, borderRadius: HALO / 2,
     backgroundColor: '#e1453540',
   },
+  facing: { position: 'absolute', left: (RING - ARROW) / 2, top: (RING - ARROW) / 2, width: ARROW, height: ARROW },
+  arrow: { width: ARROW, height: ARROW },
   rider: {
     position: 'absolute', left: (RING - DOT) / 2, top: (RING - DOT) / 2, width: DOT, height: DOT, borderRadius: DOT / 2,
     backgroundColor: theme.alert, borderWidth: 3, borderColor: '#ffffff',
