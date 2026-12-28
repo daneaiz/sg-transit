@@ -5,12 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   findStop, ridePlan, rideReward, seenKey, stops, stopsBefore, type TripPlan,
 } from '@transport/shared';
-import { BusTimes } from '../../../components/BusTimes';
+import { NextBuses } from '../../../components/NextBuses';
 import { SpotTop } from '../../../components/SpotPicture';
 import { StopTimeline } from '../../../components/trip/StopTimeline';
 import { Toast } from '../../../components/trip/Toast';
 import { BackLink, Button } from '../../../components/ui/Button';
-import { LoadingLine } from '../../../components/ui/Loading';
 import { Plate } from '../../../components/ui/Plate';
 import { SaveButton } from '../../../components/ui/SaveButton';
 import { Text } from '../../../components/ui/Text';
@@ -19,10 +18,8 @@ import { usePalette } from '../../../hooks/usePalette';
 import { questStore, useQuest } from '../../../hooks/useQuest';
 import { savedBuses, savedText, toggleBus, useSavedList } from '../../../hooks/useSaved';
 import { useToast } from '../../../hooks/useToast';
-import { toEdges } from '../../../lib/edges';
 import { goBack } from '../../../lib/goBack';
 import { busKey, type SavedBus } from '../../../lib/savedThings';
-import { NO_TIMES } from '../../../lib/stopView';
 
 export default function RideRoute() {
   const p = usePalette();
@@ -86,7 +83,7 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
         </View>
         <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>to {leg.towards}</Text>
         <Text style={[styles.from, { color: p.mute }]}>from {from.name}</Text>
-        <NextBuses {...next} />
+        <View style={styles.times}><NextBuses {...next} /></View>
         <Text style={[styles.earn, { color: p.mute }]}>
           <Text style={[styles.xp, { color: p.ink }]}>Up to {points} XP.</Text> Get off anywhere and keep the XP for the part you ride.
         </Text>
@@ -104,25 +101,13 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
   );
 }
 
-function NextBuses({ row, now, stale, missing, loading, error }: ReturnType<typeof useNextBus>) {
-  const p = usePalette();
-  return (
-    <View style={[styles.times, { borderColor: p.line }]}>
-      {missing ? <Text style={{ color: p.mute, fontSize: 16 }}>{NO_TIMES}</Text>
-        : row ? <BusTimes row={row} now={now} stale={stale} />
-        : loading ? <LoadingLine text="Loading bus times" />
-        : <Text style={{ color: p.mute, fontSize: 16 }}>{error ? "Couldn't load bus times." : 'No times for this bus.'}</Text>}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   side: { paddingHorizontal: 20 },
   plate: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 10 },
   title: { fontSize: 25, lineHeight: 30, fontWeight: '700' },
   from: { marginTop: 2, fontSize: 17 },
-  times: { ...toEdges, flexDirection: 'row', alignItems: 'center', minHeight: 74, marginTop: 14, paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1 },
+  times: { marginTop: 14 },
   earn: { marginTop: 14, marginBottom: 6, fontSize: 16, lineHeight: 21 },
   xp: { fontWeight: '700' },
   actions: { paddingTop: 10 },
