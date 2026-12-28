@@ -20,6 +20,21 @@ const WALK_MIN_PER_KM = 13;
 /** A bus this much slower than the quickest goes the long way round. */
 const tooSlow = (minutes: number, best: number) => minutes > best * 1.5 + 5;
 
+/** Less of a difference than this is none, as times are rough and walks a straight line. */
+const SAME_MIN = 0.5;
+const SAME_WALK_KM = 0.015;
+
+/** Which buses to a place are the fastest, with the walk, and which leave the least to walk. None where they are all about the same. */
+export function bestBuses(buses: BusThere[]): { fastest: BusThere[]; leastWalk: BusThere[] } {
+  const total = (b: BusThere) => b.minutes + b.walkKm * WALK_MIN_PER_KM;
+  const walk = (b: BusThere) => b.walkKm;
+  const least = (of: (b: BusThere) => number, same: number) => {
+    const all = buses.map(of), low = Math.min(...all);
+    return Math.max(...all) - low < same * 2 ? [] : buses.filter((b) => of(b) - low < same);
+  };
+  return { fastest: least(total, SAME_MIN), leastWalk: least(walk, SAME_WALK_KM) };
+}
+
 type Place = { kind: PlaceKind; name: string; codes: string[]; doors: Point[] };
 const spot = (kind: PlaceKind) => ({ name, lat, lng }: Point & { name: string }): Place => ({ kind, name, codes: [], doors: [{ lat, lng }] });
 const places: Place[] = [

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { formatKm, placesAlong, type PlaceAlong, type PlaceKind } from '@transport/shared';
+import { bestBuses, formatKm, placesAlong, type PlaceAlong, type PlaceKind } from '@transport/shared';
 import { usePalette } from '../hooks/usePalette';
 import type { usePullUp } from '../hooks/usePullUp';
 import { SCREEN_MS } from '../lib/motion';
@@ -115,6 +115,7 @@ function PlaceRow({ stop, place, open, onToggle }: { stop: string; place: PlaceA
   const [already] = useState(open);
   const { name, codes, buses } = place;
   const more = buses.length - MOST;
+  const { fastest, leastWalk } = bestBuses(buses);
   return (
     <View style={{ borderBottomWidth: 1, borderBottomColor: p.line }}>
       <Press
@@ -139,22 +140,30 @@ function PlaceRow({ stop, place, open, onToggle }: { stop: string; place: PlaceA
       <Fold already={already}>
         {open ? (
           <View style={styles.buses}>
-            {buses.map((b) => (
-              <Press
-                key={b.service}
-                onPress={() => openRide(stop, { service: b.service, destination: b.to })}
-                accessibilityRole="button"
-                accessibilityLabel={`Bus ${b.service}, about ${b.minutes} min. Get off at ${b.off.name}, then walk ${walk(b.walkKm)}. See this bus`}
-                style={styles.bus}
-              >
-                <View style={styles.number}><Plate label={b.service} /></View>
-                <View style={styles.fill}>
-                  <Text style={[styles.off, { color: p.ink }]} numberOfLines={2}>Get off at {b.off.name}</Text>
-                  <Text style={[styles.walk, { color: p.mute }]}>{b.minutes} min ride, then {walk(b.walkKm)} on foot</Text>
-                </View>
-                <Icon name="chevron-right" size={20} color={p.mute} />
-              </Press>
-            ))}
+            {buses.map((b) => {
+              const tags = [fastest.includes(b) && 'Fastest', leastWalk.includes(b) && 'Least walking'].filter((t) => t !== false);
+              return (
+                <Press
+                  key={b.service}
+                  onPress={() => openRide(stop, { service: b.service, destination: b.to })}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Bus ${[b.service, ...tags].join(', ')}, about ${b.minutes} min. Get off at ${b.off.name}, then walk ${walk(b.walkKm)}. See this bus`}
+                  style={styles.bus}
+                >
+                  <View style={styles.number}><Plate label={b.service} /></View>
+                  <View style={styles.fill}>
+                    <Text style={[styles.off, { color: p.ink }]} numberOfLines={2}>Get off at {b.off.name}</Text>
+                    <Text style={[styles.walk, { color: p.mute }]}>{b.minutes} min ride, then {walk(b.walkKm)} on foot</Text>
+                    {tags.length > 0 ? (
+                      <View style={styles.tags}>
+                        {tags.map((tag) => <Text key={tag} style={[styles.tag, { color: p.ink, backgroundColor: p.panel }]}>{tag}</Text>)}
+                      </View>
+                    ) : null}
+                  </View>
+                  <Icon name="chevron-right" size={20} color={p.mute} />
+                </Press>
+              );
+            })}
           </View>
         ) : null}
       </Fold>
@@ -178,4 +187,6 @@ const styles = StyleSheet.create({
   number: { minWidth: 68, paddingRight: 10, alignItems: 'flex-start' },
   off: { fontSize: 16, lineHeight: 21, fontWeight: '500' },
   walk: { fontSize: 14, lineHeight: 19 },
+  tags: { flexDirection: 'row', gap: 6, marginTop: 5 },
+  tag: { overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4, fontSize: 13, lineHeight: 18, fontWeight: '600' },
 });

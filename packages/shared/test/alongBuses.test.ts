@@ -1,5 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { busRoutes, findRoute, placesAlong, stops, stopServices } from "../src";
+import { bestBuses, busRoutes, findRoute, placesAlong, stops, stopServices } from "../src";
+
+describe("bestBuses", () => {
+  const bus = (service: string, minutes: number, walkKm: number) => ({ service, to: "", minutes, off: { code: "", name: "" }, walkKm });
+  const best = (...buses: ReturnType<typeof bus>[]) => {
+    const { fastest, leastWalk } = bestBuses(buses);
+    return [fastest.map((b) => b.service), leastWalk.map((b) => b.service)];
+  };
+  it("finds the fastest with its walk, and the one with the least walking", () => {
+    expect(best(bus("265", 2, 0.26), bus("86", 4, 0.22), bus("138", 4, 0.22), bus("138M", 7, 0.14))).toEqual([["265"], ["138M"]]);
+    expect(best(bus("1", 3, 0.29), bus("2", 4, 0.02))).toEqual([["2"], ["2"]]);
+  });
+  it("names all that are as good", () => {
+    expect(best(bus("1", 3, 0.1), bus("2", 3, 0.1), bus("3", 8, 0.2))).toEqual([["1", "2"], ["1", "2"]]);
+  });
+  it("names none where there is nothing to choose", () => {
+    expect(best(bus("1", 3, 0.1))).toEqual([[], []]);
+    expect(best(bus("1", 3, 0.1), bus("2", 3, 0.12))).toEqual([[], []]);
+  });
+});
 
 describe("placesAlong", () => {
   // Opp MacPherson Stn Exit D.
