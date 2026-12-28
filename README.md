@@ -73,13 +73,14 @@ Your XP is saved **only on this phone**: there is no account, so deleting the ap
 - `apps/mobile` — Expo (SDK 58) app using Expo Router; screens in `src/app`, components in `src/components`, hooks in `src/hooks`, pure helpers and tests in `src/lib`.
 - `packages/shared` — `@transport/shared`: shared logic, theme, and the generated data `data/stops.json` and `data/stop-services.json`.
 - `scripts/build-stops.mjs` — generates the stop data.
+- `packages/shared/data/openstreetmap` — the roads buses take, from OpenStreetMap and under its licence (see the README there). Keep it apart from the other data. `scripts/build-roads.mjs` generates it.
 
 ### Environment variables
 - `apps/api/.env.local` (see `.env.example`): `ONEMAP_EMAIL`, `ONEMAP_PASSWORD` (or a hand-made `ONEMAP_TOKEN`, expires in 3 days), `LTA_ACCOUNT_KEY`. Server-only; never prefix with `NEXT_PUBLIC_`.
 - `apps/mobile/.env` or `.env.local` (see `.env.example`): `EXPO_PUBLIC_API_URL`. Required: the app has no default and shows errors if it is missing. `.env.local` is what `eas env:pull` writes.
 
 ### Stop data (refresh monthly)
-`npm run stops` regenerates `packages/shared/data/*.json` from LTA DataMall (reads `apps/api/.env.local`). Commit the result. `npm run stations` does the same for train stations, from OneMap, and their exits, from data.gov.sg; run it when a line opens (about a minute), after taking its stations off `NOT_SERVED` in `scripts/build-stations.mjs`.
+`npm run stops` regenerates `packages/shared/data/*.json` from LTA DataMall (reads `apps/api/.env.local`). Then run `npm run roads` (about two minutes), which finds the roads for any new route; without it, new stretches show as straight lines. Commit the result. `npm run stations` does the same for train stations, from OneMap, and their exits, from data.gov.sg; run it when a line opens (about a minute), after taking its stations off `NOT_SERVED` in `scripts/build-stations.mjs`.
 
 ### Run locally
 ```

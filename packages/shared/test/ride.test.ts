@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   boardingStep, busRoutes, closeTrip, emptyCollection, findRoute, isRide, pointAtKm, ridePlan, rideReward, startTrip,
-  stops, stopsBefore, tripStep, wayAlong, wayIn, type ActiveTrip, type BoardingState, type Collection, type Fix, type TripEffect, type TripEvent,
+  stops, stopsBefore, tripStep, wayAlong, wayIn, roadBetween, distanceKm, type Point, type ActiveTrip, type BoardingState, type Collection, type Fix, type TripEffect, type TripEvent,
 } from "../src";
+
+const lengthOf = (line: Point[]) => line.slice(1).reduce((sum, b, i) => sum + distanceKm(line[i], b), 0);
+/** How far p is from a line, in km. */
+const nearestTo = (line: Point[], p: Point) => Math.min(...line.slice(1).flatMap((b, i) => Array.from({ length: 201 }, (_, t) =>
+  distanceKm(p, { lat: line[i].lat + (b.lat - line[i].lat) * t / 200, lng: line[i].lng + (b.lng - line[i].lng) * t / 200 }))));
 
 const T0 = 1_800_000_000_000;
 const MIN = 60_000;
@@ -136,12 +141,22 @@ describe("the way of a bus to the stop", () => {
     expect(wayIn("154", ROUTE.stops[0])).toBeNull();
     expect(wayIn("none", code)).toBeNull();
   });
-  it("goes from the bus past the stops still to come", () => {
-    const km = (way.stops[8].km + way.stops[9].km) / 2;
-    const bus = pointAtKm(way, km);
-    const line = wayAlong(way, bus, way.km - km)!;
+  const place = (name: string, lat: number, lng: number, km: number) => ({ code: name, name, lat, lng, km });
+  it("goes from the bus past the stops still to come, straight where the road is not known", () => {
+    const line = { ...way, km: 3, stops: [place("a", 1.35, 103.8, 0), place("b", 1.35, 103.809, 1), place("c", 1.35, 103.818, 2), place("d", 1.359, 103.818, 3)] };
+    const bus = { lat: 1.35, lng: 103.8135 };
+    expect(wayAlong(line, bus, 1.5)).toEqual([bus, { lat: 1.35, lng: 103.818 }, { lat: 1.359, lng: 103.818 }]);
+  });
+  it("follows the road to the stop, from beside it", () => {
+    const [from, to] = [way.stops[11], way.stops[12]];
+    const road = roadBetween(from.code, to.code)!;
+    const bus = { lat: road[0].lat + 0.0002, lng: road[0].lng };
+    const line = wayAlong(way, bus, to.km - from.km)!;
     expect(line[0]).toEqual(bus);
-    expect(line.slice(1)).toEqual(way.stops.slice(9).map(({ lat, lng }) => ({ lat, lng })));
+    expect(line.at(-1)).toEqual({ lat: to.lat, lng: to.lng });
+    expect(line.slice(-3, -1)).toEqual(road.slice(-2));
+    // Joins the road ahead of the bus, on the road.
+    expect(nearestTo(road, line[1])).toBeLessThan(0.003);
   });
   it("is not known for a bus far off its route, or too far back for the time it has", () => {
     const start = pointAtKm(way, 0.05);
@@ -163,8 +178,11 @@ describe("the way of a bus to the stop", () => {
         const leg = wayIn(service, to, route.stops[route.stops.length - 1]);
         if (!leg || leg.km < 1) continue;
         all++;
-        const line = wayAlong(leg, pointAtKm(leg, leg.km - 0.8), 0.8);
-        if (!line || line.length > 8) missed++;
+        const last = leg.stops.at(-2)!;
+        const start = roadBetween(last.code, to)?.[0] ?? last;
+        const gap = leg.km - last.km;
+        const line = wayAlong(leg, start, gap);
+        if (!line || lengthOf(line) > gap * 1.25 + 0.3) missed++;
       }
     }
     expect(all).toBeGreaterThan(80);

@@ -1,4 +1,5 @@
 import { bearing, distanceKm, type Point } from "./geo";
+import { roadBetween } from "./roads";
 import type { TripLeg } from "./types";
 
 // Where a rider is on a bus or MRT leg, and whether they have boarded it.
@@ -116,26 +117,71 @@ export function nearestOnLine(leg: TripLeg, p: Point): { km: number; distance: n
   return best;
 }
 
+/** How far a bus may be from the road it takes. */
+const ROAD_SLACK_KM = 0.15;
 /** How much further off the line than its nearest stretch another pass may be, to be the one a bus is on. */
 const SAME_ROAD_KM = 0.05;
+/** Nearer than this along the line, two stretches are one pass, such as both sides of a corner. */
+const ONE_PASS_KM = 0.3;
+
+type RoadSegment = Segment & { slack: number };
+const roadsOf = new WeakMap<TripLeg, RoadSegment[]>();
+
+/** A ride's line along the roads it takes, on the stops' own km. Straight from stop to stop where the road is not known. */
+function roadSegments(leg: TripLeg): RoadSegment[] {
+  const known = roadsOf.get(leg);
+  if (known) return known;
+  const all = leg.stops.slice(1).flatMap((to, i): RoadSegment[] => {
+    const from = leg.stops[i];
+    const gap = to.km - from.km;
+    if (!(gap > 0)) return [];
+    const road = roadBetween(from.code, to.code);
+    const points = road ?? [from, to];
+    const parts = points.slice(1).map((b, j) => ({ a: points[j], b, length: distanceKm(points[j], b) })).filter((s) => s.length > 0);
+    const scale = gap / parts.reduce((sum, s) => sum + s.length, 0);
+    let km = from.km;
+    return parts.map(({ a, b, length }) => {
+      const start = km;
+      km += length * scale;
+      return { a, b, from: start, to: km, slack: road ? ROAD_SLACK_KM : rideSlack(gap) };
+    });
+  });
+  roadsOf.set(leg, all);
+  return all;
+}
 
 /**
- * What is left of a ride's line for a bus at p: from there past the stops still to come, to the end. guessKm: about how far
- * that should be by the time it takes, which tells apart two passes of one road. null when the bus is off the line, or
+ * What is left of a ride's way for a bus at p: from there along the roads it takes, to the last stop. guessKm: about how far
+ * that should be by the time it takes, which tells apart two passes of one road. null when the bus is off its way, or
  * could not cover what is left in that time.
  */
 export function wayAlong(leg: TripLeg, p: Point, guessKm: number): Point[] | null {
   const squash = Math.cos(p.lat * Math.PI / 180);
-  const near = segments(leg).map((s) => ({ ...nearestOn(s, p, squash), slack: rideSlack(s.to - s.from) }));
-  const passes = near.filter((n, i) => n.distance <= n.slack
-    && n.distance <= (near[i - 1]?.distance ?? Infinity) && n.distance <= (near[i + 1]?.distance ?? Infinity));
-  const closest = Math.min(...passes.map((n) => n.distance));
+  const line = roadSegments(leg);
+  const near = line.map((s) => ({ ...nearestOn(s, p, squash), slack: s.slack })).filter((n) => n.distance <= n.slack)
+    .sort((a, b) => a.distance - b.distance);
+  const passes: typeof near = [];
+  for (const n of near) {
+    if (n.distance > near[0].distance + SAME_ROAD_KM) break;
+    if (passes.every((o) => Math.abs(o.km - n.km) > ONE_PASS_KM)) passes.push(n);
+  }
   const off = (km: number) => Math.abs(leg.km - km - guessKm);
-  const best = passes.filter((n) => n.distance <= closest + SAME_ROAD_KM)
-    .reduce<{ km: number } | null>((a, b) => (a && off(a.km) <= off(b.km) ? a : b), null);
+  const best = passes.reduce<(typeof near)[number] | null>((a, b) => (a && off(a.km) <= off(b.km) ? a : b), null);
   if (!best || leg.km - best.km > guessKm * 4 + 1) return null;
-  const ahead = leg.stops.filter((s) => s.km > best.km);
-  return [p, ...(ahead.length > 0 ? ahead : leg.stops.slice(-1)).map(({ lat, lng }) => ({ lat, lng }))];
+  // A bus is seldom right on the line: joins it a little ahead, not straight from the side.
+  const join = best.km + best.distance * 2;
+  const way = [p];
+  const add = (to: Point) => {
+    const last = way[way.length - 1];
+    if (to.lat !== last.lat || to.lng !== last.lng) way.push({ lat: to.lat, lng: to.lng });
+  };
+  for (const s of line) {
+    if (s.to <= join) continue;
+    add(s.from < join ? between(s, (join - s.from) / (s.to - s.from)) : s.a);
+    add(s.b);
+  }
+  add(leg.stops[leg.stops.length - 1]);
+  return way;
 }
 
 /** The segment holding km; where two meet, the one leading onwards. */
