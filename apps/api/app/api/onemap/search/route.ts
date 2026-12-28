@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isUnopenedStation } from "@/lib/notOpen";
 import { search } from "@/lib/onemap";
 
 // Proxies OneMap search so the account login and token stay on the server.
@@ -10,7 +11,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Enter 2 to 80 characters." }, { status: 400 });
   }
   try {
-    const results = (await search(q)).slice(0, 5);
+    const results = (await search(q)).filter((r) => !isUnopenedStation(r.building)).slice(0, 5);
     return NextResponse.json(
       { results },
       { headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" } },
