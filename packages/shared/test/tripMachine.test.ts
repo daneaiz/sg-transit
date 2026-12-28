@@ -241,6 +241,21 @@ describe("walk legs", () => {
       .toMatchObject({ status: "riding", startedAt: T0 + 10.5 * MIN, evidence: "underground" });
   });
 
+  it("finish when the rider says so, on to the next vehicle or ending the trip with its bonus", () => {
+    const now = T0 + 11 * MIN;
+    const { trip } = run(onWalk(), { type: "arrived", now });
+    expect(trip!.legs[1].status).toBe("done");
+    expect(trip!.legs[2].status).toBe("waiting");
+    // Not a second time: the train is still to be boarded.
+    expect(tripStep(trip!, { type: "arrived", now }).trip!.legs[2].status).toBe("waiting");
+
+    const last = run(startTrip(plan(bus, walkEnd), "X", T0, emptyCollection()), board(T0),
+      { type: "fix", fix: fixOn(bus, 4, T0 + 10 * MIN), now: T0 + 10 * MIN }).trip!;
+    const end = run(last, { type: "arrived", now });
+    expect(end.trip).toBeNull();
+    expect(closeFx(end.effects)[0]).toMatchObject({ finishBonus: true, entry: { finished: true, to: "X" } });
+  });
+
   it("ignore endWalk unless a walk is current with a vehicle leg after it", () => {
     const waiting = startTrip(plan(bus, walk, train), "X", T0, emptyCollection());
     expect(tripStep(waiting, { type: "endWalk", now: T0 }).trip!.legs[0].status).toBe("waiting");

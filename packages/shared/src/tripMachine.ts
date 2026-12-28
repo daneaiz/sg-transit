@@ -28,6 +28,8 @@ export type TripEvent =
   | { type: "devAdvance" } | { type: "endHere"; now: number }
   /** The next vehicle leg's boarding gate found evidence during the walk to it: the walk is over. */
   | { type: "endWalk"; now: number }
+  /** The rider says the walk under way is over: at the next stop, or at the end of the trip. */
+  | { type: "arrived"; now: number }
   /** The rider is on the bus going the other way: a ride with no destination follows that one instead. */
   | { type: "changeRide"; plan: TripPlan };
 export type TripEffect = { type: "leg"; award: LegAward } | { type: "close"; entry: TripLogEntry; finishBonus: boolean }
@@ -111,6 +113,7 @@ class Step {
       }
       case "endHere": return this.endEarly();
       case "changeRide": return this.changeRide(e.plan);
+      case "arrived": return this.walking ? this.endLeg(e.now) : this.t;
       case "endWalk": {
         const next = this.t.plan.legs[this.t.leg + 1];
         return this.walking && next && next.mode !== "walk" ? this.endLeg(e.now) : this.t;

@@ -166,6 +166,13 @@ export const endTripBody = (points: number, to: string): string =>
 
 export const advanceLabel = (leg: TripLeg) => `I'm at the next ${leg.mode === 'bus' ? 'stop' : 'station'}`;
 
+/** The button that ends the walk under way, or null when there is none: at the next stop, or at the end of the trip. */
+export function arrivedLabel(t: ActiveTrip): string | null {
+  if (isVehicle(t.plan.legs[t.leg]) || t.legs[t.leg].status !== 'riding') return null;
+  const next = t.plan.legs[t.leg + 1];
+  return next ? `I'm at the ${next.mode === 'bus' ? 'bus stop' : 'station'}` : "I'm here, finish trip";
+}
+
 /** Whether a train's place on the map is a guess, as it is in a tunnel: no good fix has come for a while. */
 export function guessing(t: ActiveTrip, now: number): boolean {
   const s = t.legs[t.leg];

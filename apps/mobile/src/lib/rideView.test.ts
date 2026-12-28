@@ -3,7 +3,7 @@ import {
   type ActiveTrip, type Collection, type Fix, type TripEffect, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
 import { atStop, findingStop, resultHeadline,
-  advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, fitCamera, followBearing, tripBounds, tripEnds, noFixFallback,
+  advanceLabel, arrivedLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, fitCamera, followBearing, tripBounds, tripEnds, noFixFallback,
   noXpNote, passedLines, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
 
@@ -105,6 +105,16 @@ describe('boardHint and advanceLabel', () => {
     expect(boardHint(mrt)).toBe('You can tap this once the train starts moving, or after about a minute underground.');
     expect(advanceLabel(bus)).toBe("I'm at the next stop");
     expect(advanceLabel(mrt)).toBe("I'm at the next station");
+  });
+});
+
+describe('arrivedLabel', () => {
+  it('ends a walk at the next stop or station, or the trip, and shows on walks only', () => {
+    const on = (...legs: TripLeg[]) => startTrip(plan(...legs), 'X', T0, emptyCollection());
+    expect(arrivedLabel(on(walk, bus))).toBe("I'm at the bus stop");
+    expect(arrivedLabel(on(walk, mrt))).toBe("I'm at the station");
+    expect(arrivedLabel(on(walk))).toBe("I'm here, finish trip");
+    expect(arrivedLabel(on(bus, walk))).toBeNull();
   });
 });
 

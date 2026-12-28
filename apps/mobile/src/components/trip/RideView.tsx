@@ -16,7 +16,7 @@ import { useSampleLocation } from '../../hooks/useSampleLocation';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  atStop, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, passedLines, rideButtons, rideSummary,
+  arrivedLabel, atStop, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, passedLines, rideButtons, rideSummary,
   timelineStops, tripLit, walkOver, wayNotice,
 } from '../../lib/rideView';
 import { DRAWER, firstShown } from '../../lib/stopDrawer';
@@ -163,6 +163,7 @@ export function RideView() {
     lastGoodAt: gate.lastGood?.at ?? trip.lastFixAt ?? null,
   });
   const granted = state === 'granted' && !boardGate.noFixes;
+  const arrived = arrivedLabel(trip);
   const summary = rideSummary(trip, collection, boardGate.ready);
   const buttons = rideButtons(trip, now);
   // In a tunnel the train moves on by the time, until location is back.
@@ -330,6 +331,12 @@ export function RideView() {
             />
             {ride ? <Button plain label="Cancel ride" onPress={endHere} /> : null}
           </>
+        ) : null}
+        {/* Only the end of the trip is the main thing to do: a stop on the way is also noticed by itself. */}
+        {arrived ? (
+          <Appear key={trip.leg} from={12}>
+            <Button label={arrived} plain={trip.leg < trip.plan.legs.length - 1} onPress={() => void dispatch({ type: 'arrived', now: clockNow() })} />
+          </Appear>
         ) : null}
         {buttons.riding ? (
           <Appear from={12}>
