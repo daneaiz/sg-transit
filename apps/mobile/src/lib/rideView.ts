@@ -62,9 +62,6 @@ export function noFixFallback(lastFixAt: number | null, legSince: number, now: n
   return now - Math.max(lastFixAt ?? legSince, legSince) >= NO_FIX_MS;
 }
 
-/** Time for the first good fix to come, after opening the app or getting off a train. */
-const SETTLE_MS = 10_000;
-
 export type BoardingGate = {
   /** Granted, but no fix for 60 s: the screen treats location as off. */
   noFixes: boolean;
@@ -82,23 +79,20 @@ export type BoardingGate = {
  * Waits while the permission is unknown or the location card is still asking.
  * since: when the leg became current or the app last returned to the foreground, whichever is later.
  *
- * Below ground a phone may go on giving fixes too rough to prove anything. So on a train, being in the station counts
- * as underground, boarded at the tap: by rough fixes there (inStation), or by having just come off another train
- * (changing) with no good fix now. And 60 s with no good fix at all boards without evidence.
- * lastGoodAt: when the last good fix was taken.
+ * Below ground a phone gives odd fixes, good and rough, that never show a train moving. So on a train the rider's
+ * word is enough once they have been at the station (inStation) or have just come off another train (changing): it
+ * counts as underground, boarded at the tap. Anywhere else, 60 s of waiting boards without evidence, whatever fixes come.
  */
 export function boardingGate(o: {
   location: LocationState; waiting: boolean; evidence?: { kind: 'moving' | 'underground'; at: number };
   lastFixAt: number | null; since: number; now: number; movingUnproven?: boolean;
-  train?: boolean; inStation?: boolean; changing?: boolean; lastGoodAt?: number | null;
+  train?: boolean; inStation?: boolean; changing?: boolean;
 }): BoardingGate {
   if (o.evidence) return { noFixes: false, ready: true, evidence: o.evidence.kind, at: o.evidence.at };
   const below = o.train === true && o.waiting && o.location === 'granted';
-  const lastGoodAt = o.lastGoodAt ?? null;
-  const noGoodFix = (lastGoodAt === null || o.now - lastGoodAt >= FIX_FRESH_MS) && o.now - o.since >= SETTLE_MS;
-  if (below && (o.inStation || (o.changing && noGoodFix))) return { noFixes: false, ready: true, evidence: 'underground', at: null };
+  if (below && (o.inStation || o.changing)) return { noFixes: false, ready: true, evidence: 'underground', at: null };
   const noFixes = o.location === 'granted' && o.waiting && noFixFallback(o.lastFixAt, o.since, o.now);
-  const ready = o.location === 'granted' ? noFixes || o.movingUnproven === true || (below && noFixFallback(lastGoodAt, o.since, o.now))
+  const ready = o.location === 'granted' ? noFixes || o.movingUnproven === true || (below && noFixFallback(null, o.since, o.now))
     : o.location === 'denied' || o.location === 'imprecise';
   return { noFixes, ready, evidence: 'none', at: null };
 }
@@ -130,7 +124,7 @@ export const walkOver = (t: ActiveTrip, gateLeg: number | null, evidence: unknow
 
 export const boardHint = (leg: TripLeg) =>
   leg.mode === 'bus' ? 'You can tap this once the bus starts moving.'
-    : 'You can tap this once the train starts moving, or after about a minute underground.';
+    : "You can tap this once you're at the station. If your phone can't tell, give it a minute.";
 
 /**
  * What to say when the rider is catching the bus the wrong way, or null. other: the bus going the other way.

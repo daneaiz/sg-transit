@@ -102,7 +102,7 @@ describe('rideSummary', () => {
 describe('boardHint and advanceLabel', () => {
   it('uses the bus or train wording', () => {
     expect(boardHint(bus)).toBe('You can tap this once the bus starts moving.');
-    expect(boardHint(mrt)).toBe('You can tap this once the train starts moving, or after about a minute underground.');
+    expect(boardHint(mrt)).toBe("You can tap this once you're at the station. If your phone can't tell, give it a minute.");
     expect(advanceLabel(bus)).toBe("I'm at the next stop");
     expect(advanceLabel(mrt)).toBe("I'm at the next station");
   });
@@ -295,26 +295,30 @@ describe('boardingGate', () => {
       .toBe('moving');
   });
 
-  // Fixes keep coming, but all too rough to be good: a platform below ground.
-  const below = { ...base, train: true, lastFixAt: T0 + 60_000, since: T0, lastGoodAt: null };
+  // Fixes keep coming, but none that show a train moving.
+  const below = { ...base, train: true, lastFixAt: T0 + 60_000, since: T0 };
 
-  it('boards a train with XP, at the tap, once rough fixes put the rider in the station', () => {
-    expect(boardingGate({ ...below, now: T0 + 30_000, inStation: true })).toEqual({ noFixes: false, ready: true, evidence: 'underground', at: null });
-    expect(boardingGate({ ...below, now: T0 + 30_000, inStation: true, waiting: false }).ready).toBe(false);
+  it('boards a train with XP, at the tap, as soon as the rider has been at the station', () => {
+    expect(boardingGate({ ...below, now: T0, inStation: true })).toEqual({ noFixes: false, ready: true, evidence: 'underground', at: null });
+    expect(boardingGate({ ...below, now: T0, inStation: true, waiting: false }).ready).toBe(false);
+    expect(boardingGate({ ...below, now: T0, inStation: true, train: false }).ready).toBe(false);
   });
 
-  it('boards a train with XP when changing from another with no good fix, after 10 s', () => {
-    const g = { ...below, changing: true };
-    expect(boardingGate({ ...g, now: T0 + 9_000 }).ready).toBe(false);
-    expect(boardingGate({ ...g, now: T0 + 10_000 })).toMatchObject({ ready: true, evidence: 'underground' });
-    expect(boardingGate({ ...g, now: T0 + 10_000, lastGoodAt: T0 + 5_000 }).ready).toBe(false);
+  it('boards a train with XP at once when changing from another', () => {
+    expect(boardingGate({ ...below, now: T0, changing: true })).toMatchObject({ ready: true, evidence: 'underground' });
   });
 
-  it('never leaves a train rider stuck on rough fixes: boards without evidence after 60 s', () => {
+  it('never leaves a train rider stuck, whatever fixes come: boards without evidence after 60 s', () => {
     expect(boardingGate({ ...below, now: T0 + 59_000 }).ready).toBe(false);
     expect(boardingGate(below)).toEqual({ noFixes: false, ready: true, evidence: 'none', at: null });
-    expect(boardingGate({ ...below, lastGoodAt: T0 + 55_000 }).ready).toBe(false);
     expect(boardingGate({ ...below, train: false }).ready).toBe(false);
+  });
+
+  it('is ready for a rider standing at a train station with a good fix every few seconds', () => {
+    let s: BoardingState = {};
+    const { lat, lng } = mrt.stops[0];
+    for (let at = T0; at <= T0 + 4_000; at += 2_000) s = boardingStep(s, mrt, { lat, lng, accuracy: 35, speed: 0, at }, at);
+    expect(boardingGate({ ...below, now: T0 + 4_000, evidence: s.evidence, inStation: s.inStation })).toMatchObject({ ready: true, evidence: 'underground' });
   });
 
   it('knows a change of trains, across a walk too, but not one from a bus or without location', () => {

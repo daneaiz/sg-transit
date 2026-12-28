@@ -288,8 +288,8 @@ export type BoardingState = {
   /** When the first fix came that was too rough to be good but fits being at the station. A good fix starts it over. */
   roughSince?: number;
   /**
-   * Such fixes went on for 30 s: the rider is in the station, below ground. Not evidence by itself, as it is no
-   * reason to end a walk there. Kept once set.
+   * The rider has been at the train's station, or on its line past it: by one good fix, or by 10 s of rough ones,
+   * as below ground. Not evidence by itself, as it is no reason to end a walk there. Kept once set.
    */
   inStation?: boolean;
 };
@@ -302,7 +302,7 @@ const LOST_MS = 60_000;
 const NEAR_TO_LOST_MS = 300_000;
 /** Below ground a phone goes by Wi-Fi and masts, hundreds of metres out. Rougher than this says nothing. */
 const ROUGH_FIX_M = 1000;
-const IN_STATION_MS = 30_000;
+const IN_STATION_MS = 10_000;
 
 /**
  * Feed every location update, and clock ticks with f = null, until evidence appears. A moving run is evidence
@@ -331,6 +331,7 @@ export function boardingStep(s: BoardingState, leg: TripLeg, f: Fix | null, now:
   const next: BoardingState = { ...s, lastGood: f };
   delete next.roughSince;
   if (distanceKm(f, boarding) <= radius) next.nearAt = f.at;
+  if (leg.mode === "mrt" && (next.nearAt === f.at || onLineAhead(leg, f))) next.inStation = true;
 
   // Phones report a speed they do not know as null or a negative number.
   const speed = f.speed !== null && f.speed >= 0 ? f.speed

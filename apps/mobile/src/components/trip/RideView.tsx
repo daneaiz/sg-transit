@@ -160,7 +160,6 @@ export function RideView() {
     location: state, waiting: waitingVehicle(trip), evidence: gate.evidence, lastFixAt, since: since.at, now,
     movingUnproven: gate.movingUnprovenAt !== undefined,
     train: leg.mode === 'mrt', inStation: gate.inStation, changing: changingTrains(trip),
-    lastGoodAt: gate.lastGood?.at ?? trip.lastFixAt ?? null,
   });
   const granted = state === 'granted' && !boardGate.noFixes;
   const arrived = arrivedLabel(trip);
