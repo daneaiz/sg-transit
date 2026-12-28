@@ -10,7 +10,7 @@ type Look = {
 };
 
 /** Fades its content in, once, as it is mounted. Give it a new key to have it happen again. */
-export function Appear({ children, from = 8, delay = 0, style }: Look & { children: ReactNode; delay?: number }) {
+export function Appear({ children, from = 8, delay = 0, style, pointerEvents }: Look & { children: ReactNode; delay?: number; pointerEvents?: 'box-none' }) {
   const still = useReducedMotion();
   const [at] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -19,7 +19,7 @@ export function Appear({ children, from = 8, delay = 0, style }: Look & { childr
     return () => run.stop();
   }, [at, delay]);
   const translateY = at.interpolate({ inputRange: [0, 1], outputRange: [still ? 0 : from, 0] });
-  return <Animated.View style={[style, { opacity: at, transform: [{ translateY }] }]}>{children}</Animated.View>;
+  return <Animated.View pointerEvents={pointerEvents} style={[style, { opacity: at, transform: [{ translateY }] }]}>{children}</Animated.View>;
 }
 
 /** Fades its content in when it is given some, and out when that becomes null. For what lies over a screen. */

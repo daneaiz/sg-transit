@@ -4,6 +4,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { findStop, findRoute, mergeServices, stopServices, stops, theme, type ServiceRow as ServiceRowData } from '@transport/shared';
 import { AlertBanner } from '../../components/AlertBanner';
+import { PlacesButton, usePlacesButtonReach } from '../../components/PlacesButton';
 import { ServiceRow } from '../../components/ServiceRow';
 import { SpotTop } from '../../components/SpotPicture';
 import { Toast } from '../../components/trip/Toast';
@@ -36,14 +37,16 @@ export default function StopRoute() {
 
 function StopScreen({ code }: { code: string }) {
   const p = usePalette();
+  const stop = findStop(stops, code);
   const { data, error, lastSuccess, refresh } = useArrivals(code);
   const { isSaved, toggle, add } = useFavourites();
   const { trip, collection } = useQuest();
   const { toast, say, clear } = useToast();
   const insets = useSafeAreaInsets();
+  const reach = usePlacesButtonReach();
+  const leads = !!stop && !!stopServices[code]?.length;
   const now = useNow();
   const [refreshing, setRefreshing] = useState(false);
-  const stop = findStop(stops, code);
   const saved = isSaved(code);
   const stale = isStale(now, lastSuccess);
   // The buses are still listed without their times, as they can be ridden all the same.
@@ -124,7 +127,7 @@ function StopScreen({ code }: { code: string }) {
           </View>
         ) : <View style={[styles.rule, { backgroundColor: p.line }]} />}
       </View>
-      <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
+      <ScrollView contentContainerStyle={{ paddingBottom: leads ? reach : 0 }} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
         <AlertBanner style={styles.alert} />
         {listed.length > 0 ? (
           <Appear>
@@ -144,7 +147,8 @@ function StopScreen({ code }: { code: string }) {
           : <LoadingNote text="Loading bus times" />}
         {footer ? <Text style={[styles.foot, { color: p.mute }]}>{footer}</Text> : null}
       </ScrollView>
-      <Toast low inset={insets.bottom} toast={toast} onGone={clear} />
+      {leads ? <PlacesButton stop={code} /> : null}
+      <Toast low inset={leads ? reach : insets.bottom} toast={toast} onGone={clear} />
     </View>
   );
 }
