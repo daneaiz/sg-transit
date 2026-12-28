@@ -3,6 +3,7 @@ import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { distanceKm, inSingapore, stops, type Point, type Station } from '@transport/shared';
+import { MeMark } from '../MeMark';
 import { ISLAND, islandPadding, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
 import { useMapLoaded } from '../../hooks/useMapLoaded';
 import { useMapLook } from '../../hooks/useMapLook';
@@ -47,7 +48,6 @@ function Board({ lit, stations, me, lastPlace, top, location, onLocate, map }: Q
   const camera = useRef<CameraRef>(null);
   const collected = useMemo(() => stopsGeoJSON(stops.filter((s) => lit.has(s.code))), [lit]);
   const trains = useMemo(() => pointsGeoJSON(stations), [stations]);
-  const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
 
   const [size, setSize] = useState({ width: 0, height: 0 });
   const { ready, finished, onFinished } = useMapLoaded();
@@ -120,10 +120,7 @@ function Board({ lit, stations, me, lastPlace, top, location, onLocate, map }: Q
           <GeoJSONSource id="lit-stations" data={trains}>
             <Layer id="lit-station" type="circle" style={look.litStation} />
           </GeoJSONSource>
-          <GeoJSONSource id="me" data={here}>
-            <Layer id="me-halo" type="circle" style={look.halo} />
-            <Layer id="me-dot" type="circle" style={look.me} />
-          </GeoJSONSource>
+          <MeMark at={me} look={look} />
         </Map>
       ) : null}
       <MapVeil ready={ready} colors={colors} top={top} />

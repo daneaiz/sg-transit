@@ -19,6 +19,7 @@ import type { LocationState } from '../lib/tripLocation';
 import { Streets } from './quest/Network';
 import { Icon } from './ui/Icons';
 import { MapButton, MapButtons } from './ui/MapButton';
+import { MeMark } from './MeMark';
 import { MapCredit } from './ui/MapCredit';
 import { MapVeil } from './ui/MapVeil';
 
@@ -70,7 +71,6 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
   const litStopData = useMemo(() => stopsGeoJSON(stops.filter((s) => lit.has(s.code))), [lit]);
   const stationData = useMemo(() => stationDots(new Set(trains.map((s) => s.name))), [trains]);
   const litStationData = useMemo(() => pointsGeoJSON(trains), [trains]);
-  const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
   const pickedStation = useMemo(() => pointsGeoJSON(stations.filter((s) => s.name === stationName)), [stationName]);
   const pickedStop = useMemo(() => pointsGeoJSON(stops.filter((s) => s.code === stopCode)), [stopCode]);
   const drop = usePinDrop(stopCode, ready);
@@ -156,10 +156,7 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
           <Layer id="picked-ring" type="circle" style={more.pickedRing} />
           <Layer id="picked-station" type="circle" style={more.pickedStation} />
         </GeoJSONSource>
-        <GeoJSONSource id="me" data={here}>
-          <Layer id="me-halo" type="circle" style={look.halo} />
-          <Layer id="me-dot" type="circle" style={look.me} />
-        </GeoJSONSource>
+        <MeMark at={me} look={look} />
         <GeoJSONSource id="station-numbers" data={ALL_NUMBERS} hitbox={EXACT} onPress={pressed('station')}>
           <Layer id="station-number" type="symbol" minzoom={NUMBERS_FROM} style={more.number} />
         </GeoJSONSource>

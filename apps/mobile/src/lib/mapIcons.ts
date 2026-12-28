@@ -1,6 +1,10 @@
 import type { MapMode } from './osmStyle';
 
-// Drawn by scripts/build-map-icons.mjs. The names are those that exploreLook asks for.
+// Drawn by scripts/build-map-icons.mjs.
+
+export const FACING_ICON = { facing: require('../../assets/map/facing.png') as number };
+
+/** The names are those that exploreLook asks for. */
 export const MAP_ICONS: Record<MapMode, Record<string, number>> = {
   light: {
     'exit-light': require('../../assets/map/exit-light.png'),

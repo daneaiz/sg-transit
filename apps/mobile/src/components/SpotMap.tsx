@@ -1,7 +1,7 @@
 import { Camera, GeoJSONSource, Images, Layer, Map } from '@maplibre/maplibre-react-native';
-import type { CameraRef } from '@maplibre/maplibre-react-native';
+import type { CameraRef, ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
 import { inSingapore, MIN_PER_KM, wayAlong, wayIn, type BusStop, type Point } from '@transport/shared';
 import { useMapLoaded } from '../hooks/useMapLoaded';
 import { useMapLook } from '../hooks/useMapLook';
@@ -14,8 +14,10 @@ import { osmStyle } from '../lib/osmStyle';
 import { spotView } from '../lib/spotView';
 import type { BusPlace } from '../lib/stopView';
 import { BusMark } from './BusMark';
+import { MeMark } from './MeMark';
 import { Streets } from './quest/Network';
 import { MapCredit } from './ui/MapCredit';
+import { MapRuler, type MapRulerRef } from './ui/MapRuler';
 import { MapVeil } from './ui/MapVeil';
 
 export type SpotMapProps = {
@@ -27,7 +29,7 @@ export type SpotMapProps = {
   height: number;
   /** Covered by the clock and the way back, in points. */
   top?: number;
-  /** Can be moved around. Otherwise it is a picture. */
+  /** Can be moved around, and has a ruler. Otherwise it is a picture. */
   moves?: boolean;
   /** Change this value to see the stop and the rider again, after moving around. */
   reset?: number;
@@ -47,7 +49,6 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
   const pin = useMemo(() => exploreLook(mode, colors, false).pin, [mode, colors]);
   const drop = usePinDrop(stop.code, ready, SCREEN_MS);
   const at = useMemo(() => pointsGeoJSON([stop]), [stop]);
-  const here = useMemo(() => pointsGeoJSON(me ? [me] : []), [me]);
   const [lat, lng] = [bus?.at?.lat, bus?.at?.lng];
   const coming = useMemo(() => (lat === undefined || lng === undefined ? null : { lat, lng }), [lat, lng]);
   const [service, to] = [bus?.service, bus?.to];
@@ -58,6 +59,11 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
     [stop, me, width, height, top, coming, line, guessKm],
   );
   const [start] = useState(view);
+  const ruler = useRef<MapRulerRef>(null);
+  const measure = moves ? (e: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+    const { zoom, center } = e.nativeEvent;
+    ruler.current?.see({ zoom, lat: center[1] });
+  } : undefined;
 
   // Takes in the rider and the bus once they are found, and follows as they move, unless the rider is looking around.
   const looking = useRef(false);
@@ -78,6 +84,7 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
         onRegionWillChange={(e) => {
           if (e.nativeEvent.userInteraction) looking.current = true;
         }}
+        onRegionIsChanging={measure} onRegionDidChange={measure}
       >
         <Camera ref={camera} initialViewState={start} />
         <Images images={MAP_ICONS[mode]} />
@@ -85,10 +92,7 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
         <GeoJSONSource id="spot" data={at}>
           <Layer id="spot-dot" type="circle" style={look.tripStart} />
         </GeoJSONSource>
-        <GeoJSONSource id="me" data={here}>
-          <Layer id="me-halo" type="circle" style={look.halo} />
-          <Layer id="me-dot" type="circle" style={look.me} />
-        </GeoJSONSource>
+        <MeMark at={me} look={look} />
         <GeoJSONSource id="spot-pin" data={at}>
           <Layer id="pin" type="symbol" style={{ ...pin, ...drop }} />
         </GeoJSONSource>
@@ -96,6 +100,7 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
       </Map>
       <MapVeil ready={ready} colors={colors} top={top} />
       <MapCredit />
+      {moves ? <MapRuler ref={ruler} start={{ zoom: start.zoom, lat: start.center[1] }} /> : null}
     </View>
   );
 }

@@ -1,4 +1,4 @@
-// Draws the plates behind station numbers and exit letters on the Explore map, and its pin, as apps/mobile/assets/map/*.png.
+// Draws the plates behind station numbers and exit letters on the Explore map, its pin, and the arrow on the rider's dot, as apps/mobile/assets/map/*.png.
 // Run `node scripts/build-map-icons.mjs` after changing a colour here or a line in packages/shared/src/mrt.ts.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
@@ -7,6 +7,8 @@ import { crc32, deflateSync } from "node:zlib";
 const SCALES = [1, 3];
 const SAMPLES = 4;
 const LRT = "#6b6c72";
+/** The red of the rider's dot. */
+const ALERT = "#e14535";
 
 const mrt = readFileSync(new URL("../packages/shared/src/mrt.ts", import.meta.url), "utf8");
 const lines = [...mrt.matchAll(/code: "(\w+)", name: "[^"]+", color: "(#\w+)"/g)].map((m) => [m[1], m[2]]);
@@ -102,6 +104,22 @@ function pin({ fill, stem, edge, hole }) {
   }];
 }
 
+/** Points up from the top edge of the rider's dot, which hides its foot. 48 square, with the dot in the middle, to turn around it. */
+const FACING = { size: 48, tip: 6, foot: 14, half: 6.5, round: 1.2, edge: 1.8 };
+
+function facing({ fill, edge }) {
+  const [inner, outer] = [rgb(fill), rgb(edge)];
+  const { size, tip, foot, half, round } = FACING;
+  const mid = size / 2;
+  // How far outside the arrow, below 0 inside: its three sides.
+  const slope = Math.hypot(half, foot - tip);
+  return [size, size, (x, y) => {
+    const side = ((Math.abs(x - mid) * (foot - tip)) - (y - tip) * half) / slope;
+    const far = Math.max(side, y - foot) - round;
+    return far <= 0 ? inner : far <= FACING.edge ? outer : null;
+  }];
+}
+
 const out = new URL("../apps/mobile/assets/map/", import.meta.url);
 mkdirSync(out, { recursive: true });
 const write = (name, picture) => {
@@ -115,3 +133,4 @@ for (const [mode, m] of Object.entries(MODES)) {
     write(`plate-${line.toLowerCase()}-${mode}`, plate({ width: 40, height: 20, radius: 5, border: 4 / 3, fill, edge: m.edge }));
   }
 }
+write("facing", facing({ fill: ALERT, edge: "#ffffff" }));

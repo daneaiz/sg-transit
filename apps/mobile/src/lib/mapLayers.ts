@@ -61,6 +61,12 @@ export const lineLook = (m: MapColors) => ({
   me: { circleColor: theme.alert, circleRadius: 8, circleStrokeColor: '#ffffff', circleStrokeWidth: 3 },
 } as const);
 
+/** The arrow on the rider's dot, between the dot and its light. Turns with the map. */
+export const FACING = {
+  iconImage: 'facing', iconAllowOverlap: true, iconIgnorePlacement: true, iconRotationAlignment: 'map', iconPitchAlignment: 'map',
+  iconOpacityTransition: { duration: 250, delay: 0 },
+} as const;
+
 /** What is left of the way of a bus to the stop. */
 export const BUS_WAY = { lineColor: theme.coming, lineWidth: 5, ...round } as const;
 
