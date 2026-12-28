@@ -11,8 +11,8 @@ import { compareService } from "./services";
 export type PlaceKind = "food" | "mall" | "station";
 /** A bus to a place: where it ends, how long it rides, and where to get off, that far from the place in a straight line. */
 export type BusThere = { service: string; to: string; minutes: number; off: { code: string; name: string }; walkKm: number };
-/** codes: of a station. buses: the quickest first. */
-export type PlaceAlong = { kind: PlaceKind; name: string; codes: string[]; buses: BusThere[] };
+/** codes: of a station. minutes: the shortest ride there. buses: the least walking first, then the quickest. */
+export type PlaceAlong = { kind: PlaceKind; name: string; codes: string[]; minutes: number; buses: BusThere[] };
 
 /** As far as anyone wants to walk from the bus. */
 const WALK_KM = 0.3;
@@ -34,6 +34,9 @@ export function bestBuses(buses: BusThere[]): { fastest: BusThere[]; leastWalk: 
   };
   return { fastest: least(total, SAME_MIN), leastWalk: least(walk, SAME_WALK_KM) };
 }
+
+/** A walk to the nearest 10 m, as it is shown. */
+const tens = (km: number) => Math.round(km * 100);
 
 type Place = { kind: PlaceKind; name: string; codes: string[]; doors: Point[] };
 const spot = (kind: PlaceKind) => ({ name, lat, lng }: Point & { name: string }): Place => ({ kind, name, codes: [], doors: [{ lat, lng }] });
@@ -91,8 +94,9 @@ export function placesAlong(stop: string): PlaceAlong[] {
     }
   }
   return [...there].map(([{ kind, name, codes }, found]) => {
-    const all = [...found.values()].sort((a, b) => a.minutes - b.minutes || compareService(a.service, b.service));
-    const buses = all.filter((b) => !tooSlow(b.minutes, all[0].minutes)).map(({ total: _, ...b }) => b);
-    return { kind, name, codes, buses };
-  }).sort((a, b) => a.buses[0].minutes - b.buses[0].minutes || (a.name < b.name ? -1 : 1));
+    const all = [...found.values()], minutes = Math.min(...all.map((b) => b.minutes));
+    const buses = all.filter((b) => !tooSlow(b.minutes, minutes)).map(({ total: _, ...b }) => b)
+      .sort((a, b) => tens(a.walkKm) - tens(b.walkKm) || a.minutes - b.minutes || compareService(a.service, b.service));
+    return { kind, name, codes, minutes, buses };
+  }).sort((a, b) => a.minutes - b.minutes || (a.name < b.name ? -1 : 1));
 }

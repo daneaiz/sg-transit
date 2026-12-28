@@ -25,7 +25,7 @@ describe("placesAlong", () => {
   const along = placesAlong("70201");
   it("finds food, malls and stations, the quickest first", () => {
     for (const kind of ["food", "mall", "station"]) expect(along.some((p) => p.kind === kind)).toBe(true);
-    const minutes = along.map((p) => p.buses[0].minutes);
+    const minutes = along.map((p) => p.minutes);
     expect(minutes).toEqual([...minutes].sort((a, b) => a - b));
   });
   it("names buses that call at the stop, and go on to where to get off", () => {
@@ -40,6 +40,12 @@ describe("placesAlong", () => {
         expect(findRoute(b.service, "70201", b.to)?.route.stops).toContain(b.off.code);
       }
     }
+  });
+  it("puts the bus with the least walking first, then the quickest", () => {
+    // Ang Mo Kio Int.
+    const { minutes, buses } = placesAlong("54009").find((p) => p.name === "Broadway Plaza")!;
+    expect(buses.map((b) => b.service)).toEqual(["138M", "86", "138", "265"]);
+    expect(minutes).toBe(buses[3].minutes);
   });
   it("leaves out what is there already", () => expect(along.some((p) => p.name === "MacPherson")).toBe(false));
   it("lists a place once", () => {

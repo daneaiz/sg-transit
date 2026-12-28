@@ -113,7 +113,7 @@ function PlaceRow({ stop, place, open, onToggle }: { stop: string; place: PlaceA
   const p = usePalette();
   // Scrolled away and back while open, it comes back open.
   const [already] = useState(open);
-  const { name, codes, buses } = place;
+  const { name, codes, minutes, buses } = place;
   const more = buses.length - MOST;
   const { fastest, leastWalk } = bestBuses(buses);
   return (
@@ -122,7 +122,7 @@ function PlaceRow({ stop, place, open, onToggle }: { stop: string; place: PlaceA
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${name}${codes.length > 0 ? ' station' : ''}, about ${buses[0].minutes} min by bus ${buses.map((b) => b.service).join(', ')}`}
+        accessibilityLabel={`${name}${codes.length > 0 ? ' station' : ''}, about ${minutes} min by bus ${buses.map((b) => b.service).join(', ')}`}
         style={styles.row}
       >
         <View style={styles.line}>
@@ -130,7 +130,7 @@ function PlaceRow({ stop, place, open, onToggle }: { stop: string; place: PlaceA
             <Text style={[styles.name, { color: p.ink }]} numberOfLines={1}>{name}</Text>
             {codes.map((code) => <LineTag key={code} size="tiny" line={code} />)}
           </View>
-          <Text style={[styles.minutes, { color: p.ink }]}>{buses[0].minutes} min</Text>
+          <Text style={[styles.minutes, { color: p.ink }]}>{minutes} min</Text>
         </View>
         <View style={styles.plates}>
           {buses.slice(0, MOST).map((b) => <Plate key={b.service} size="small" label={b.service} />)}
@@ -141,7 +141,7 @@ function PlaceRow({ stop, place, open, onToggle }: { stop: string; place: PlaceA
         {open ? (
           <View style={styles.buses}>
             {buses.map((b) => {
-              const tags = [fastest.includes(b) && 'Fastest', leastWalk.includes(b) && 'Least walking'].filter((t) => t !== false);
+              const tags = [leastWalk.includes(b) && 'Least walking', fastest.includes(b) && 'Fastest'].filter((t) => t !== false);
               return (
                 <Press
                   key={b.service}
