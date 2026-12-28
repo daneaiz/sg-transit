@@ -6,10 +6,8 @@ import { usePalette } from '../hooks/usePalette';
 import { inExpoGo } from '../lib/expoGo';
 import { openSettings } from '../lib/openSettings';
 import type { LocationState } from '../lib/tripLocation';
-import { LAP, MapPanel } from './MapPanel';
 import { StopCard } from './StopCard';
 import type StopMapType from './StopMap';
-import type { Picked } from './StopMap';
 import { Appear } from './ui/Appear';
 import { Button } from './ui/Button';
 import { LoadingNote } from './ui/Loading';
@@ -75,27 +73,9 @@ export function NearbyStops({ from, location, onAllow, refreshToken, titled }: P
   );
 }
 
-/** Every stop and station on a map that fills its place. Under it, the buses of the stop tapped or the exits of the station. */
-export function StopsOnMap({ from, location, onLocate, refreshToken }: Pick<Props, 'from' | 'location' | 'refreshToken'> & {
-  /** Looks for the phone, asking for permission if need be. */
-  onLocate(): Promise<Point | null>;
-}) {
-  const [picked, setPicked] = useState<Picked>(null);
-  if (!StopMap) return <Note text="The map needs the full app. Expo Go can't show it." />;
-  return (
-    <View style={styles.fill}>
-      <View style={styles.fill}>
-        <StopMap picked={picked} onPick={setPicked} me={from ?? null} location={location} onLocate={onLocate} foot={LAP} />
-      </View>
-      <MapPanel picked={picked} me={from} refreshToken={refreshToken} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   off: { marginTop: 20, marginBottom: 24 },
   heading: { paddingTop: 10 },
-  fill: { flex: 1 },
   more: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 20 },
   moreText: { fontSize: 17, fontWeight: '600' },
 });

@@ -6,13 +6,15 @@ import { pageAt } from '../../lib/pages';
 import { Tabs } from './Tabs';
 
 /** Tabs over pages that lie side by side: tap a tab, or swipe the page, which the bar under the tabs follows. */
-export function SwipeTabs<K extends string>({ tabs, chosen, onChoose, page, above, grip, children }: {
+export function SwipeTabs<K extends string>({ tabs, chosen, onChoose, page, above, cover, grip, children }: {
   tabs: readonly { key: K; label: string }[];
   chosen: K;
   onChoose(key: K): void;
   page(key: K, shown: boolean): ReactNode;
   /** Over the tabs. */
   above?: ReactNode;
+  /** Lies on the tabs themselves. */
+  cover?: ReactNode;
   /** Touches on the tabs and what is over them, to drag it all by. */
   grip?: ViewProps;
   /** Lies over the pages. */
@@ -48,17 +50,20 @@ export function SwipeTabs<K extends string>({ tabs, chosen, onChoose, page, abov
     <View style={styles.fill}>
       <View {...grip}>
         {above}
-        <Tabs
-          tabs={tabs}
-          chosen={chosen}
-          position={width > 0 ? Animated.divide(x, width) : undefined}
-          onChoose={(key) => {
-            const i = tabs.findIndex((t) => t.key === key);
-            heading.current = i;
-            scroller.current?.scrollTo({ x: i * width, animated: !still });
-            onChoose(key);
-          }}
-        />
+        <View>
+          <Tabs
+            tabs={tabs}
+            chosen={chosen}
+            position={width > 0 ? Animated.divide(x, width) : undefined}
+            onChoose={(key) => {
+              const i = tabs.findIndex((t) => t.key === key);
+              heading.current = i;
+              scroller.current?.scrollTo({ x: i * width, animated: !still });
+              onChoose(key);
+            }}
+          />
+          {cover}
+        </View>
       </View>
       <View
         style={styles.fill}

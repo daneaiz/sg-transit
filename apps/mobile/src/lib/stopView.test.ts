@@ -1,4 +1,4 @@
-import { couldntUpdateLabel, isStale, nextBusesText, nextBusPlace, staleTimesLabel, timesGrey, busesNote, crowdLabel, deckLabel, lineCodeFromDataMall, stopTitle, updatedLabel, rowLabels, steadyKeys, timesMissing, towards } from './stopView';
+import { couldntUpdateLabel, isStale, nextBusesText, nextBusPlace, staleTimesLabel, timesGrey, busesNote, crowdLabel, deckLabel, lineCodeFromDataMall, stopTitle, updatedLabel, rowLabels, servedBothWays, steadyKeys, timesMissing, towards } from './stopView';
 import { ServerError } from '../api';
 
 const stop = { code: '83139', name: 'Blk 1', road: 'Some Rd', lat: 1, lng: 1 };
@@ -177,5 +177,13 @@ describe('timesMissing', () => {
     expect(timesMissing({ error: new ServerError('x') }, ['40'], night, false)).toBe(true);
     expect(timesMissing({ error: new Error('offline') }, ['40'], noon, false)).toBe(false);
     expect(timesMissing({}, ['40'], noon, false)).toBe(false);
+  });
+});
+
+describe('servedBothWays', () => {
+  it('knows a stop that a bus calls at both ways', () => expect(servedBothWays('10499')).toBe(true));
+  it('leaves out the usual stop, and one that is not known', () => {
+    expect(servedBothWays('01012')).toBe(false);
+    expect(servedBothWays('99999')).toBe(false);
   });
 });

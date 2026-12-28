@@ -1,4 +1,4 @@
-import { etaLabel, inSingapore, type ArrivalsResponse, type BusStop, type Load, type NextBus, type Point, type ServiceRow } from '@transport/shared';
+import { busRoutes, etaLabel, inSingapore, stopServices, type ArrivalsResponse, type BusStop, type Load, type NextBus, type Point, type ServiceRow } from '@transport/shared';
 import { ServerError } from '../api';
 import { hourInSingapore } from './notice';
 
@@ -134,3 +134,7 @@ export function rowLabels(rows: ServiceRow[], stops: BusStop[]): { key: string; 
     return { key, to: stop ? stop.name : `Stop ${r.destination}` };
   });
 }
+
+/** Whether a bus calls at the stop on its way in both directions, so that its times say where each goes. */
+export const servedBothWays = (code: string): boolean =>
+  (stopServices[code] ?? []).some((service) => (busRoutes[service] ?? []).filter((r) => r.stops.includes(code)).length > 1);

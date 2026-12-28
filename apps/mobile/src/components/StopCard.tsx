@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { formatKm, mergeServices, stopServices, stops } from '@transport/shared';
 import type { BusStop } from '@transport/shared';
 import { useArrivals } from '../hooks/useArrivals';
@@ -26,6 +26,7 @@ export function StopCard({
   km,
   refreshToken,
   alone = false,
+  style,
 }: {
   stop?: BusStop;
   code?: string;
@@ -34,6 +35,7 @@ export function StopCard({
   refreshToken?: number;
   /** Not in a list, so no line below it. */
   alone?: boolean;
+  style?: StyleProp<ViewStyle>;
 }) {
   const code = stop?.code ?? codeProp ?? '';
   const title = stopTitle(stop, code);
@@ -73,7 +75,7 @@ export function StopCard({
       onPress={() => router.push(`/stop/${code}`)}
       accessibilityRole="button"
       accessibilityLabel={`${title}, stop ${code}${km !== undefined ? `, ${formatKm(km)} away` : ''}. ${spoken || (message ?? 'Loading')}`}
-      style={styles.card}
+      style={[styles.card, style]}
     >
       <View style={styles.head}>
         <Text style={[styles.name, { color: p.ink }]} numberOfLines={1}>

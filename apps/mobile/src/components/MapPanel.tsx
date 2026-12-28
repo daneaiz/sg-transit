@@ -12,11 +12,9 @@ import { Text } from './ui/Text';
 export const LAP = 16;
 
 /** Under a map of stops: the buses of the stop tapped, or the exits of the station. The same wherever there is such a map. */
-export function MapPanel({ picked, me, refreshToken, children }: {
+export function MapPanel({ picked, me, children }: {
   picked: Picked;
   me: Point | null | undefined;
-  /** Change this value to refresh the stop shown. */
-  refreshToken?: number;
   /** What to do with it, below. */
   children?: ReactNode;
 }) {
@@ -32,7 +30,7 @@ export function MapPanel({ picked, me, refreshToken, children }: {
           </Appear>
         ) : 'stop' in picked ? (
           <Appear key={picked.stop} style={styles.card}>
-            <StopCard alone code={picked.stop} stop={stop} km={me && stop ? distanceKm(me, stop) : undefined} refreshToken={refreshToken} />
+            <StopCard alone code={picked.stop} stop={stop} km={me && stop ? distanceKm(me, stop) : undefined} />
           </Appear>
         ) : (
           <Appear key={picked.station} style={styles.card}><StationCard name={picked.station} me={me} /></Appear>

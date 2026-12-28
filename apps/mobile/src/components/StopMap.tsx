@@ -1,8 +1,8 @@
 import { Camera, GeoJSONSource, Images, Layer, Map } from '@maplibre/maplibre-react-native';
-import type { CameraRef } from '@maplibre/maplibre-react-native';
+import type { CameraRef, MapRef } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { inSingapore, stations, stops, type Point } from '@transport/shared';
+import { findStop, inSingapore, stations, stops, type Point } from '@transport/shared';
 import { locateTarget, pointsGeoJSON, stopsGeoJSON } from '../lib/mapData';
 import { useMapLoaded } from '../hooks/useMapLoaded';
 import { useMapLook } from '../hooks/useMapLook';
@@ -12,6 +12,7 @@ import { useQuest } from '../hooks/useQuest';
 import { MAP_ICONS } from '../lib/mapIcons';
 import { exploreLook, FAR_STOPS_UNTIL, NUMBERS_FROM, STOPS_FROM } from '../lib/mapLayers';
 import { litStations, litStops } from '../lib/questHome';
+import { SCREEN_MS } from '../lib/motion';
 import { openSettings } from '../lib/openSettings';
 import { osmStyle } from '../lib/osmStyle';
 import { closestTo, exitDots, findStation, stationBounds, stationDots, stationNumbers, stopDots } from '../lib/stationMap';
@@ -37,6 +38,8 @@ type Props = {
   onLocate(): Promise<Point | null>;
   /** How much of the map's foot is covered, in points. */
   foot: number;
+  /** The same with a stop picked, where that covers more. */
+  stopFoot?: number;
 };
 
 type SourcePress = NonNullable<ComponentProps<typeof GeoJSONSource>['onPress']>;
@@ -44,6 +47,8 @@ type SourcePress = NonNullable<ComponentProps<typeof GeoJSONSource>['onPress']>;
 const ALL_NUMBERS = stationNumbers(stations);
 const ALL_EXITS = exitDots(stations.map((s) => s.name));
 const FINGER = { top: 12, right: 12, bottom: 12, left: 12 };
+/** The room a stop keeps to what is below it. */
+const CLEAR = 28;
 const EXACT = { top: 2, right: 2, bottom: 2, left: 2 };
 
 /** Every stop, station and exit to tap, on the same map as the home screen's. Opens close in on the rider if they are known. */
@@ -52,11 +57,13 @@ export default function StopMap(props: Props) {
   return <Board key={map.mode} {...props} map={map} />;
 }
 
-function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { map: ReturnType<typeof useMapLook> }) {
+function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, map }: Props & { map: ReturnType<typeof useMapLook> }) {
   const p = usePalette();
   const { mode, colors, look } = map;
   const { collection } = useQuest();
   const camera = useRef<CameraRef>(null);
+  const board = useRef<MapRef>(null);
+  const size = useRef({ width: 0, height: 0 });
   const north = useRef<NorthRef>(null);
   const { ready, finished, onFinished } = useMapLoaded();
   const [locating, setLocating] = useState(false);
@@ -108,6 +115,17 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
       padding: { top: 64, right: 72, bottom: foot + 40, left: 40 }, duration: 700,
     });
   };
+  /** Moves the map up when what comes up for a stop would cover it. */
+  const clear = async (code: string) => {
+    const stop = findStop(stops, code);
+    if (!stop || !board.current) return;
+    const { width, height } = size.current;
+    const [, y] = await board.current.project([stop.lng, stop.lat]);
+    const over = y - (height - stopFoot - CLEAR);
+    if (over <= 0) return;
+    const center = await board.current.unproject([width / 2, height / 2 + over]);
+    camera.current?.easeTo({ center, duration: SCREEN_MS });
+  };
   const pressed = (key: 'station' | 'code'): SourcePress => (e) => {
     const { features, lngLat } = e.nativeEvent;
     const value = closestTo(features, lngLat as [number, number])?.properties?.[key];
@@ -116,11 +134,14 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
     if (key === 'station') return pickStation(String(value));
     settled.current = true;
     onPick({ stop: String(value) });
+    // Without it the stop is only covered, and the map can still be dragged.
+    if (stopFoot > foot) clear(String(value)).catch(() => {});
   };
 
   return (
-    <View style={[styles.fill, { backgroundColor: colors.ground }]}>
+    <View style={[styles.fill, { backgroundColor: colors.ground }]} onLayout={(e) => { size.current = e.nativeEvent.layout; }}>
       <Map
+        ref={board}
         style={styles.fill}
         mapStyle={style}
         attribution={false}
@@ -183,7 +204,7 @@ function Board({ picked, onPick, me, location, onLocate, foot, map }: Props & { 
         </MapButtons>
         <NorthButton ref={north} camera={camera} style={styles.north} />
       </View>
-      <MapCredit bottom={foot + 6} />
+      <MapCredit bottom={(stopCode === null ? foot : stopFoot) + 6} />
     </View>
   );
 }
