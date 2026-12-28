@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   boardingStep, busRoutes, closeTrip, emptyCollection, findRoute, isRide, pointAtKm, ridePlan, rideReward, startTrip,
-  stops, stopsBefore, tripStep, wayAlong, wayIn, roadBetween, distanceKm, type Point, type ActiveTrip, type BoardingState, type Collection, type Fix, type TripEffect, type TripEvent,
+  stops, stopsBefore, tripStep, wayAlong, wayIn, roadBetween, distanceKm, legLine, rideKm, stopOnLine, type Point, type ActiveTrip, type BoardingState, type Collection, type Fix, type TripEffect, type TripEvent,
 } from "../src";
 
 const lengthOf = (line: Point[]) => line.slice(1).reduce((sum, b, i) => sum + distanceKm(line[i], b), 0);
@@ -187,5 +187,29 @@ describe("the way of a bus to the stop", () => {
     }
     expect(all).toBeGreaterThan(80);
     expect(missed).toBe(0);
+  });
+});
+
+describe("a ride on the map", () => {
+  const roads = leg.stops.slice(1).map((s, i) => roadBetween(leg.stops[i].code, s.code));
+  it("follows the road, with its stops on the line", () => {
+    const line = legLine(leg);
+    for (const p of roads.flatMap((r) => r ?? [])) expect(nearestTo(line, p)).toBeLessThan(0.02);
+    expect(line.length).toBeGreaterThan(leg.stops.length);
+    for (const s of leg.stops) {
+      expect(nearestTo(line, stopOnLine(leg, s))).toBeLessThan(0.003);
+      expect(distanceKm(stopOnLine(leg, s), s)).toBeLessThan(0.07);
+    }
+  });
+  it("leaves a planned trip's line and stops as they came", () => {
+    const planned = { ...leg, ride: undefined };
+    expect(legLine(planned)).toEqual(leg.line.map(([lat, lng]) => ({ lat, lng })));
+    expect(stopOnLine(planned, leg.stops[2])).toBe(leg.stops[2]);
+  });
+  it("finds the bus on the road, and off it by the straight line", () => {
+    const at = (leg.stops[3].km + leg.stops[4].km) / 2;
+    expect(rideKm(leg, pointAtKm(leg, at), leg.stops[3].km, 3)).toBeCloseTo(at, 2);
+    const p = pointAtKm(leg, at);
+    expect(rideKm(leg, { lat: p.lat + 0.05, lng: p.lng }, leg.stops[3].km, 3)).toBeNull();
   });
 });

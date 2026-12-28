@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  boardingStep, directionStep, etaLabel, isRide, lineColor, mergeServices, otherWay, pointAtKm, stopServices,
+  boardingStep, directionStep, etaLabel, isRide, lineColor, mergeServices, otherWay, pointAtKm, stopOnLine, stopServices,
   type ActiveTrip, type BoardingState, type DirectionState, type Fix, type TripLeg,
 } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
@@ -205,15 +205,15 @@ export function RideView() {
   if (leg.mode !== 'walk') {
     const next = leg.stops[Math.min(trip.legs[trip.leg].status === 'waiting' ? 0 : trip.legs[trip.leg].reached + 1,
       leg.stops.length - 1)];
-    addLabel('next', next.name, next);
+    addLabel('next', next.name, stopOnLine(leg, next));
     const after = riding ? leg.stops[trip.legs[trip.leg].reached + 2] : undefined;
-    if (after) addLabel('after', after.name, after);
+    if (after) addLabel('after', after.name, stopOnLine(leg, after));
   }
   const legEnd = leg.stops[leg.stops.length - 1];
   const lastLeg = trip.plan.legs[trip.plan.legs.length - 1];
   const tripEnd = lastLeg.stops[lastLeg.stops.length - 1];
-  if (legEnd) addLabel('leg-end', legEnd.name, legEnd);
-  if (tripEnd) addLabel('trip-end', trip.to, tripEnd);
+  if (legEnd) addLabel('leg-end', legEnd.name, stopOnLine(leg, legEnd));
+  if (tripEnd) addLabel('trip-end', trip.to, stopOnLine(lastLeg, tripEnd));
 
   // A walk has no stops of its own: what comes after it says more.
   const stops = leg.mode === 'walk' ? [] : timelineStops(trip, collection);

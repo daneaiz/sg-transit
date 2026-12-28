@@ -3,7 +3,7 @@ import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { theme, type Point, type TripPlan } from '@transport/shared';
+import { stopOnLine, theme, type Point, type TripPlan } from '@transport/shared';
 import { useGlide } from '../../hooks/useGlide';
 import { useMapLoaded } from '../../hooks/useMapLoaded';
 import { useMapLook } from '../../hooks/useMapLook';
@@ -87,7 +87,8 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
   const leg = plan.legs[legIndex];
   const zoom = FOLLOW_ZOOM[leg.mode];
   const bounds = useMemo(() => tripBounds(plan), [plan]);
-  const end = plan.legs[plan.legs.length - 1].stops.at(-1);
+  const lastLeg = plan.legs[plan.legs.length - 1], lastStop = lastLeg.stops.at(-1);
+  const end = lastStop && stopOnLine(lastLeg, lastStop);
   const overview = useFade(mode === 'overview');
   // What lies flat on the ground leans back along with the map.
   const flat = useFade(mode === 'overview', FOLLOW_MS);

@@ -1,5 +1,5 @@
 import { legAward, POINTS, rideKey, seenKey, type Collection, type LegAward, type TripLogEntry } from "./quest";
-import { canAdvance, indexAtKm, isGoodFix, nearEnd, onRideRoute, snapOnLine, timeIndex, type Fix, type Known } from "./tripProgress";
+import { canAdvance, indexAtKm, isGoodFix, nearEnd, rideKm, snapOnLine, timeIndex, type Fix, type Known } from "./tripProgress";
 import type { TripLeg, TripPlan } from "./types";
 
 // A trip in progress, driven by the phone one event at a time. Pure: tripStep never changes the trip it is given.
@@ -165,9 +165,9 @@ class Step {
   private rideFix(f: Fix, now: number, lastFixAt: number | undefined): ActiveTrip | null {
     const s = this.state;
     const hours = Math.max(0, now - Math.max(lastFixAt ?? 0, s.startedAt!)) / 3600_000;
-    const snap = snapOnLine(this.leg, f, Math.max(s.km, this.leg.stops[s.reached].km), 3 + hours * RIDE_KMH);
-    if (!onRideRoute(this.leg, snap)) return this.t;
-    s.km = snap.km;
+    const km = rideKm(this.leg, f, Math.max(s.km, this.leg.stops[s.reached].km), 3 + hours * RIDE_KMH);
+    if (km === null) return this.t;
+    s.km = km;
     this.reach(indexAtKm(this.leg, s.km));
     if (!nearEnd(this.leg, f) || s.km < this.leg.km - END_KM) return this.t;
     s.confirmed = true;

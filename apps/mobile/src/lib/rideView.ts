@@ -1,5 +1,5 @@
 import {
-  bearingAt, canAdvance, distanceKm, FIX_FRESH_MS, isGoodFix, lastKnown, legAward, lineColor, lineUntil, locationLost, pointAtKm, seenKey, theme, timeIndex, timeKm,
+  bearingAt, canAdvance, distanceKm, FIX_FRESH_MS, isGoodFix, lastKnown, legAward, legLine, lineColor, lineUntil, locationLost, pointAtKm, seenKey, stopOnLine, theme, timeIndex, timeKm,
   isRide, type MapColors, type ActiveTrip, type Collection, type DirectionState, type Fix, type Point, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
 } from '@transport/shared';
 import { boundsOf } from './mapData';
@@ -239,7 +239,7 @@ export function tripLinesGeoJSON(
     features: plan.legs.map((leg) => ({
       type: 'Feature',
       // GeoJSON order is [lng, lat]
-      geometry: { type: 'LineString', coordinates: leg.line.map(([lat, lng]) => [lng, lat]) },
+      geometry: { type: 'LineString', coordinates: legLine(leg).map(({ lat, lng }) => [lng, lat]) },
       properties: {
         kind: leg.mode,
         color: leg.mode === 'bus' ? colors.ink : leg.mode === 'mrt' ? lineColor(leg.service) : colors.walk,
@@ -267,29 +267,28 @@ export function tripLit(t: ActiveTrip): Point[] {
   return t.plan.legs.slice(0, t.leg + 1).flatMap((leg, i) => {
     const s = t.legs[i];
     const earns = s.award !== undefined || (s.status === 'riding' && !t.noPoints);
-    return isVehicle(leg) && earns ? leg.stops.slice(0, s.reached + 1) : [];
+    return isVehicle(leg) && earns ? leg.stops.slice(0, s.reached + 1).map((stop) => stopOnLine(leg, stop)) : [];
   });
 }
 
 export function tripStopsGeoJSON(plan: TripPlan): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
     type: 'FeatureCollection',
-    features: plan.legs.filter(isVehicle).flatMap((leg) => leg.stops.map((s) => ({
-      type: 'Feature' as const,
-      geometry: { type: 'Point' as const, coordinates: [s.lng, s.lat] },
-      properties: {},
-    }))),
+    features: plan.legs.filter(isVehicle).flatMap((leg) => leg.stops.map((stop) => {
+      const { lat, lng } = stopOnLine(leg, stop);
+      return { type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [lng, lat] }, properties: {} };
+    })),
   };
 }
 
 /** [west, south, east, north] around every leg's line and stops. */
 export function tripBounds(plan: TripPlan): [number, number, number, number] {
-  return boundsOf(plan.legs.flatMap((leg) => [...leg.line.map(([lat, lng]) => ({ lat, lng })), ...leg.stops]));
+  return boundsOf(plan.legs.flatMap((leg) => [...legLine(leg), ...leg.stops]));
 }
 
 /** Where a trip starts and where it ends. A leg whose line is not known goes by its stops. */
 export function tripEnds(plan: TripPlan): [Point | undefined, Point | undefined] {
-  const all = plan.legs.flatMap((leg): Point[] => (leg.line.length > 0 ? leg.line.map(([lat, lng]) => ({ lat, lng })) : leg.stops));
+  const all = plan.legs.flatMap((leg): Point[] => (leg.line.length > 0 ? legLine(leg) : leg.stops));
   return [all[0], all.at(-1)];
 }
 
@@ -345,7 +344,7 @@ export function riddenParts(plan: TripPlan, effects: TripEffect[]): { line: Poin
   const awards = legAwards(effects);
   return plan.legs.filter(isVehicle).slice(0, awards.length).flatMap((leg, i) => {
     const line = lineUntil(leg, awards[i].km);
-    return line.length > 1 ? [{ line, stops: leg.stops.filter((s) => s.km <= awards[i].km) }] : [];
+    return line.length > 1 ? [{ line, stops: leg.stops.filter((s) => s.km <= awards[i].km).map((s) => stopOnLine(leg, s)) }] : [];
   });
 }
 

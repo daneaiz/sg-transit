@@ -1,6 +1,6 @@
 import { bearing, distanceKm, type Point } from "./geo";
 import { roadBetween } from "./roads";
-import type { TripLeg } from "./types";
+import type { TripLeg, TripStop } from "./types";
 
 // Where a rider is on a bus or MRT leg, and whether they have boarded it.
 // Every km here is measured from the leg's start, on the same scale as TripStop.km.
@@ -16,7 +16,7 @@ export const isGoodFix = (f: Fix, now: number) => f.accuracy <= MAX_ACCURACY_M &
 type Segment = { a: Point; b: Point; from: number; to: number };
 
 /**
- * The leg's line as segments, scaled so that together they measure leg.km. Repeated points are dropped.
+ * The leg's line as segments, straight from stop to stop on a ride, scaled so that together they measure leg.km. Repeated points are dropped.
  * None when the line or the leg has no length to measure.
  */
 function segments(leg: TripLeg): Segment[] {
@@ -38,6 +38,36 @@ function segments(leg: TripLeg): Segment[] {
     return segment;
   });
 }
+
+/** slack: how far off it still counts as on the ride. onRoad: it follows the road, not straight from stop to stop. */
+type RoadSegment = Segment & { slack: number; onRoad: boolean };
+const roadsOf = new WeakMap<TripLeg, RoadSegment[]>();
+
+/** A ride's line along the roads it takes, on the stops' own km. Straight from stop to stop where the road is not known. */
+function roadSegments(leg: TripLeg): RoadSegment[] {
+  const known = roadsOf.get(leg);
+  if (known) return known;
+  const all = leg.stops.slice(1).flatMap((to, i): RoadSegment[] => {
+    const from = leg.stops[i];
+    const gap = to.km - from.km;
+    if (!(gap > 0)) return [];
+    const road = roadBetween(from.code, to.code);
+    const points = road ?? [from, to];
+    const parts = points.slice(1).map((b, j) => ({ a: points[j], b, length: distanceKm(points[j], b) })).filter((s) => s.length > 0);
+    const scale = gap / parts.reduce((sum, s) => sum + s.length, 0);
+    let km = from.km;
+    return parts.map(({ a, b, length }) => {
+      const start = km;
+      km += length * scale;
+      return { a, b, from: start, to: km, slack: rideSlack(gap), onRoad: road !== null };
+    });
+  });
+  roadsOf.set(leg, all);
+  return all;
+}
+
+/** The leg's line as it is on the map, and as the rider is followed along it. */
+const drawn = (leg: TripLeg): Segment[] => (leg.ride ? roadSegments(leg) : segments(leg));
 
 /** t: 0 at the segment's start, 1 at its end. */
 const between = ({ a, b }: Segment, t: number): Point =>
@@ -62,10 +92,14 @@ const PASS_MARGIN_KM = 0.03;
  * to the later pass.
  */
 export function snapOnLine(leg: TripLeg, p: Point, fromKm: number, aheadKm = 3): { km: number; distance: number } {
+  return snapOn(drawn(leg), p, fromKm, aheadKm);
+}
+
+function snapOn(line: Segment[], p: Point, fromKm: number, aheadKm: number): { km: number; distance: number } {
   const start = Math.max(0, fromKm - 0.2), end = fromKm + aheadKm;
   const squash = Math.cos(p.lat * Math.PI / 180);
   // The nearest point to p on each segment in the window, in line order.
-  const nearest = segments(leg).filter((s) => s.to >= start && s.from <= end)
+  const nearest = line.filter((s) => s.to >= start && s.from <= end)
     .map((s) => nearestOn(s, p, squash, start, end));
   const limit = Math.max(PASS_KM, Math.min(...nearest.map((n) => n.distance)) + PASS_MARGIN_KM);
 
@@ -90,10 +124,17 @@ export const snapKm = (leg: TripLeg, p: Point, fromKm: number): number => snapOn
  */
 const rideSlack = (gapKm: number) => Math.min(Math.max(0.15, gapKm / 4), 2);
 
-/** Whether a point snapped on a ride's line was close enough to it to be on the bus. */
-export function onRideRoute(leg: TripLeg, snap: { km: number; distance: number }): boolean {
-  const s = segmentAt(leg, snap.km);
-  return s !== undefined && snap.distance <= rideSlack(s.to - s.from);
+/**
+ * How far along a ride p is, looking as snapOnLine does, or null when it is not on the route. Goes by the road, and by the straight
+ * line between stops where the bus is not on the road it was thought to take.
+ */
+export function rideKm(leg: TripLeg, p: Point, fromKm: number, aheadKm: number): number | null {
+  const road = roadSegments(leg), straight = segments(leg);
+  const onRoad = snapOn(road, p, fromKm, aheadKm);
+  if (onRoad.distance <= (holding(road, onRoad.km)?.slack ?? -1)) return onRoad.km;
+  const s = snapOn(straight, p, fromKm, aheadKm);
+  const at = holding(straight, s.km);
+  return at && s.distance <= rideSlack(at.to - at.from) ? s.km : null;
 }
 
 /** Whether p lies on the leg's line (within 50 m, or a ride's slack) somewhere past its start. Searches the whole line. */
@@ -124,32 +165,6 @@ const SAME_ROAD_KM = 0.05;
 /** Nearer than this along the line, two stretches are one pass, such as both sides of a corner. */
 const ONE_PASS_KM = 0.3;
 
-type RoadSegment = Segment & { slack: number };
-const roadsOf = new WeakMap<TripLeg, RoadSegment[]>();
-
-/** A ride's line along the roads it takes, on the stops' own km. Straight from stop to stop where the road is not known. */
-function roadSegments(leg: TripLeg): RoadSegment[] {
-  const known = roadsOf.get(leg);
-  if (known) return known;
-  const all = leg.stops.slice(1).flatMap((to, i): RoadSegment[] => {
-    const from = leg.stops[i];
-    const gap = to.km - from.km;
-    if (!(gap > 0)) return [];
-    const road = roadBetween(from.code, to.code);
-    const points = road ?? [from, to];
-    const parts = points.slice(1).map((b, j) => ({ a: points[j], b, length: distanceKm(points[j], b) })).filter((s) => s.length > 0);
-    const scale = gap / parts.reduce((sum, s) => sum + s.length, 0);
-    let km = from.km;
-    return parts.map(({ a, b, length }) => {
-      const start = km;
-      km += length * scale;
-      return { a, b, from: start, to: km, slack: road ? ROAD_SLACK_KM : rideSlack(gap) };
-    });
-  });
-  roadsOf.set(leg, all);
-  return all;
-}
-
 /**
  * What is left of a ride's way for a bus at p: from there along the roads it takes, to the last stop. guessKm: about how far
  * that should be by the time it takes, which tells apart two passes of one road. null when the bus is off its way, or
@@ -158,7 +173,7 @@ function roadSegments(leg: TripLeg): RoadSegment[] {
 export function wayAlong(leg: TripLeg, p: Point, guessKm: number): Point[] | null {
   const squash = Math.cos(p.lat * Math.PI / 180);
   const line = roadSegments(leg);
-  const near = line.map((s) => ({ ...nearestOn(s, p, squash), slack: s.slack })).filter((n) => n.distance <= n.slack)
+  const near = line.map((s) => ({ ...nearestOn(s, p, squash), slack: s.onRoad ? ROAD_SLACK_KM : s.slack })).filter((n) => n.distance <= n.slack)
     .sort((a, b) => a.distance - b.distance);
   const passes: typeof near = [];
   for (const n of near) {
@@ -185,13 +200,10 @@ export function wayAlong(leg: TripLeg, p: Point, guessKm: number): Point[] | nul
 }
 
 /** The segment holding km; where two meet, the one leading onwards. */
-function segmentAt(leg: TripLeg, km: number): Segment | undefined {
-  const all = segments(leg);
-  return all.find((s) => km < s.to) ?? all[all.length - 1];
-}
+const holding = <S extends Segment>(line: S[], km: number): S | undefined => line.find((s) => km < s.to) ?? line[line.length - 1];
 
 export function pointAtKm(leg: TripLeg, km: number): Point {
-  const s = segmentAt(leg, km);
+  const s = holding(drawn(leg), km);
   if (!s) {
     const [lat, lng] = leg.line[0] ?? [leg.stops[0].lat, leg.stops[0].lng];
     return { lat, lng };
@@ -199,16 +211,25 @@ export function pointAtKm(leg: TripLeg, km: number): Point {
   return between(s, Math.min(Math.max((km - s.from) / (s.to - s.from), 0), 1));
 }
 
+/** The leg's whole line, for a map: along the roads on a ride. */
+export function legLine(leg: TripLeg): Point[] {
+  const all = leg.ride ? roadSegments(leg) : [];
+  return all.length > 0 ? [...all.map((s) => s.a), all[all.length - 1].b] : leg.line.map(([lat, lng]) => ({ lat, lng }));
+}
+
+/** Where a stop goes on the leg's line on a map. A ride's stops lie on the road, not beside it. */
+export const stopOnLine = (leg: TripLeg, stop: TripStop): Point => (leg.ride ? pointAtKm(leg, stop.km) : stop);
+
 /** The leg's line from its start to km. */
 export function lineUntil(leg: TripLeg, km: number): Point[] {
-  const done = segments(leg).filter((s) => s.from < km);
+  const done = drawn(leg).filter((s) => s.from < km);
   if (done.length === 0) return [];
   return [...done.map((s) => s.a), pointAtKm(leg, km)];
 }
 
 /** Compass direction of the line at km: 0 is north, 90 east. */
 export function bearingAt(leg: TripLeg, km: number): number {
-  const s = segmentAt(leg, km);
+  const s = holding(drawn(leg), km);
   return s ? bearing(s.a, s.b) : 0;
 }
 

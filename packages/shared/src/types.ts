@@ -39,7 +39,7 @@ export type TripLeg = {
   km: number;
   line: [number, number][];
   stops: TripStop[];
-  /** A bus ridden with no destination (see ridePlan). Its line runs straight from stop to stop. */
+  /** A bus ridden with no destination (see ridePlan). Its line runs straight from stop to stop: legLine follows the roads. */
   ride?: true;
 };
 /** leaveAt: when to set off, in ms, when known. */
