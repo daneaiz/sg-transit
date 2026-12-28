@@ -45,7 +45,7 @@ const letter = (code) => code.replace(/^Exit /, "");
 const inOrder = (a, b) => a.code.localeCompare(b.code, "en", { numeric: true });
 
 /**
- * The exits of each station, by its name. LTA lists the newest by number only ("CC9"), and some exits twice: the one
+ * The exits of each station, by its name. LTA lists the newest by number only ("CC9", "DT37 / TE31"), and some exits twice: the one
  * closest to the station stands for them.
  * @param {{ properties: { STATION_NA: string, EXIT_CODE: string }, geometry: { coordinates: number[] } }[]} features
  * @param {{ name: string, lat: number, lng: number, codes: string[] }[]} stations
@@ -56,7 +56,7 @@ export function toExits(features, stations) {
   const found = new Map();
   for (const { properties: p, geometry } of features) {
     const listed = p.STATION_NA.trim();
-    const station = byCode.get(listed) ?? byName.get(listed.replace(/ (?:MRT|LRT) STATION$/, ""));
+    const station = listed.split(" / ").map((code) => byCode.get(code)).find(Boolean) ?? byName.get(listed.replace(/ (?:MRT|LRT) STATION$/, ""));
     const [lng, lat] = geometry.coordinates.map((x) => Number(x.toFixed(6)));
     if (!station || !Number.isFinite(lat) || !Number.isFinite(lng)) continue;
     const exit = { code: letter(p.EXIT_CODE.trim()), lat, lng };

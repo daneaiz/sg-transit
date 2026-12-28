@@ -32,10 +32,10 @@ describe("toExits", () => {
   it("finds a station by its name or its number, with exits in order", () => {
     const list = [
       exit("PAYA LEBAR MRT STATION", "Exit B", 103.892, 1.318), exit("PAYA LEBAR MRT STATION", "Exit A", 103.893, 1.318),
-      exit("CC9", "E", 103.8925, 1.318), exit("DT4", "10", 103.77, 1.35), exit("DT4", "2", 103.77, 1.35),
+      exit("CC9", "E", 103.8925, 1.318), exit("EW8 / CC9", "F", 103.8925, 1.318), exit("DT4", "10", 103.77, 1.35), exit("DT4", "2", 103.77, 1.35),
     ];
     const exits = toExits(list, stations);
-    expect(exits["Paya Lebar"].map((e) => e.code)).toEqual(["A", "B", "E"]);
+    expect(exits["Paya Lebar"].map((e) => e.code)).toEqual(["A", "B", "E", "F"]);
     expect(exits.Hume.map((e) => e.code)).toEqual(["2", "10"]);
   });
   it("keeps the closer of an exit listed twice, and skips stations not on the list", () => {

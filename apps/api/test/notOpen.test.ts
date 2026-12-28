@@ -14,8 +14,8 @@ describe("isUnopenedStation", () => {
     "MARINA SOUTH PIER MRT STATION (NS28)", "MARINA SOUTH PIER MRT STATION EXIT A", "BUKIT BROWN CHINESE CEMETERY", "AMK HUB", "",
   ])("is not for %s", (name) => expect(isUnopenedStation(name)).toBe(false));
 
-  it("never hides a station the app knows, but for Marina South, which has no trains yet", () => {
+  it("never hides a station the app knows", () => {
     const hidden = stations.filter((s) => s.codes.length > 0 && isUnopenedStation(`${s.name.toUpperCase()} MRT STATION (${s.codes.join(" / ")})`));
-    expect(hidden.map((s) => s.name)).toEqual(["Marina South"]);
+    expect(hidden.map((s) => s.name)).toEqual([]);
   });
 });

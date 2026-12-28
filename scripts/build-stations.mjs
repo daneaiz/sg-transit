@@ -8,11 +8,9 @@ import { keepKnown, toExits, toStations } from "./lib/stations.mjs";
 const QUERIES = ["MRT STATION", "LRT STATION", "GUL CIRCLE MRT STATION", "JURONG EAST MRT STATION", "MARINA BAY MRT STATION"];
 /** OneMap gives this station only the number of a line being built. */
 const CODES = { "Jurong East": ["EW24", "NS1"] };
-// On OneMap's list, but its trip planner had no trains there on 24 Dec 2026, so a trip cannot collect them.
-// Take a name off when its station opens.
-const NOT_SERVED = new Set([
-  "Bedok South", "Bukit Brown", "Defu", "Mount Pleasant", "Pasir Ris East", "Sungei Bedok", "Teck Ghee", "Teck Lee", "Xilin",
-]);
+// On OneMap's list, but not open on 28 Dec 2026, so a trip cannot collect them. Its trip planner stops trains at Marina
+// South all the same. Take a name off when its station opens, and off apps/api/lib/notOpen.ts too.
+const NOT_SERVED = new Set(["Bukit Brown", "Defu", "Marina South", "Mount Pleasant", "Pasir Ris East", "Teck Ghee"]);
 const PAUSE_MS = 300;
 const BUSY_WAIT_MS = 15_000;
 const TRIES = 5;
