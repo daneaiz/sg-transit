@@ -63,16 +63,17 @@ export function TrainIcon({ size = 22, color }: Drawn) {
   );
 }
 
-const DECKS: Record<NextBus['type'], { source: number; width: number }> = {
-  SD: { source: require('../../../assets/images/bus-single.png'), width: 22 },
-  DD: { source: require('../../../assets/images/bus-double.png'), width: 22 },
-  BD: { source: require('../../../assets/images/bus-bendy.png'), width: 33 },
+const DECKS: Record<NextBus['type'], { source: number; width: number; height: number }> = {
+  SD: { source: require('../../../assets/images/bus-single.png'), width: 28, height: 22 },
+  DD: { source: require('../../../assets/images/bus-double.png'), width: 28, height: 24 },
+  BD: { source: require('../../../assets/images/bus-bendy.png'), width: 35, height: 22 },
 };
 
 /** A bus from the side: one deck or two; a bendy bus is longer, with a joint. All stand on the same line. */
 export function DeckIcon({ type, color }: { type: NextBus['type']; color: string }) {
-  const { source, width } = DECKS[type] ?? DECKS.SD;
-  return <Image source={source} tintColor={color} style={{ width, height: 22 }} />;
+  const { source, width, height } = DECKS[type] ?? DECKS.SD;
+  // The double decker is taller: the extra goes above the row, so the wheels stay on the same line.
+  return <Image source={source} tintColor={color} style={{ width, height, marginTop: 22 - height }} />;
 }
 
 /** A bookmark: outlined, or filled when `filled`. The fill lies under the outline, in the same shape. */
