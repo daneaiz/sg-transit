@@ -4,6 +4,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { distanceKm, findStop, formatKm, ridePlan, stops } from '@transport/shared';
 import { NextBuses } from '../../components/NextBuses';
+import { PlacesPanel } from '../../components/PlacesPanel';
 import { SpotMap } from '../../components/SpotPicture';
 import { Reveal } from '../../components/ui/Appear';
 import { Icon } from '../../components/ui/Icons';
@@ -20,7 +21,10 @@ import { openSettings } from '../../lib/openSettings';
 const ROUGH = 'Bus location is a rough guess.';
 const GONE = 'Grey bus just left.';
 
-/** Where a stop is, on a map that fills the screen. With a service, about that bus: where it goes, when it comes and where it is. */
+/**
+ * Where a stop is, on a map that fills the screen. With what its buses go past below it.
+ * With a service, about that bus: where it goes, when it comes and where it is.
+ */
 export default function StopMapRoute() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
@@ -76,7 +80,7 @@ export default function StopMapRoute() {
           </>
         ) : null}
       </View>
-      {service === undefined ? null : (
+      {service === undefined ? (stop ? <PlacesPanel stop={code} /> : null) : (
         <View style={[styles.note, { paddingBottom: insets.bottom + 4 }]}>
           <Reveal from={0}>{place || gone ? <Text style={[styles.noteText, { color: p.mute }]}>{ROUGH}</Text> : null}</Reveal>
           <Reveal from={0}>{gone ? <Text style={[styles.noteText, { color: p.mute }]}>{GONE}</Text> : null}</Reveal>

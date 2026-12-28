@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { busRoutes, findRoute, placesAlong, stops, stopServices } from "../src";
+
+describe("placesAlong", () => {
+  // Opp MacPherson Stn Exit D.
+  const along = placesAlong("70201");
+  it("finds food, malls and stations, the quickest first", () => {
+    for (const kind of ["food", "mall", "station"]) expect(along.some((p) => p.kind === kind)).toBe(true);
+    const minutes = along.map((p) => p.buses[0].minutes);
+    expect(minutes).toEqual([...minutes].sort((a, b) => a - b));
+  });
+  it("names buses that call at the stop, and go on to where to get off", () => {
+    for (const { buses } of along) {
+      expect(new Set(buses.map((b) => b.service)).size).toBe(buses.length);
+      for (const b of buses) {
+        expect(stopServices["70201"]).toContain(b.service);
+        const route = busRoutes[b.service].find((r) => r.stops.at(-1) === b.to && r.stops.indexOf("70201") >= 0)!;
+        expect(route.stops.lastIndexOf(b.off.code)).toBeGreaterThan(route.stops.indexOf("70201"));
+        expect(b.walkKm).toBeLessThanOrEqual(0.3);
+        // The bus's own page can be opened with these.
+        expect(findRoute(b.service, "70201", b.to)?.route.stops).toContain(b.off.code);
+      }
+    }
+  });
+  it("leaves out what is there already", () => expect(along.some((p) => p.name === "MacPherson")).toBe(false));
+  it("lists a place once", () => {
+    const keys = along.filter((p) => p.kind === "station").map((p) => p.name);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+  it("has nothing for a stop it does not know", () => expect(placesAlong("00000")).toEqual([]));
+  it("has something from nearly every stop with buses", () => {
+    const some = stops.filter((s, i) => i % 25 === 0 && (stopServices[s.code] ?? []).length > 0);
+    expect(some.filter((s) => placesAlong(s.code).length > 0).length / some.length).toBeGreaterThan(0.9);
+  });
+});

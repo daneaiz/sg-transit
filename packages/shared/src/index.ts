@@ -7,6 +7,7 @@ export * from "./services";
 export * from "./data";
 export * from "./quest";
 export * from "./ride";
+export * from "./alongBuses";
 export * from "./roads";
 export * from "./tripProgress";
 export * from "./direction";

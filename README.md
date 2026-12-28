@@ -2,7 +2,7 @@
 
 A Singapore bus app. Search for a bus stop or a place, see live arrival times for every bus service that calls at the stop (services not running are marked "Not operating now"), browse stops on a map, save favourites under "My Stops", and see MRT/LRT service alerts at the top of every screen.
 
-Live data comes from LTA DataMall; search, stations and trip plans come from OneMap (© OneMap © Singapore Land Authority), station exits from LTA on data.gov.sg, and maps from OpenFreeMap (© OpenMapTiles © OpenStreetMap).
+Live data comes from LTA DataMall; search, stations and trip plans come from OneMap (© OneMap © Singapore Land Authority), station exits from LTA and hawker centres from NEA on data.gov.sg, malls from OpenStreetMap, and maps from OpenFreeMap (© OpenMapTiles © OpenStreetMap).
 
 The project has two parts: a small **API server** (hosts the secret keys and talks to LTA and OneMap) and the **phone app** (Android and iPhone, built with Expo).
 
@@ -73,7 +73,7 @@ Your XP is saved **only on this phone**: there is no account, so deleting the ap
 - `apps/mobile` — Expo (SDK 58) app using Expo Router; screens in `src/app`, components in `src/components`, hooks in `src/hooks`, pure helpers and tests in `src/lib`.
 - `packages/shared` — `@transport/shared`: shared logic, theme, and the generated data `data/stops.json` and `data/stop-services.json`.
 - `scripts/build-stops.mjs` — generates the stop data.
-- `packages/shared/data/openstreetmap` — the roads buses take, from OpenStreetMap and under its licence (see the README there). Keep it apart from the other data. `scripts/build-roads.mjs` generates it.
+- `packages/shared/data/openstreetmap` — the roads buses take and the malls, from OpenStreetMap and under its licence (see the README there). Keep it apart from the other data. `scripts/build-roads.mjs` and `scripts/build-places.mjs` generate it.
 
 ### Environment variables
 - `apps/api/.env.local` (see `.env.example`): `ONEMAP_EMAIL`, `ONEMAP_PASSWORD` (or a hand-made `ONEMAP_TOKEN`, expires in 3 days), `LTA_ACCOUNT_KEY`. Server-only; never prefix with `NEXT_PUBLIC_`.

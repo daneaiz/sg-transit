@@ -1,0 +1,83 @@
+import hawkersJson from "../data/hawker-centres.json";
+import mallsJson from "../data/openstreetmap/malls.json";
+import { busRoutes, stationExits, stations, stops, stopServices } from "./data";
+import { distanceKm, type Point } from "./geo";
+import { MIN_PER_KM } from "./ride";
+import { compareService } from "./services";
+
+// What the buses of a stop go past: hawker centres, malls and stations, with the buses to take there without a change.
+// The malls are from OpenStreetMap: what shows them must credit it.
+
+export type PlaceKind = "food" | "mall" | "station";
+/** A bus to a place: where it ends, how long it rides, and where to get off, that far from the place in a straight line. */
+export type BusThere = { service: string; to: string; minutes: number; off: { code: string; name: string }; walkKm: number };
+/** codes: of a station. buses: the quickest first. */
+export type PlaceAlong = { kind: PlaceKind; name: string; codes: string[]; buses: BusThere[] };
+
+/** As far as anyone wants to walk from the bus. */
+const WALK_KM = 0.3;
+const WALK_MIN_PER_KM = 13;
+/** A bus this much slower than the quickest goes the long way round. */
+const tooSlow = (minutes: number, best: number) => minutes > best * 1.5 + 5;
+
+type Place = { kind: PlaceKind; name: string; codes: string[]; doors: Point[] };
+const spot = (kind: PlaceKind) => ({ name, lat, lng }: Point & { name: string }): Place => ({ kind, name, codes: [], doors: [{ lat, lng }] });
+const places: Place[] = [
+  ...hawkersJson.map(spot("food")),
+  ...mallsJson.map(spot("mall")),
+  ...stations.map((s): Place => ({ kind: "station", name: s.name, codes: s.codes, doors: stationExits[s.name] ?? [s] })),
+];
+const byCode = new Map(stops.map((s) => [s.code, s]));
+
+/** A little more than WALK_KM, in degrees: a quick first look. */
+const NEAR = 0.003;
+const known = new Map<string, { place: Place; km: number }[]>();
+/** The places within a walk of a stop. */
+function around(code: string) {
+  let found = known.get(code);
+  if (found) return found;
+  found = [];
+  const stop = byCode.get(code);
+  if (stop) {
+    for (const place of places) {
+      let km = Infinity;
+      for (const d of place.doors) {
+        if (Math.abs(d.lat - stop.lat) < NEAR && Math.abs(d.lng - stop.lng) < NEAR) km = Math.min(km, distanceKm(stop, d));
+      }
+      if (km <= WALK_KM) found.push({ place, km });
+    }
+  }
+  known.set(code, found);
+  return found;
+}
+
+/** The places along every bus from a stop, the quickest to reach first. Leaves out those already within a walk of it. */
+export function placesAlong(stop: string): PlaceAlong[] {
+  const here = new Set(around(stop).map((a) => a.place));
+  const there = new Map<Place, Map<string, BusThere & { total: number }>>();
+  for (const service of stopServices[stop] ?? []) {
+    for (const route of busRoutes[service] ?? []) {
+      const from = route.stops.indexOf(stop);
+      if (from < 0) continue;
+      for (let i = from + 1; i < route.stops.length; i++) {
+        const off = byCode.get(route.stops[i]);
+        if (!off) continue;
+        for (const { place, km } of around(off.code)) {
+          if (here.has(place)) continue;
+          const ride = (route.km[i] - route.km[from]) * MIN_PER_KM, total = ride + km * WALK_MIN_PER_KM;
+          const buses = there.get(place) ?? new Map<string, BusThere & { total: number }>();
+          there.set(place, buses);
+          if ((buses.get(service)?.total ?? Infinity) <= total) continue;
+          buses.set(service, {
+            service, to: route.stops[route.stops.length - 1], minutes: Math.max(1, Math.ceil(ride)), off: { code: off.code, name: off.name }, walkKm: km, total,
+          });
+        }
+      }
+    }
+  }
+  return [...there].map(([{ kind, name, codes }, found]) => {
+    const all = [...found.values()].sort((a, b) => a.minutes - b.minutes || compareService(a.service, b.service));
+    const buses = all.filter((b) => !tooSlow(b.minutes, all[0].minutes)).map(({ total: _, ...b }) => b);
+    return { kind, name, codes, buses };
+  }).sort((a, b) => a.buses[0].minutes - b.buses[0].minutes || (a.name < b.name ? -1 : 1));
+}
