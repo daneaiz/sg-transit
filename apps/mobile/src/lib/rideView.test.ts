@@ -4,7 +4,7 @@ import {
 } from '@transport/shared';
 import { atStop, findingStop, resultHeadline,
   advanceLabel, arrivedLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, fitCamera, followBearing, tripBounds, tripEnds, noFixFallback,
-  noXpNote, passedLines, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
+  noXpNote, passedLines, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, mapLabels, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
 
 // Stops 1 km apart heading north from (1.30, 103.80).
@@ -115,6 +115,29 @@ describe('arrivedLabel', () => {
     expect(arrivedLabel(on(walk, mrt))).toBe("I'm at the station");
     expect(arrivedLabel(on(walk))).toBe("I'm here, finish trip");
     expect(arrivedLabel(on(bus, walk))).toBeNull();
+  });
+});
+
+describe('mapLabels', () => {
+  const names = (t: ActiveTrip) => mapLabels(t).map((l) => (l.inOverview ? `(${l.name})` : l.name));
+  /** A walk of so many km on from the end of a leg. */
+  const walkOn = (from: TripLeg, km: number): TripLeg => {
+    const at = from.stops.at(-1)!;
+    const stops = [{ ...at, km: 0 }, { ...at, code: '', name: 'Destination', lat: at.lat + km * KM_LAT, km }];
+    return { mode: 'walk', service: '', towards: 'Destination', minutes: 5, km, line: stops.map((s) => [s.lat, s.lng]), stops };
+  };
+  const trip = (...legs: TripLeg[]) => startTrip(plan(...legs), 'Home', T0, emptyCollection());
+
+  it('names one of the last station and the end of the trip when they are close, and the end in the overview', () => {
+    const last = mrt.stops.at(-1)!.name;
+    expect(names(trip(mrt, walkOn(mrt, 0.3)))).toEqual([mrt.stops[0].name, last, '(Home)']);
+    expect(names(trip(mrt, walkOn(mrt, 0.8)))).toEqual([mrt.stops[0].name, last, 'Home']);
+    // A bus is followed from closer by, so the same names stand apart.
+    expect(names(trip(bus, walkOn(bus, 0.3)))).toEqual([bus.stops[0].name, bus.stops.at(-1)!.name, 'Home']);
+  });
+
+  it('names the end of the trip on the walk to it', () => {
+    expect(names(trip(walkOn(mrt, 0.3)))).toEqual(['Home']);
   });
 });
 

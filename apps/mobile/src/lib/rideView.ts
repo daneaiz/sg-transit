@@ -173,6 +173,38 @@ export function arrivedLabel(t: ActiveTrip): string | null {
   return next ? `I'm at the ${next.mode === 'bus' ? 'bus stop' : 'station'}` : "I'm here, finish trip";
 }
 
+/** inOverview: left out while following the rider, where it would lie over the name of a stop close by. */
+export type MapLabel = { key: string; name: string; at: Point; inOverview?: boolean };
+
+/** Closer than this, two names lie over each other when following the rider. Trains are followed from further out. */
+const LABELS_KM = { bus: 0.13, walk: 0.13, mrt: 0.5 };
+
+/** The names on the ride's map: the next two stops, where to get off, and where the trip ends. The first of two close by stays. */
+export function mapLabels(t: ActiveTrip): MapLabel[] {
+  const leg = t.plan.legs[t.leg], s = t.legs[t.leg];
+  const labels: MapLabel[] = [];
+  const near = (at: Point) => labels.some((l) => distanceKm(l.at, at) < LABELS_KM[leg.mode]);
+  const add = (key: string, stop: TripLeg['stops'][number] | undefined) => {
+    if (!stop) return;
+    const at = stopOnLine(leg, stop);
+    if (!near(at)) labels.push({ key, name: stop.name, at });
+  };
+  if (isVehicle(leg)) {
+    add('next', leg.stops[s.status === 'waiting' ? 0 : Math.min(s.reached + 1, leg.stops.length - 1)]);
+    if (s.status === 'riding') add('after', leg.stops[s.reached + 2]);
+  }
+  const lastLeg = t.plan.legs[t.plan.legs.length - 1], end = lastLeg.stops.at(-1);
+  // A walk to the end of the trip only knows it as "Destination".
+  if (isVehicle(leg) || leg !== lastLeg) add('leg-end', leg.stops.at(-1));
+  if (end) {
+    const at = stopOnLine(lastLeg, end);
+    if (!labels.some((l) => l.at.lat === at.lat && l.at.lng === at.lng)) {
+      labels.push({ key: 'trip-end', name: t.to, at, ...(near(at) && { inOverview: true }) });
+    }
+  }
+  return labels;
+}
+
 /** Whether a train's place on the map is a guess, as it is in a tunnel: no good fix has come for a while. */
 export function guessing(t: ActiveTrip, now: number): boolean {
   const s = t.legs[t.leg];

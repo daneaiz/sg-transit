@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  boardingStep, directionStep, etaLabel, isRide, lineColor, mergeServices, otherWay, pointAtKm, stopOnLine, stopServices,
+  boardingStep, directionStep, etaLabel, isRide, lineColor, mergeServices, otherWay, pointAtKm, stopServices,
   type ActiveTrip, type BoardingState, type DirectionState, type Fix, type TripLeg,
 } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
@@ -16,7 +16,7 @@ import { useSampleLocation } from '../../hooks/useSampleLocation';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  arrivedLabel, atStop, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, passedLines, rideButtons, rideSummary,
+  arrivedLabel, atStop, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, mapLabels, passedLines, rideButtons, rideSummary,
   timelineStops, tripLit, walkOver, wayNotice,
 } from '../../lib/rideView';
 import { DRAWER, firstShown } from '../../lib/stopDrawer';
@@ -42,7 +42,7 @@ import { StopDrawer } from './StopDrawer';
 import { ROW, StopRows, StopTimeline } from './StopTimeline';
 import { Toast } from './Toast';
 import { TripNotice } from './TripNotice';
-import type { TripMapLabel, TripMapProps } from './TripMap';
+import type { TripMapProps } from './TripMap';
 
 // Expo Go has no MapLibre native code, and importing MapLibre there crashes at load: list only there.
 const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
@@ -201,23 +201,6 @@ export function RideView() {
   const board = () =>
     void dispatch({ type: 'board', at: boardGate.at ?? clockNow(), evidence: boardGate.evidence });
 
-  const labels: TripMapLabel[] = [];
-  const addLabel = (key: string, name: string, at: { lat: number; lng: number }) => {
-    if (!labels.some((l) => l.at.lat === at.lat && l.at.lng === at.lng)) labels.push({ key, name, at });
-  };
-  if (leg.mode !== 'walk') {
-    const next = leg.stops[Math.min(trip.legs[trip.leg].status === 'waiting' ? 0 : trip.legs[trip.leg].reached + 1,
-      leg.stops.length - 1)];
-    addLabel('next', next.name, stopOnLine(leg, next));
-    const after = riding ? leg.stops[trip.legs[trip.leg].reached + 2] : undefined;
-    if (after) addLabel('after', after.name, stopOnLine(leg, after));
-  }
-  const legEnd = leg.stops[leg.stops.length - 1];
-  const lastLeg = trip.plan.legs[trip.plan.legs.length - 1];
-  const tripEnd = lastLeg.stops[lastLeg.stops.length - 1];
-  if (legEnd) addLabel('leg-end', legEnd.name, stopOnLine(leg, legEnd));
-  if (tripEnd) addLabel('trip-end', trip.to, stopOnLine(lastLeg, tripEnd));
-
   // A walk has no stops of its own: what comes after it says more.
   const stops = leg.mode === 'walk' ? [] : timelineStops(trip, collection);
   const timeline = { stops, color, riding, earning: !trip.noPoints, guess, at: atStop(trip, now) };
@@ -291,7 +274,7 @@ export function RideView() {
               bearing={followBearing(leg, km, fix, now)}
               passed={passed}
               lit={lit}
-              labels={labels}
+              labels={mapLabels(trip)}
               note={guess ? guessNote(state) : null}
               km={kmRidden(trip, km)}
               foot={DRAWER.radius}

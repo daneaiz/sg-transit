@@ -14,7 +14,7 @@ import { onScreen } from '../../lib/compass';
 import { linesGeoJSON, pointsGeoJSON } from '../../lib/mapData';
 import { FACING_ICON } from '../../lib/mapIcons';
 import { MOVE_MS, SETTLE } from '../../lib/motion';
-import { fitCamera, guessNote, tripBounds, tripLinesGeoJSON, tripStopsGeoJSON } from '../../lib/rideView';
+import { fitCamera, guessNote, tripBounds, tripLinesGeoJSON, tripStopsGeoJSON, type MapLabel } from '../../lib/rideView';
 import { Stations } from '../quest/Network';
 import { Reveal } from '../ui/Appear';
 import { Icon, RouteIcon } from '../ui/Icons';
@@ -23,7 +23,6 @@ import { MapCredit } from '../ui/MapCredit';
 import { MapVeil } from '../ui/MapVeil';
 import { Text } from '../ui/Text';
 
-export type TripMapLabel = { key: string; name: string; at: Point };
 export type TripMapProps = {
   plan: TripPlan;
   legIndex: number;
@@ -37,7 +36,7 @@ export type TripMapProps = {
   passed: Point[][];
   /** The stops lit so far. */
   lit: Point[];
-  labels: TripMapLabel[];
+  labels: MapLabel[];
   /** The marker is a guess, and why: it turns grey, and this shows over the foot of the map. */
   note: string | null;
   /** How far the trip has ridden, in the corner. */
@@ -176,7 +175,7 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
         {labels.map((l) => (
           <Marker key={l.key} id={`label-${l.key}`} lngLat={[l.at.lng, l.at.lat]} anchor="bottom" offset={[0, -8]}>
             {/* From far out only the trip's end is named: the others would pile up. */}
-            <Animated.View style={[styles.label, { backgroundColor: p.button, opacity: l.at.lat === end?.lat && l.at.lng === end.lng ? 1 : behind }]}>
+            <Animated.View style={[styles.label, { backgroundColor: p.button, opacity: l.inOverview ? overview : l.at.lat === end?.lat && l.at.lng === end.lng ? 1 : behind }]}>
               <Text style={[styles.labelText, { color: p.onButton }]} numberOfLines={1}>
                 {l.name}
               </Text>
