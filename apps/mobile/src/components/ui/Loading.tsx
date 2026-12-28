@@ -48,19 +48,20 @@ function Road({ road }: { road: string }) {
   return ROAD_DOTS.map((i) => <View key={i} style={[styles.roadDot, { left: i * ROAD_PITCH, backgroundColor: road }]} />);
 }
 
+/** A tyre around a plain hub looks the same at every angle, so the wheels don't turn: the road and the bob show the driving. */
+function Wheels({ ink }: { ink: string }) {
+  return WHEELS.map((x) => <Animated.Image key={x} source={WHEEL} tintColor={ink} style={[styles.wheel, { left: x - WHEEL_SIZE / 2 }]} />);
+}
+
 function DrivingBus({ ink, road }: Colours) {
   const bob = useLoop(600);
-  const turn = useLoop(800);
   const slide = useLoop(500);
   const translateY = bob.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -0.8, -1.6, -0.8, 0] });
-  const rotate = turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   const translateX = slide.interpolate({ inputRange: [0, 1], outputRange: [0, -ROAD_SLIDE] });
   return (
     <View style={styles.bus}>
       <Animated.Image source={BODY} tintColor={ink} style={[styles.body, { transform: [{ translateY }] }]} />
-      {WHEELS.map((x) => (
-        <Animated.Image key={x} source={WHEEL} tintColor={ink} style={[styles.wheel, { left: x - WHEEL_SIZE / 2, transform: [{ rotate }] }]} />
-      ))}
+      <Wheels ink={ink} />
       <Animated.View style={[styles.road, { transform: [{ translateX }] }]}><Road road={road} /></Animated.View>
     </View>
   );
@@ -70,7 +71,7 @@ function StillBus({ ink, road }: Colours) {
   return (
     <Breathe style={styles.bus}>
       <Animated.Image source={BODY} tintColor={ink} style={styles.body} />
-      {WHEELS.map((x) => <Animated.Image key={x} source={WHEEL} tintColor={ink} style={[styles.wheel, { left: x - WHEEL_SIZE / 2 }]} />)}
+      <Wheels ink={ink} />
       <View style={styles.road}><Road road={road} /></View>
     </Breathe>
   );
