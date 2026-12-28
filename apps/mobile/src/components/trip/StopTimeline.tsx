@@ -54,12 +54,13 @@ export function StopTimeline(props: Props) {
 }
 
 /**
- * Reached stops in yellow and ticked, new ones marked. The one the ride is at blinks, or on the way the next one. Before the ride, the ones the bus has
+ * Reached stops in yellow and ticked, new ones marked. The one the ride is at blinks, its glow too, or on the way the next one. Before the ride, the ones the bus has
  * already left are grey, and the rider's own is filled. Each is ROW high.
  */
 export function StopRows({ stops, color, riding = false, earning = true, guess = false, at = false }: Props) {
   const p = usePalette();
   const current = stops.findIndex((s) => s.current);
+  const on = useBlink(riding);
   return (
     <>
       {stops.map((s, i) => {
@@ -74,15 +75,15 @@ export function StopRows({ stops, color, riding = false, earning = true, guess =
               {i > 0 ? <View style={[styles.above, { backgroundColor: reached ? color : p.line }]} /> : null}
               {i < stops.length - 1 ? <View style={[styles.below, { backgroundColor: riding && s.passed ? color : p.line }]} /> : null}
               <Pop on={lit} by={1.7}>
-                {lit ? <Glow size={DOT} /> : null}
+                {lit ? <View style={[styles.glow, { opacity: here && !on ? 0 : 1 }]}><Glow size={DOT} /></View> : null}
                 <View
                   style={[
                     styles.dot,
                     { borderColor: next && !guess ? theme.alertDeep : reached || s.current ? p.ink : gone ? p.line : p.mute, backgroundColor: here ? p.bg : lit ? theme.accent : s.current && !riding ? p.ink : p.bg },
                   ]}
                 />
-                {here ? <Blink color={earning ? theme.accent : p.ink} /> : null}
-                {next ? <Blink color={guess ? theme.light.mute : theme.alert} /> : null}
+                {here ? <Blink on={on} color={earning ? theme.accent : p.ink} /> : null}
+                {next ? <Blink on={on} color={guess ? theme.light.mute : theme.alert} /> : null}
               </Pop>
             </View>
             <Text
@@ -105,16 +106,22 @@ export function StopRows({ stops, color, riding = false, earning = true, guess =
   );
 }
 
-/** Fills a stop's dot, on and off at once. Steady with Reduce Motion. */
-function Blink({ color }: { color: string }) {
+/** Fills a stop's dot while on. */
+const Blink = ({ on, color }: { on: boolean; color: string }) => <View style={[styles.blink, { backgroundColor: color, opacity: on ? 1 : 0 }]} />;
+
+/** On and off at once, over and over, starting on. Stays on with Reduce Motion, or when not active. */
+function useBlink(active: boolean): boolean {
   const still = useReducedMotion();
   const [on, setOn] = useState(true);
   useEffect(() => {
-    if (still) return;
+    if (still || !active) return;
     const id = setInterval(() => setOn((was) => !was), BLINK_MS);
-    return () => clearInterval(id);
-  }, [still]);
-  return <View style={[styles.blink, { backgroundColor: color, opacity: on || still ? 1 : 0 }]} />;
+    return () => {
+      clearInterval(id);
+      setOn(true);
+    };
+  }, [still, active]);
+  return on;
 }
 
 const BLINK_MS = 600;
@@ -130,6 +137,7 @@ const styles = StyleSheet.create({
   above: { position: 'absolute', top: 0, height: ROW / 2, width: 3 },
   below: { position: 'absolute', bottom: 0, height: ROW / 2, width: 3 },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: EDGE },
+  glow: { position: 'absolute', top: 0, left: 0 },
   blink: {
     position: 'absolute', left: EDGE, top: EDGE, width: DOT - EDGE * 2, height: DOT - EDGE * 2, borderRadius: DOT / 2 - EDGE,
   },
