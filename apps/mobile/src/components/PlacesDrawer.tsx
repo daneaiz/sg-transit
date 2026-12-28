@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { Animated, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatKm, placesAlong, type PlaceAlong, type PlaceKind } from '@transport/shared';
 import { usePalette } from '../hooks/usePalette';
+import { usePullUp } from '../hooks/usePullUp';
 import { SCREEN_MS } from '../lib/motion';
 import { openRide } from '../lib/openRide';
+import { DRAWER } from '../lib/stopDrawer';
 import { Appear } from './ui/Appear';
 import { Fold } from './ui/Fold';
 import { Icon } from './ui/Icons';
@@ -21,16 +23,26 @@ const NONE: Record<PlaceKind, string> = {
 };
 /** As many bus numbers as fit on one line. The rest are a tap away. */
 const MOST = 5;
-/** The tabs, and two places and a half: a cut-off one shows there is more to scroll to. */
-const HEIGHT = 46 + 212;
+/** While closed: its handle, the tabs, and two places. The bottom of the screen shows a little of the next. */
+const CLOSED = DRAWER.top + 46 + 184;
+/** The map left above it when open, with the button on it. */
+const STRIP = 76;
+
+/** How much of the bottom of the screen it covers while closed. */
+export const usePlacesHeight = () => CLOSED + useSafeAreaInsets().bottom;
 
 /** To the nearest 10 m, as it is a straight line and not the way there. */
 const walk = (km: number) => `about ${formatKm(Math.max(1, Math.round(km * 100)) / 100)}`;
 
-/** What the buses of a stop go past: food, malls and stations, each with the buses to take. A tap on one says where to get off. */
-export function PlacesPanel({ stop }: { stop: string }) {
+/**
+ * What the buses of a stop go past: food, malls and stations, each with the buses to take. A tap on one says where to get off.
+ * Over the foot of the map: a few places until it is tapped or pulled up. Lies at the bottom of its parent, whose height is `room`.
+ */
+export function PlacesDrawer({ stop, room }: { stop: string; room: number }) {
   const p = usePalette();
-  const insets = useSafeAreaInsets();
+  const closed = usePlacesHeight();
+  const height = Math.max(room - STRIP, closed);
+  const { open, settle, whole, handle, slide, toggle, pulled } = usePullUp(height - closed);
   const [kind, setKind] = useState<PlaceKind>('food');
   // Looked up once the screen has slid in, as it takes long enough to make that stutter.
   const [found, setFound] = useState<PlaceAlong[]>();
@@ -39,22 +51,42 @@ export function PlacesPanel({ stop }: { stop: string }) {
     return () => clearTimeout(later);
   }, [stop]);
   return (
-    <View style={[styles.panel, { height: HEIGHT + insets.bottom, backgroundColor: p.bg, borderTopColor: p.line }]}>
+    <Animated.View {...whole} style={[styles.drawer, { height, backgroundColor: p.bg }, slide]}>
       <SwipeTabs<PlaceKind>
-        tabs={TABS} chosen={kind} onChoose={setKind}
+        tabs={TABS} chosen={kind} onChoose={setKind} grip={handle}
+        above={
+          <Pressable
+            onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded: open }}
+            accessibilityLabel={open ? 'Show fewer places' : 'Show more places'} style={styles.top}
+          >
+            <View style={[styles.handle, { backgroundColor: p.mute }]} />
+          </Pressable>
+        }
         page={(key) => (found ? (
-          <Appear from={0} style={styles.fill}><Places stop={stop} kind={key} places={found.filter((f) => f.kind === key)} /></Appear>
+          <Appear from={0} style={styles.fill}>
+            <Places stop={stop} kind={key} places={found.filter((f) => f.kind === key)} up={open} onUp={() => settle(true)} onPulled={pulled} />
+          </Appear>
         ) : null)}
       />
-    </View>
+    </Animated.View>
   );
 }
 
-function Places({ stop, kind, places }: { stop: string; kind: PlaceKind; places: PlaceAlong[] }) {
+function Places({ stop, kind, places, up, onUp, onPulled }: {
+  stop: string; kind: PlaceKind; places: PlaceAlong[];
+  /** Whether the drawer is open, which it is to be when a place is. */
+  up: boolean;
+  onUp(): void;
+  onPulled(y: number): void;
+}) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const list = useRef<ComponentRef<typeof FlatList<PlaceAlong>>>(null);
   const [open, setOpen] = useState<readonly string[]>([]);
+  // Closed, it shows its first places.
+  useEffect(() => {
+    if (!up) list.current?.scrollToOffset({ offset: 0, animated: true });
+  }, [up]);
   if (places.length === 0) return <Text style={[styles.none, { color: p.mute }]}>{NONE[kind]}</Text>;
   return (
     <FlatList
@@ -64,6 +96,9 @@ function Places({ stop, kind, places }: { stop: string; kind: PlaceKind; places:
       keyExtractor={(place) => place.name}
       contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}
       ListHeaderComponent={<Text style={[styles.about, { color: p.mute }]}>Rough ride times. Waiting not included.</Text>}
+      scrollEnabled={up}
+      // Pulled down from the top of the list: put away.
+      onScrollEndDrag={(e) => onPulled(e.nativeEvent.contentOffset.y)}
       onScrollToIndexFailed={() => {}}
       renderItem={({ item, index }) => (
         <PlaceRow
@@ -72,7 +107,9 @@ function Places({ stop, kind, places }: { stop: string; kind: PlaceKind; places:
             const opens = !open.includes(item.name);
             setOpen(opens ? [...open, item.name] : open.filter((name) => name !== item.name));
             // To the top of the panel, as its buses unfold below it.
-            if (opens) list.current?.scrollToIndex({ index, animated: true });
+            if (!opens) return;
+            onUp();
+            list.current?.scrollToIndex({ index, animated: true });
           }}
         />
       )}
@@ -135,7 +172,13 @@ function PlaceRow({ stop, place, open, onToggle }: { stop: string; place: PlaceA
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  panel: { borderTopWidth: 1 },
+  drawer: {
+    // Not selectable, so that dragging on the words moves the drawer.
+    position: 'absolute', left: 0, right: 0, bottom: 0, overflow: 'hidden', userSelect: 'none',
+    borderTopLeftRadius: DRAWER.radius, borderTopRightRadius: DRAWER.radius,
+  },
+  top: { height: DRAWER.top, alignItems: 'center', paddingTop: 10 },
+  handle: { width: 36, height: 4, borderRadius: 2 },
   about: { paddingHorizontal: 20, paddingTop: 10, fontSize: 14, lineHeight: 19 },
   none: { paddingHorizontal: 20, paddingTop: 18, fontSize: 16, lineHeight: 22 },
   row: { gap: 7, paddingHorizontal: 20, paddingTop: 11, paddingBottom: 12 },

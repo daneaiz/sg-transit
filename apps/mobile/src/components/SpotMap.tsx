@@ -40,6 +40,8 @@ export type SpotMapProps = {
   height: number;
   /** Covered by the clock and the way back, in points. */
   top?: number;
+  /** Covered at the bottom, in points. */
+  foot?: number;
   /** Can be moved around, its buses can be tapped, and has a ruler and a way back to north up, which leaves room above it for one button. Otherwise it is a picture. */
   moves?: boolean;
   /** Change this value to see the stop and the rider again, after moving around. */
@@ -52,7 +54,7 @@ export default function SpotMap(props: SpotMapProps) {
   return <Board key={map.mode} {...props} map={map} />;
 }
 
-function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0, map }: SpotMapProps & { map: ReturnType<typeof useMapLook> }) {
+function Board({ stop, me, bus, width, height, top = 0, foot = 0, moves = false, reset = 0, map }: SpotMapProps & { map: ReturnType<typeof useMapLook> }) {
   const { mode, colors, look } = map;
   const camera = useRef<CameraRef>(null);
   const { ready, finished, onFinished } = useMapLoaded();
@@ -75,8 +77,11 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
   const saying = left !== null && asked === bus?.left?.id;
   const guessKm = (bus?.at?.minutes ?? 0) / MIN_PER_KM;
   const view = useMemo(
-    () => spotView(stop, me, { width, height }, top, coming, [...((coming && line && wayAlong(line, coming, guessKm)) ?? []), ...(left ? [left] : [])], saying ? left : null),
-    [stop, me, width, height, top, coming, line, guessKm, left, saying],
+    () => {
+      const { padding, ...look } = spotView(stop, me, { width, height: height - foot }, top, coming, [...((coming && line && wayAlong(line, coming, guessKm)) ?? []), ...(left ? [left] : [])], saying ? left : null);
+      return { ...look, padding: { ...padding, bottom: padding.bottom + foot } };
+    },
+    [stop, me, width, height, top, foot, coming, line, guessKm, left, saying],
   );
   const [start] = useState(view);
   const ruler = useRef<MapRulerRef>(null);
@@ -166,9 +171,9 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
         {bus ? <BusMark turn={bus.turn} service={bus.service} at={coming} eta={bus.at?.eta ?? 0} line={line} guessKm={guessKm} under="spot-dot" spot={spot} tap={moves ? { says: chasing ? 'Shows the whole way again' : 'Follows it close in', go: chase } : undefined} /> : null}
       </Map>
       <MapVeil ready={ready} colors={colors} top={top} />
-      <MapCredit />
+      <MapCredit bottom={foot + 8} />
       {moves ? <NorthButton ref={north} camera={camera} style={styles.north} /> : null}
-      {moves ? <MapRuler ref={ruler} start={{ zoom: start.zoom, lat: start.center[1] }} /> : null}
+      {moves ? <MapRuler ref={ruler} bottom={foot + 8} start={{ zoom: start.zoom, lat: start.center[1] }} /> : null}
     </View>
   );
 }

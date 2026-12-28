@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { distanceKm, findStop, formatKm, ridePlan, stops } from '@transport/shared';
 import { NextBuses } from '../../components/NextBuses';
-import { PlacesPanel } from '../../components/PlacesPanel';
+import { PlacesDrawer, usePlacesHeight } from '../../components/PlacesDrawer';
 import { SpotMap } from '../../components/SpotPicture';
 import { Reveal } from '../../components/ui/Appear';
 import { Icon } from '../../components/ui/Icons';
@@ -17,12 +17,13 @@ import { useNextBus } from '../../hooks/useNextBus';
 import { usePalette } from '../../hooks/usePalette';
 import { goBack } from '../../lib/goBack';
 import { openSettings } from '../../lib/openSettings';
+import { DRAWER } from '../../lib/stopDrawer';
 
 const ROUGH = 'Bus location is a rough guess.';
 const GONE = 'Grey bus just left.';
 
 /**
- * Where a stop is, on a map that fills the screen. With what its buses go past below it.
+ * Where a stop is, on a map that fills the screen. With what its buses go past in a drawer over its foot.
  * With a service, about that bus: where it goes, when it comes and where it is.
  */
 export default function StopMapRoute() {
@@ -37,7 +38,11 @@ export default function StopMapRoute() {
   const name = stop?.name ?? 'Stop not found';
   const all = place ? 'Show me, the stop and the bus' : 'Show me and the stop';
   const { device, locate, state } = useDeviceLocation();
+  const [room, setRoom] = useState(0);
   const [size, setSize] = useState<{ width: number; height: number }>();
+  const places = usePlacesHeight();
+  // The map runs on behind the round corners of the drawer, and no further.
+  const foot = service === undefined ? DRAWER.radius : 0;
   const [reset, setReset] = useState(0);
   const [locating, setLocating] = useState(false);
   const off = state === 'ask' || state === 'denied';
@@ -66,21 +71,24 @@ export default function StopMapRoute() {
         </Press>
       </View>
       {service === undefined ? null : <View style={styles.times}><NextBuses {...next} /></View>}
-      <View style={styles.fill} onLayout={(e) => setSize(e.nativeEvent.layout)}>
-        {SpotMap && stop && size ? (
-          <>
-            <SpotMap stop={stop} me={device ?? null} bus={service === undefined ? undefined : { service, at: place, to, turn, left }} width={size.width} height={size.height} moves reset={reset} />
-            <View style={styles.controls}>
-              <MapButtons palette={p}>
-                <MapButton label={off ? `${all}. Location is off` : all} faint={off} onPress={() => void again()}>
-                  {locating ? <ActivityIndicator color={p.ink} /> : <Icon name="crosshair" color={p.ink} />}
-                </MapButton>
-              </MapButtons>
-            </View>
-          </>
-        ) : null}
+      <View style={styles.fill} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+        <View style={[styles.fill, service === undefined && { marginBottom: places - foot }]} onLayout={(e) => setSize(e.nativeEvent.layout)}>
+          {SpotMap && stop && size ? (
+            <>
+              <SpotMap stop={stop} me={device ?? null} bus={service === undefined ? undefined : { service, at: place, to, turn, left }} width={size.width} height={size.height} foot={foot} moves reset={reset} />
+              <View style={styles.controls}>
+                <MapButtons palette={p}>
+                  <MapButton label={off ? `${all}. Location is off` : all} faint={off} onPress={() => void again()}>
+                    {locating ? <ActivityIndicator color={p.ink} /> : <Icon name="crosshair" color={p.ink} />}
+                  </MapButton>
+                </MapButtons>
+              </View>
+            </>
+          ) : null}
+        </View>
+        {service === undefined && stop ? <PlacesDrawer stop={code} room={room} /> : null}
       </View>
-      {service === undefined ? (stop ? <PlacesPanel stop={code} /> : null) : (
+      {service === undefined ? null : (
         <View style={[styles.note, { paddingBottom: insets.bottom + 4 }]}>
           <Reveal from={0}>{place || gone ? <Text style={[styles.noteText, { color: p.mute }]}>{ROUGH}</Text> : null}</Reveal>
           <Reveal from={0}>{gone ? <Text style={[styles.noteText, { color: p.mute }]}>{GONE}</Text> : null}</Reveal>
