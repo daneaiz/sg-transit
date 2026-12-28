@@ -62,6 +62,9 @@ export function noFixFallback(lastFixAt: number | null, legSince: number, now: n
   return now - Math.max(lastFixAt ?? legSince, legSince) >= NO_FIX_MS;
 }
 
+/** Time for the first good fix to come, after opening the app or getting off a train. */
+const SETTLE_MS = 10_000;
+
 export type BoardingGate = {
   /** Granted, but no fix for 60 s: the screen treats location as off. */
   noFixes: boolean;
@@ -78,14 +81,24 @@ export type BoardingGate = {
  * granted with no fix for 60 s; or granted with 30 s of fast movement the gate could not prove (movingUnproven).
  * Waits while the permission is unknown or the location card is still asking.
  * since: when the leg became current or the app last returned to the foreground, whichever is later.
+ *
+ * Below ground a phone may go on giving fixes too rough to prove anything. So on a train, being in the station counts
+ * as underground, boarded at the tap: by rough fixes there (inStation), or by having just come off another train
+ * (changing) with no good fix now. And 60 s with no good fix at all boards without evidence.
+ * lastGoodAt: when the last good fix was taken.
  */
 export function boardingGate(o: {
   location: LocationState; waiting: boolean; evidence?: { kind: 'moving' | 'underground'; at: number };
   lastFixAt: number | null; since: number; now: number; movingUnproven?: boolean;
+  train?: boolean; inStation?: boolean; changing?: boolean; lastGoodAt?: number | null;
 }): BoardingGate {
   if (o.evidence) return { noFixes: false, ready: true, evidence: o.evidence.kind, at: o.evidence.at };
+  const below = o.train === true && o.waiting && o.location === 'granted';
+  const lastGoodAt = o.lastGoodAt ?? null;
+  const noGoodFix = (lastGoodAt === null || o.now - lastGoodAt >= FIX_FRESH_MS) && o.now - o.since >= SETTLE_MS;
+  if (below && (o.inStation || (o.changing && noGoodFix))) return { noFixes: false, ready: true, evidence: 'underground', at: null };
   const noFixes = o.location === 'granted' && o.waiting && noFixFallback(o.lastFixAt, o.since, o.now);
-  const ready = o.location === 'granted' ? noFixes || o.movingUnproven === true
+  const ready = o.location === 'granted' ? noFixes || o.movingUnproven === true || (below && noFixFallback(lastGoodAt, o.since, o.now))
     : o.location === 'denied' || o.location === 'imprecise';
   return { noFixes, ready, evidence: 'none', at: null };
 }
@@ -101,12 +114,23 @@ export function boardingLeg(t: ActiveTrip): number | null {
   return s.status === 'riding' && next && isVehicle(next) && t.legs[t.leg + 1].status === 'waiting' ? t.leg + 1 : null;
 }
 
+/** Whether the leg under way is a train caught straight after another, ridden with location to where the two meet. */
+export function changingTrains(t: ActiveTrip): boolean {
+  if (t.plan.legs[t.leg].mode !== 'mrt') return false;
+  for (let i = t.leg - 1; i >= 0; i--) {
+    const leg = t.plan.legs[i], s = t.legs[i];
+    if (isVehicle(leg)) return leg.mode === 'mrt' && s.status === 'done' && s.evidence !== 'none' && s.reached === leg.stops.length - 1;
+  }
+  return false;
+}
+
 /** The gate for the vehicle leg after the walk under way has found evidence: the walk is over (endWalk). */
 export const walkOver = (t: ActiveTrip, gateLeg: number | null, evidence: unknown): boolean =>
   evidence !== undefined && gateLeg === t.leg + 1 && !isVehicle(t.plan.legs[t.leg]) && t.legs[t.leg].status === 'riding';
 
 export const boardHint = (leg: TripLeg) =>
-  `You can tap this once the ${leg.mode === 'bus' ? 'bus' : 'train'} starts moving.`;
+  leg.mode === 'bus' ? 'You can tap this once the bus starts moving.'
+    : 'You can tap this once the train starts moving, or after about a minute underground.';
 
 /**
  * What to say when the rider is catching the bus the wrong way, or null. other: the bus going the other way.

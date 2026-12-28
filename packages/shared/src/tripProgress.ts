@@ -285,6 +285,13 @@ export type BoardingState = {
    * Kept once set.
    */
   movingUnprovenAt?: number;
+  /** When the first fix came that was too rough to be good but fits being at the station. A good fix starts it over. */
+  roughSince?: number;
+  /**
+   * Such fixes went on for 30 s: the rider is in the station, below ground. Not evidence by itself, as it is no
+   * reason to end a walk there. Kept once set.
+   */
+  inStation?: boolean;
 };
 
 const BOARDING_RADIUS_KM = { bus: 0.1, mrt: 0.2 };
@@ -293,6 +300,9 @@ const MOVING_MS = 10_000;
 const UNPROVEN_MS = 30_000;
 const LOST_MS = 60_000;
 const NEAR_TO_LOST_MS = 300_000;
+/** Below ground a phone goes by Wi-Fi and masts, hundreds of metres out. Rougher than this says nothing. */
+const ROUGH_FIX_M = 1000;
+const IN_STATION_MS = 30_000;
 
 /**
  * Feed every location update, and clock ticks with f = null, until evidence appears. A moving run is evidence
@@ -309,11 +319,17 @@ export function boardingStep(s: BoardingState, leg: TripLeg, f: Fix | null, now:
     // Location disappearing soon after being at the station means the train has gone underground.
     const underground = leg.mode === "mrt" && lastGood && nearAt !== undefined
       && now - lastGood.at >= LOST_MS && lastGood.at - nearAt <= NEAR_TO_LOST_MS;
-    return underground ? { ...s, evidence: { kind: "underground", at: lastGood.at } } : s;
+    if (underground) return { ...s, evidence: { kind: "underground", at: lastGood.at } };
+    const roughlyThere = leg.mode === "mrt" && f && now - f.at < MAX_FIX_AGE_MS && f.accuracy <= ROUGH_FIX_M
+      && distanceKm(f, boarding) <= radius + f.accuracy / 1000;
+    if (!roughlyThere || s.inStation) return s;
+    const roughSince = s.roughSince ?? f.at;
+    return { ...s, roughSince, ...(f.at - roughSince >= IN_STATION_MS && { inStation: true }) };
   }
   if (lastGood && f.at <= lastGood.at) return s;
 
   const next: BoardingState = { ...s, lastGood: f };
+  delete next.roughSince;
   if (distanceKm(f, boarding) <= radius) next.nearAt = f.at;
 
   // Phones report a speed they do not know as null or a negative number.

@@ -16,7 +16,7 @@ import { useSampleLocation } from '../../hooks/useSampleLocation';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  atStop, advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, passedLines, rideButtons, rideSummary,
+  atStop, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, passedLines, rideButtons, rideSummary,
   timelineStops, tripLit, walkOver, wayNotice,
 } from '../../lib/rideView';
 import { DRAWER, firstShown } from '../../lib/stopDrawer';
@@ -159,6 +159,8 @@ export function RideView() {
   const boardGate = boardingGate({
     location: state, waiting: waitingVehicle(trip), evidence: gate.evidence, lastFixAt, since: since.at, now,
     movingUnproven: gate.movingUnprovenAt !== undefined,
+    train: leg.mode === 'mrt', inStation: gate.inStation, changing: changingTrains(trip),
+    lastGoodAt: gate.lastGood?.at ?? trip.lastFixAt ?? null,
   });
   const granted = state === 'granted' && !boardGate.noFixes;
   const summary = rideSummary(trip, collection, boardGate.ready);

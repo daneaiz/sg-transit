@@ -237,6 +237,22 @@ describe("boardingStep", () => {
     expect(lost(train, later(400), 460).evidence).toEqual({ kind: "underground", at: 400_000 });
     expect(lost(train, later(401), 461).evidence).toBeUndefined();
   });
+  it("knows a rider is in the station after 30 s of rough fixes there, with no good fix ever", () => {
+    const rough = (seconds: number, m = 400, accuracy = 300) => fix(seconds, m, { accuracy, speed: null });
+    expect(run(train, [rough(0), rough(29)]).inStation).toBeUndefined();
+    const s = run(train, [rough(0), rough(15), rough(30)]);
+    expect(s.inStation).toBe(true);
+    expect(s.evidence).toBeUndefined();
+    // Kept when a good fix comes, as at the next station.
+    expect(run(train, [fix(40, 900, { speed: 0 })], s).inStation).toBe(true);
+  });
+  it("does not take rough fixes as being in the station when far off, too rough, broken up or for a bus", () => {
+    const rough = (seconds: number, m: number, accuracy: number) => fix(seconds, m, { accuracy, speed: null });
+    expect(run(train, [rough(0, 900, 300), rough(60, 900, 300)]).inStation).toBeUndefined();
+    expect(run(train, [rough(0, 0, 1500), rough(60, 0, 1500)]).inStation).toBeUndefined();
+    expect(run(east, [rough(0, 0, 300), rough(60, 0, 300)]).inStation).toBeUndefined();
+    expect(run(train, [rough(0, 400, 300), fix(20, 400, { speed: 0 }), rough(35, 400, 300)]).inStation).toBeUndefined();
+  });
   it("never unlocks underground away from the station or on a bus leg", () => {
     expect(lost(train, run(train, [fix(0, 250, { speed: 0 })]), 600).evidence).toBeUndefined();
     expect(lost(train, {}, 600).evidence).toBeUndefined();

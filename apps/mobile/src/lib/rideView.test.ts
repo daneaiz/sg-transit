@@ -3,7 +3,7 @@ import {
   type ActiveTrip, type Collection, type Fix, type TripEffect, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
 import { atStop, findingStop, resultHeadline,
-  advanceLabel, boardHint, boardingGate, boardingLeg, currentKm, endTripBody, fitCamera, followBearing, tripBounds, tripEnds, noFixFallback,
+  advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, fitCamera, followBearing, tripBounds, tripEnds, noFixFallback,
   noXpNote, passedLines, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
 
@@ -102,7 +102,7 @@ describe('rideSummary', () => {
 describe('boardHint and advanceLabel', () => {
   it('uses the bus or train wording', () => {
     expect(boardHint(bus)).toBe('You can tap this once the bus starts moving.');
-    expect(boardHint(mrt)).toBe('You can tap this once the train starts moving.');
+    expect(boardHint(mrt)).toBe('You can tap this once the train starts moving, or after about a minute underground.');
     expect(advanceLabel(bus)).toBe("I'm at the next stop");
     expect(advanceLabel(mrt)).toBe("I'm at the next station");
   });
@@ -260,6 +260,37 @@ describe('boardingGate', () => {
       .toEqual({ noFixes: false, ready: true, evidence: 'none', at: null });
     expect(boardingGate({ ...base, now: T0, movingUnproven: true, evidence: { kind: 'moving', at: T0 } }).evidence)
       .toBe('moving');
+  });
+
+  // Fixes keep coming, but all too rough to be good: a platform below ground.
+  const below = { ...base, train: true, lastFixAt: T0 + 60_000, since: T0, lastGoodAt: null };
+
+  it('boards a train with XP, at the tap, once rough fixes put the rider in the station', () => {
+    expect(boardingGate({ ...below, now: T0 + 30_000, inStation: true })).toEqual({ noFixes: false, ready: true, evidence: 'underground', at: null });
+    expect(boardingGate({ ...below, now: T0 + 30_000, inStation: true, waiting: false }).ready).toBe(false);
+  });
+
+  it('boards a train with XP when changing from another with no good fix, after 10 s', () => {
+    const g = { ...below, changing: true };
+    expect(boardingGate({ ...g, now: T0 + 9_000 }).ready).toBe(false);
+    expect(boardingGate({ ...g, now: T0 + 10_000 })).toMatchObject({ ready: true, evidence: 'underground' });
+    expect(boardingGate({ ...g, now: T0 + 10_000, lastGoodAt: T0 + 5_000 }).ready).toBe(false);
+  });
+
+  it('never leaves a train rider stuck on rough fixes: boards without evidence after 60 s', () => {
+    expect(boardingGate({ ...below, now: T0 + 59_000 }).ready).toBe(false);
+    expect(boardingGate(below)).toEqual({ noFixes: false, ready: true, evidence: 'none', at: null });
+    expect(boardingGate({ ...below, lastGoodAt: T0 + 55_000 }).ready).toBe(false);
+    expect(boardingGate({ ...below, train: false }).ready).toBe(false);
+  });
+
+  it('knows a change of trains, across a walk too, but not one from a bus or without location', () => {
+    const change = (first: TripLeg, evidence: 'moving' | 'none') => run(startTrip(plan(first, walk, mrt), 'X', T0, emptyCollection()),
+      { type: 'board', at: T0, evidence }, { type: 'myStop', now: T0 + 3600_000 }, { type: 'endWalk', now: T0 + 3600_000 });
+    expect(changingTrains(change(mrt, 'moving'))).toBe(true);
+    expect(changingTrains(change(mrt, 'none'))).toBe(false);
+    expect(changingTrains(change(bus, 'moving'))).toBe(false);
+    expect(changingTrains(start(emptyCollection(), mrt))).toBe(false);
   });
 
   it('never falls back once the leg is boarded', () => {
