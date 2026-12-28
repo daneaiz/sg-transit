@@ -104,19 +104,17 @@ function pin({ fill, stem, edge, hole }) {
   }];
 }
 
-/** Points up from the top edge of the rider's dot, which hides its foot. 48 square, with the dot in the middle, to turn around it. */
-const FACING = { size: 48, tip: 6, foot: 14, half: 6.5, round: 1.2, edge: 1.8 };
+/** Points up, just clear of the rider's dot. 48 square, with the dot in the middle, to turn around it. */
+const FACING = { size: 48, tip: 4.4, foot: 10.4, half: 4.8, round: 0.9 };
 
-function facing({ fill, edge }) {
-  const [inner, outer] = [rgb(fill), rgb(edge)];
+function facing(fill) {
+  const color = rgb(fill);
   const { size, tip, foot, half, round } = FACING;
   const mid = size / 2;
-  // How far outside the arrow, below 0 inside: its three sides.
-  const slope = Math.hypot(half, foot - tip);
+  const sides = [[mid, tip, mid - half, foot], [mid, tip, mid + half, foot], [mid - half, foot, mid + half, foot]];
   return [size, size, (x, y) => {
-    const side = ((Math.abs(x - mid) * (foot - tip)) - (y - tip) * half) / slope;
-    const far = Math.max(side, y - foot) - round;
-    return far <= 0 ? inner : far <= FACING.edge ? outer : null;
+    const inside = y <= foot && Math.abs(x - mid) * (foot - tip) <= (y - tip) * half;
+    return inside || sides.some((l) => toLine(x, y, l) <= round) ? color : null;
   }];
 }
 
@@ -133,4 +131,4 @@ for (const [mode, m] of Object.entries(MODES)) {
     write(`plate-${line.toLowerCase()}-${mode}`, plate({ width: 40, height: 20, radius: 5, border: 4 / 3, fill, edge: m.edge }));
   }
 }
-write("facing", facing({ fill: ALERT, edge: "#ffffff" }));
+write("facing", facing(ALERT));
