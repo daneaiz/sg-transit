@@ -48,7 +48,8 @@ const styles = StyleSheet.create({
   // The crowd goes below when the letters are set large.
   time: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 5 },
   crowd: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
-  deck: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  // Clear of the green "Arr" label. The same under every time, so the row keeps its height when a bus arrives.
+  deck: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
   small: { fontSize: 14, lineHeight: 18 },
   idle: { fontSize: 16 },
 });
