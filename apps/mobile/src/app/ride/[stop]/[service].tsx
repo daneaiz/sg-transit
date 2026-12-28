@@ -75,7 +75,7 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
 
   return (
     <View style={[styles.flex, { backgroundColor: p.bg }]}>
-      <SpotTop stop={spot} bus={{ service: leg.service, at: next.place, to: destination }} />
+      <SpotTop stop={spot} bus={{ service: leg.service, at: next.place, to: destination, turn: next.turn, left: next.left }} />
       <View style={styles.side}>
         <View style={styles.plate}>
           <Plate size="large" label={leg.service} />

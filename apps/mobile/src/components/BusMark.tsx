@@ -3,9 +3,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { busKm, distanceKm, theme, wayFrom, type Point, type TripLeg } from '@transport/shared';
+import type { Left } from '../hooks/useLeftBus';
 import { useBusMove } from '../hooks/useBusMove';
 import { usePalette } from '../hooks/usePalette';
 import { linesGeoJSON } from '../lib/mapData';
+import type { LeftBus } from '../lib/leftBus';
 import { BUS_WAY } from '../lib/mapLayers';
 import { MOVE_MS, QUICK_MS, SETTLE } from '../lib/motion';
 import { BusIcon } from './ui/Icons';
@@ -15,6 +17,8 @@ const JUMP_KM = 1.5;
 
 type Props = {
   service: string;
+  /** Changes when `at` is about another bus. */
+  turn: number;
   at: Point | null;
   /** When it reaches the stop, in ms since the epoch. */
   eta: number;
@@ -26,23 +30,46 @@ type Props = {
 };
 
 /** A bus on a map: a blue dot like the rider's, its light pulsing, under a pin with a bus on it. With a line to the stop, along its route. Creeps along that between updates, at the pace that gets it there on time, and fades when it is lost, found, or another bus takes its place. */
-export function BusMark({ at, ...rest }: Props) {
-  const [place, setPlace] = useState(at);
-  const other = at !== null && place !== null && distanceKm(place, at) > JUMP_KM;
-  if (at !== null && at !== place && !other) setPlace(at);
+export function BusMark({ at, turn, ...rest }: Props) {
+  const [last, setLast] = useState({ at, turn });
+  const place = last.at;
+  const other = place !== null && (turn !== last.turn || (at !== null && distanceKm(place, at) > JUMP_KM));
+  if (at !== null && at !== place && !other) setLast({ at, turn });
   // The one before fades out where it was first.
   useEffect(() => {
     if (!other) return;
-    const id = setTimeout(() => setPlace(at), QUICK_MS);
+    const id = setTimeout(() => setLast({ at, turn }), QUICK_MS);
     return () => clearTimeout(id);
-  }, [other, at]);
-  return place ? <Mark {...rest} at={place} shown={at !== null && !other} /> : null;
+  }, [other, at, turn]);
+  return place ? <Mark key={last.turn} {...rest} at={place} shown={at !== null && !other} /> : null;
 }
 
-function Mark({ service, at, eta, line, guessKm, under, shown }: Props & { at: Point; shown: boolean }) {
-  const p = usePalette();
+/** A bus that has just left the stop: grey and without a light, going on along its route. Fades in once found, and out after its minute. */
+export function LeftMark({ service, at, leg, end }: Left & { service: string }) {
+  const [last, setLast] = useState(at);
+  if (at !== null && at !== last) setLast(at);
+  return last ? <LeftPin service={service} at={last} leg={leg} end={end} shown={at !== null} /> : null;
+}
+
+function LeftPin({ service, at, leg, end, shown }: Omit<Left, 'id' | 'at'> & { service: string; at: LeftBus; shown: boolean }) {
+  const { here } = useBusMove(leg, at, at.km, end, JUMP_KM);
+  return <BusPin id="bus-left" label={`Bus ${service} just left`} here={here} shown={shown} gone />;
+}
+
+function Mark({ service, at, eta, line, guessKm, under, shown }: Omit<Props, 'turn'> & { at: Point; shown: boolean }) {
   const reported = useMemo(() => line && busKm(line, at, guessKm), [line, at, guessKm]);
   const { here, km } = useBusMove(line, at, reported, eta, JUMP_KM);
+  return (
+    <>
+      <Way from={here} km={km} line={line} under={under} shown={shown} />
+      <BusPin id="bus" label={`Bus ${service} is here`} here={here} shown={shown} />
+    </>
+  );
+}
+
+function BusPin({ id, label, here, shown, gone = false }: { id: string; label: string; here: Point; shown: boolean; gone?: boolean }) {
+  const p = usePalette();
+  const color = { backgroundColor: gone ? theme.gone : theme.coming };
   const [light] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const run = Animated.timing(light, { toValue: shown ? 1 : 0, duration: shown ? MOVE_MS : QUICK_MS, easing: SETTLE, useNativeDriver: true });
@@ -50,19 +77,16 @@ function Mark({ service, at, eta, line, guessKm, under, shown }: Props & { at: P
     return () => run.stop();
   }, [light, shown]);
   return (
-    <>
-      <Way from={here} km={km} line={line} under={under} shown={shown} />
-      <Marker id="bus" lngLat={[here.lng, here.lat]} anchor="center">
-        <View style={styles.box} pointerEvents="none" accessible={shown} accessibilityLabel={`Bus ${service} is here`}>
-          <Animated.View style={[styles.all, { opacity: light }]}>
-            <Halo />
-            <View style={styles.stem} />
-            <View style={styles.dot} />
-            <View style={[styles.head, { borderColor: p.bg }]}><BusIcon size={19} color="#ffffff" /></View>
-          </Animated.View>
-        </View>
-      </Marker>
-    </>
+    <Marker id={id} lngLat={[here.lng, here.lat]} anchor="center">
+      <View style={styles.box} pointerEvents="none" accessible={shown} accessibilityLabel={label}>
+        <Animated.View style={[styles.all, { opacity: light }]}>
+          {gone ? null : <Halo />}
+          <View style={[styles.stem, color]} />
+          <View style={[styles.dot, color]} />
+          <View style={[styles.head, color, { borderColor: p.bg }]}><BusIcon size={19} color="#ffffff" /></View>
+        </Animated.View>
+      </View>
+    </Marker>
   );
 }
 
@@ -118,15 +142,15 @@ const styles = StyleSheet.create({
   box: { width: WIDTH, height: UP * 2 },
   all: { width: WIDTH, height: UP * 2 },
   halo: { position: 'absolute', left: (WIDTH - HALO) / 2, top: UP - HALO / 2, width: HALO, height: HALO, borderRadius: HALO / 2, backgroundColor: theme.comingPale },
-  stem: { position: 'absolute', left: (WIDTH - STEM) / 2, top: HEAD - 4, width: STEM, height: UP - HEAD + 4, backgroundColor: theme.coming },
+  stem: { position: 'absolute', left: (WIDTH - STEM) / 2, top: HEAD - 4, width: STEM, height: UP - HEAD + 4 },
   // As big as the rider's.
   dot: {
     position: 'absolute', left: (WIDTH - DOT) / 2, top: UP - DOT / 2, width: DOT, height: DOT, borderRadius: DOT / 2,
-    backgroundColor: theme.coming, borderWidth: 3, borderColor: '#ffffff',
+    borderWidth: 3, borderColor: '#ffffff',
   },
   // As big as a stop's.
   head: {
     position: 'absolute', left: (WIDTH - HEAD) / 2, top: 0, width: HEAD, height: HEAD, borderRadius: HEAD / 2,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: theme.coming, borderWidth: 2.7,
+    alignItems: 'center', justifyContent: 'center', borderWidth: 2.7,
   },
 });

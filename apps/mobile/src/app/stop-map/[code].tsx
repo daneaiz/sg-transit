@@ -17,7 +17,8 @@ import { usePalette } from '../../hooks/usePalette';
 import { goBack } from '../../lib/goBack';
 import { openSettings } from '../../lib/openSettings';
 
-const ROUGH = 'Bus spot is a rough guess, maybe a little behind.';
+const ROUGH = 'Bus spot is a rough guess.';
+const GONE = 'Grey bus just left.';
 
 /** Where a stop is, on a map that fills the screen. With a service, about that bus: where it goes, when it comes and where it is. */
 export default function StopMapRoute() {
@@ -26,7 +27,8 @@ export default function StopMapRoute() {
   const { code, service, to } = useLocalSearchParams<{ code: string; service?: string; to?: string }>();
   const stop = findStop(stops, code);
   const next = useNextBus(code, service, to);
-  const { place } = next;
+  const { place, turn, left } = next;
+  const gone = !!left?.at;
   const towards = useMemo(() => (service === undefined ? undefined : ridePlan(service, code, to)?.legs[0].towards), [service, code, to]);
   const name = stop?.name ?? 'Stop not found';
   const all = place ? 'Show me, the stop and the bus' : 'Show me and the stop';
@@ -63,7 +65,7 @@ export default function StopMapRoute() {
       <View style={styles.fill} onLayout={(e) => setSize(e.nativeEvent.layout)}>
         {SpotMap && stop && size ? (
           <>
-            <SpotMap stop={stop} me={device ?? null} bus={service === undefined ? undefined : { service, at: place, to }} width={size.width} height={size.height} moves reset={reset} />
+            <SpotMap stop={stop} me={device ?? null} bus={service === undefined ? undefined : { service, at: place, to, turn, left }} width={size.width} height={size.height} moves reset={reset} />
             <View style={styles.controls}>
               <MapButtons palette={p}>
                 <MapButton label={off ? `${all}. Location is off` : all} faint={off} onPress={() => void again()}>
@@ -76,7 +78,8 @@ export default function StopMapRoute() {
       </View>
       {service === undefined ? null : (
         <View style={[styles.note, { paddingBottom: insets.bottom + 4 }]}>
-          <Reveal from={0}>{place ? <Text style={[styles.noteText, { color: p.mute }]}>{ROUGH}</Text> : null}</Reveal>
+          <Reveal from={0}>{place || gone ? <Text style={[styles.noteText, { color: p.mute }]}>{ROUGH}</Text> : null}</Reveal>
+          <Reveal from={0}>{gone ? <Text style={[styles.noteText, { color: p.mute }]}>{GONE}</Text> : null}</Reveal>
         </View>
       )}
     </View>
@@ -92,7 +95,7 @@ const styles = StyleSheet.create({
   times: { paddingHorizontal: 20 },
   close: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   // As tall without its words, so the map keeps its size.
-  note: { minHeight: 44, paddingHorizontal: 20, paddingTop: 11 },
+  note: { flexDirection: 'row', gap: 5, minHeight: 44, paddingHorizontal: 20, paddingTop: 11 },
   noteText: { fontSize: 14, lineHeight: 19 },
   controls: { position: 'absolute', top: 16, right: 16 },
 });
