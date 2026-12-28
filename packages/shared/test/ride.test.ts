@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   boardingStep, busRoutes, closeTrip, emptyCollection, findRoute, isRide, pointAtKm, ridePlan, rideReward, startTrip,
-  stops, stopsBefore, tripStep, wayAlong, wayIn, roadBetween, distanceKm, legLine, rideKm, stopOnLine, type Point, type ActiveTrip, type BoardingState, type Collection, type Fix, type TripEffect, type TripEvent,
+  stops, stopsBefore, tripStep, busKm, wayAlong, wayFrom, wayIn, roadBetween, distanceKm, legLine, rideKm, stopOnLine, type Point, type ActiveTrip, type BoardingState, type Collection, type Fix, type TripEffect, type TripEvent,
 } from "../src";
 
 const lengthOf = (line: Point[]) => line.slice(1).reduce((sum, b, i) => sum + distanceKm(line[i], b), 0);
@@ -162,6 +162,15 @@ describe("the way of a bus to the stop", () => {
     const start = pointAtKm(way, 0.05);
     expect(wayAlong(way, { lat: start.lat + 0.05, lng: start.lng }, way.km)).toBeNull();
     expect(wayAlong(way, start, 0)).toBeNull();
+  });
+  it("goes on from any place along it", () => {
+    const km = way.stops[11].km + 0.1;
+    const at = pointAtKm(way, km);
+    expect(busKm(way, at, way.km - km)).toBeCloseTo(km, 2);
+    const line = wayFrom(way, at, km);
+    expect(line[0]).toEqual(at);
+    expect(lengthOf(line)).toBeLessThan(lengthOf(wayFrom(way, pointAtKm(way, km - 0.05), km - 0.05)));
+    expect(wayFrom(way, pointAtKm(way, way.km), way.km).length).toBeLessThanOrEqual(2);
   });
   it("tells two passes of one road apart by the time left", () => {
     const at = (name: string, lng: number, km: number) => ({ code: name, name, lat: 1.35, lng, km });

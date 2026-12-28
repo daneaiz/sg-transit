@@ -21,8 +21,8 @@ describe('nextBusPlace', () => {
   const place = (...next: ReturnType<typeof bus>[]) => nextBusPlace({ service: '24', operator: '', operating: true, next }, 10 * 60_000);
   const [here, there] = [{ lat: 1.32, lng: 103.89 }, { lat: 1.35, lng: 103.85 }];
   it('is where the first bus still to come is', () => {
-    expect(place(bus(14, here), bus(23, there))).toEqual({ ...here, minutes: 4 });
-    expect(place(bus(5, here), bus(14, there))).toEqual({ ...there, minutes: 4 });
+    expect(place(bus(14, here), bus(23, there))).toEqual({ ...here, minutes: 4, eta: 14 * 60_000 });
+    expect(place(bus(5, here), bus(14, there))).toEqual({ ...there, minutes: 4, eta: 14 * 60_000 });
   });
   it('is not known when that one is not tracked, or none is due', () => {
     expect(place(bus(14), bus(23, there))).toBeNull();

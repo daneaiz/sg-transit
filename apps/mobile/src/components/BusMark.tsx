@@ -2,12 +2,12 @@ import { GeoJSONSource, Layer, Marker } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { distanceKm, theme, wayAlong, type Point, type TripLeg } from '@transport/shared';
-import { useGlide } from '../hooks/useGlide';
+import { busKm, distanceKm, theme, wayFrom, type Point, type TripLeg } from '@transport/shared';
+import { useBusMove } from '../hooks/useBusMove';
 import { usePalette } from '../hooks/usePalette';
 import { linesGeoJSON } from '../lib/mapData';
 import { BUS_WAY } from '../lib/mapLayers';
-import { MOVE_MS, QUICK_MS, SETTLE, SPOT_MS } from '../lib/motion';
+import { MOVE_MS, QUICK_MS, SETTLE } from '../lib/motion';
 import { BusIcon } from './ui/Icons';
 
 /** Further than a bus goes between two updates: this is the next bus, not the same one. */
@@ -16,6 +16,8 @@ const JUMP_KM = 1.5;
 type Props = {
   service: string;
   at: Point | null;
+  /** When it reaches the stop, in ms since the epoch. */
+  eta: number;
   /** Its way to the stop, from the start of its route, and about how much of that is left, by the time it takes. */
   line: TripLeg | null;
   guessKm: number;
@@ -23,7 +25,7 @@ type Props = {
   under: string;
 };
 
-/** A bus on a map: a blue dot like the rider's, its light pulsing, under a pin with a bus on it. With a line to the stop, along its route. Glides as it moves, and fades when it is lost, found, or another bus takes its place. */
+/** A bus on a map: a blue dot like the rider's, its light pulsing, under a pin with a bus on it. With a line to the stop, along its route. Creeps along that between updates, at the pace that gets it there on time, and fades when it is lost, found, or another bus takes its place. */
 export function BusMark({ at, ...rest }: Props) {
   const [place, setPlace] = useState(at);
   const other = at !== null && place !== null && distanceKm(place, at) > JUMP_KM;
@@ -37,9 +39,10 @@ export function BusMark({ at, ...rest }: Props) {
   return place ? <Mark {...rest} at={place} shown={at !== null && !other} /> : null;
 }
 
-function Mark({ service, at, line, guessKm, under, shown }: Props & { at: Point; shown: boolean }) {
+function Mark({ service, at, eta, line, guessKm, under, shown }: Props & { at: Point; shown: boolean }) {
   const p = usePalette();
-  const here = useGlide(at, SPOT_MS, JUMP_KM);
+  const reported = useMemo(() => line && busKm(line, at, guessKm), [line, at, guessKm]);
+  const { here, km } = useBusMove(line, at, reported, eta, JUMP_KM);
   const [light] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const run = Animated.timing(light, { toValue: shown ? 1 : 0, duration: shown ? MOVE_MS : QUICK_MS, easing: SETTLE, useNativeDriver: true });
@@ -48,7 +51,7 @@ function Mark({ service, at, line, guessKm, under, shown }: Props & { at: Point;
   }, [light, shown]);
   return (
     <>
-      <Way from={here} line={line} guessKm={guessKm} under={under} shown={shown} />
+      <Way from={here} km={km} line={line} under={under} shown={shown} />
       <Marker id="bus" lngLat={[here.lng, here.lat]} anchor="center">
         <View style={styles.box} pointerEvents="none" accessible={shown} accessibilityLabel={`Bus ${service} is here`}>
           <Animated.View style={[styles.all, { opacity: light }]}>
@@ -64,8 +67,8 @@ function Mark({ service, at, line, guessKm, under, shown }: Props & { at: Point;
 }
 
 /** The line from a bus to the stop. Stays as it was while it fades out. */
-function Way({ from, line, guessKm, under, shown }: Omit<Props, 'service' | 'at'> & { from: Point; shown: boolean }) {
-  const way = useMemo(() => line && wayAlong(line, from, guessKm), [line, from, guessKm]);
+function Way({ from, km, line, under, shown }: Pick<Props, 'line' | 'under'> & { from: Point; km: number | null; shown: boolean }) {
+  const way = useMemo(() => (line && km !== null ? wayFrom(line, from, km) : null), [line, from, km]);
   const [last, setLast] = useState(way);
   if (way && way !== last) setLast(way);
   // Not at once, so that it fades in too.

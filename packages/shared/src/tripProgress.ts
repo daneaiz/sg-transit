@@ -166,11 +166,10 @@ const SAME_ROAD_KM = 0.05;
 const ONE_PASS_KM = 0.3;
 
 /**
- * What is left of a ride's way for a bus at p: from there along the roads it takes, to the last stop. guessKm: about how far
- * that should be by the time it takes, which tells apart two passes of one road. null when the bus is off its way, or
- * could not cover what is left in that time.
+ * How far along a ride's way a bus at p is, in km from its start. guessKm: about how far it still has to go by the time it
+ * takes, which tells apart two passes of one road. null when the bus is off its way, or could not cover what is left in that time.
  */
-export function wayAlong(leg: TripLeg, p: Point, guessKm: number): Point[] | null {
+export function busKm(leg: TripLeg, p: Point, guessKm: number): number | null {
   const squash = Math.cos(p.lat * Math.PI / 180);
   const line = roadSegments(leg);
   const near = line.map((s) => ({ ...nearestOn(s, p, squash), slack: s.onRoad ? ROAD_SLACK_KM : s.slack })).filter((n) => n.distance <= n.slack)
@@ -182,9 +181,14 @@ export function wayAlong(leg: TripLeg, p: Point, guessKm: number): Point[] | nul
   }
   const off = (km: number) => Math.abs(leg.km - km - guessKm);
   const best = passes.reduce<(typeof near)[number] | null>((a, b) => (a && off(a.km) <= off(b.km) ? a : b), null);
-  if (!best || leg.km - best.km > guessKm * 4 + 1) return null;
+  return !best || leg.km - best.km > guessKm * 4 + 1 ? null : best.km;
+}
+
+/** What is left of a ride's way for a bus at p, which is at km along it: from there along the roads it takes, to the last stop. */
+export function wayFrom(leg: TripLeg, p: Point, km: number): Point[] {
+  const line = roadSegments(leg);
   // A bus is seldom right on the line: joins it a little ahead, not straight from the side.
-  const join = best.km + best.distance * 2;
+  const join = km + distanceKm(p, pointAtKm(leg, km)) * 2;
   const way = [p];
   const add = (to: Point) => {
     const last = way[way.length - 1];
@@ -197,6 +201,12 @@ export function wayAlong(leg: TripLeg, p: Point, guessKm: number): Point[] | nul
   }
   add(leg.stops[leg.stops.length - 1]);
   return way;
+}
+
+/** What is left of the way of a bus at p, or null when that is not known, as busKm tells. */
+export function wayAlong(leg: TripLeg, p: Point, guessKm: number): Point[] | null {
+  const km = busKm(leg, p, guessKm);
+  return km === null ? null : wayFrom(leg, p, km);
 }
 
 /** The segment holding km; where two meet, the one leading onwards. */

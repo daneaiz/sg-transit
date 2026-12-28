@@ -9,7 +9,7 @@ import { usePinDrop } from '../hooks/usePinDrop';
 import { pointsGeoJSON } from '../lib/mapData';
 import { MAP_ICONS } from '../lib/mapIcons';
 import { exploreLook } from '../lib/mapLayers';
-import { SCREEN_MS, SPOT_MS } from '../lib/motion';
+import { FOLLOW_MS, SCREEN_MS, SPOT_MS } from '../lib/motion';
 import { osmStyle } from '../lib/osmStyle';
 import { spotView } from '../lib/spotView';
 import type { BusPlace } from '../lib/stopView';
@@ -68,9 +68,16 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
   // Takes in the rider and the bus once they are found, and follows as they move, unless the rider is looking around.
   const looking = useRef(false);
   const known = (!!me && inSingapore(me)) || !!coming;
+  const following = useRef(false);
+  const found = coming !== null;
   useEffect(() => {
-    if (ready && known && !looking.current) camera.current?.easeTo({ ...view, duration: SPOT_MS });
-  }, [ready, known, view]);
+    following.current = false;
+  }, [found]);
+  useEffect(() => {
+    if (!ready || !known || looking.current) return;
+    camera.current?.easeTo({ ...view, duration: following.current ? FOLLOW_MS : SPOT_MS });
+    following.current = found;
+  }, [ready, known, view, found]);
   useEffect(() => {
     if (!reset) return;
     looking.current = false;
@@ -96,7 +103,7 @@ function Board({ stop, me, bus, width, height, top = 0, moves = false, reset = 0
         <GeoJSONSource id="spot-pin" data={at}>
           <Layer id="pin" type="symbol" style={{ ...pin, ...drop }} />
         </GeoJSONSource>
-        {bus ? <BusMark service={bus.service} at={coming} line={line} guessKm={guessKm} under="spot-dot" /> : null}
+        {bus ? <BusMark service={bus.service} at={coming} eta={bus.at?.eta ?? 0} line={line} guessKm={guessKm} under="spot-dot" /> : null}
       </Map>
       <MapVeil ready={ready} colors={colors} top={top} />
       <MapCredit />

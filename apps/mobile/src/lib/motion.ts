@@ -6,6 +6,8 @@ export const MOVE_MS = 260;
 export const SCREEN_MS = 340;
 /** The map of a stop, following what is on it. */
 export const SPOT_MS = 700;
+/** The same map, keeping up with a bus it already shows: slowly, as the bus creeps along. */
+export const FOLLOW_MS = 2500;
 
 /** Off at once, then settling gently. */
 export const SETTLE = Easing.bezier(0.2, 0.8, 0.2, 1);
