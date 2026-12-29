@@ -93,6 +93,11 @@ const anyway = { iconAllowOverlap: true, textAllowOverlap: true } as const;
 const pick = (key: string, cases: [match: string | number, value: unknown][], other: unknown) =>
   ['match', ['get', key], ...cases.flat(), other] as unknown as any;
 
+/** For a name or a plate that fades away, and back. */
+export const fading = (gone: boolean) => ({
+  iconOpacity: gone ? 0 : 1, textOpacity: gone ? 0 : 1, iconOpacityTransition: FADE, textOpacityTransition: FADE,
+});
+
 /** What the Explore map adds. `faded`: a station is picked, so all but its exits step back. */
 export function exploreLook(mode: MapMode, m: MapColors, faded: boolean) {
   const strength = faded ? FADED : 1;

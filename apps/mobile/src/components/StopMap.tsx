@@ -11,7 +11,7 @@ import { usePalette } from '../hooks/usePalette';
 import { usePinDrop } from '../hooks/usePinDrop';
 import { useQuest } from '../hooks/useQuest';
 import { MAP_ICONS } from '../lib/mapIcons';
-import { exploreLook, FAR_STOPS_UNTIL, NUMBERS_FROM, STOPS_FROM } from '../lib/mapLayers';
+import { exploreLook, fading, FAR_STOPS_UNTIL, NUMBERS_FROM, STOPS_FROM } from '../lib/mapLayers';
 import { litStations, litStops } from '../lib/questHome';
 import { SCREEN_MS, SPOT_MS } from '../lib/motion';
 import { openSettings } from '../lib/openSettings';
@@ -47,6 +47,7 @@ type Props = {
   aim?: Aim;
 };
 
+type Filter = ['!=' | '==', ['get', string], string];
 type SourcePress = NonNullable<ComponentProps<typeof GeoJSONSource>['onPress']>;
 
 const ALL_NUMBERS = stationNumbers(stations);
@@ -78,6 +79,13 @@ function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, 
   const stopCode = picked && 'stop' in picked ? picked.stop : null;
   // The pin in the middle does for both.
   const droppedOn = aim ? null : stopCode;
+  // That pin stands on the station's name and numbers, which the panel says as well. The last station it stood on is drawn
+  // by layers of its own, so that its name can fade.
+  const under = aim ? stationName : null;
+  const [lastUnder, setLastUnder] = useState(under);
+  if (under !== null && under !== lastUnder) setLastUnder(under);
+  const others: Filter = ['!=', ['get', 'station'], lastUnder ?? ''];
+  const only: Filter = ['==', ['get', 'station'], lastUnder ?? ''];
   const style = useMemo(() => osmStyle(mode, { stationNamesUntil: NUMBERS_FROM, buildings: true }), [mode]);
   const more = useMemo(() => exploreLook(mode, colors, stationName !== null), [mode, colors, stationName]);
 
@@ -206,10 +214,12 @@ function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, 
         </GeoJSONSource>
         <MeMark at={me} look={look} />
         <GeoJSONSource id="station-numbers" data={ALL_NUMBERS} hitbox={EXACT} onPress={pressed('station')}>
-          <Layer id="station-number" type="symbol" minzoom={NUMBERS_FROM} style={more.number} />
+          <Layer id="station-number" type="symbol" minzoom={NUMBERS_FROM} filter={others} style={more.number} />
+          <Layer id="under-number" type="symbol" minzoom={NUMBERS_FROM} filter={only} style={{ ...more.number, ...fading(under !== null) }} />
         </GeoJSONSource>
         <GeoJSONSource id="station-titles" data={stationData}>
-          <Layer id="station-title" type="symbol" minzoom={NUMBERS_FROM} style={more.name} />
+          <Layer id="station-title" type="symbol" minzoom={NUMBERS_FROM} filter={others} style={more.name} />
+          <Layer id="under-title" type="symbol" minzoom={NUMBERS_FROM} filter={only} style={{ ...more.name, ...fading(under !== null) }} />
         </GeoJSONSource>
         <GeoJSONSource id="picked-exits" data={pickedExits}>
           <Layer id="picked-exit" type="symbol" minzoom={NUMBERS_FROM} style={more.pickedExit} />
