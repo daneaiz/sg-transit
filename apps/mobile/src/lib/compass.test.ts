@@ -1,4 +1,4 @@
-import { facingOf, onScreen, shortWay } from './compass';
+import { facingOf, onScreen, shortWay, turnedEnough } from './compass';
 
 describe('facingOf', () => {
   it('goes by true north, and by the magnet until that is known', () => {
@@ -37,5 +37,26 @@ describe('onScreen', () => {
     // The ground is half as tall there.
     expect(onScreen(45, 0, 60)).toBeCloseTo((Math.atan(2) * 180) / Math.PI);
     expect(onScreen(-45, 0, 60)).toBeCloseTo((-Math.atan(2) * 180) / Math.PI);
+  });
+});
+
+describe('turnedEnough', () => {
+  it('leaves the map alone while the hand only shakes', () => {
+    expect(turnedEnough(90, 91)).toBe(false);
+    expect(turnedEnough(359.5, 360.5)).toBe(false);
+    expect(turnedEnough(90, 93)).toBe(true);
+    expect(turnedEnough(90, 87)).toBe(true);
+  });
+
+  it('goes by the short way round', () => {
+    expect(turnedEnough(359, 1)).toBe(true);
+    expect(turnedEnough(359, 360)).toBe(false);
+    expect(turnedEnough(1, 361)).toBe(false);
+  });
+
+  it('counts the compass coming and going', () => {
+    expect(turnedEnough(null, 10)).toBe(true);
+    expect(turnedEnough(10, null)).toBe(true);
+    expect(turnedEnough(null, null)).toBe(false);
   });
 });

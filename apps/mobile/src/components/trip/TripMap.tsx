@@ -1,11 +1,12 @@
 import { Camera, GeoJSONSource, Images, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
 import type { CameraRef, ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { Animated, Image, StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { stopOnLine, theme, type Point, type TripPlan } from '@transport/shared';
 import { useChase } from '../../hooks/useChase';
 import { useFacing } from '../../hooks/useFacing';
+import { FOLLOW_MS, useFollow } from '../../hooks/useFollow';
 import { useGlide } from '../../hooks/useGlide';
 import { useMapLoaded } from '../../hooks/useMapLoaded';
 import { useMapLook } from '../../hooks/useMapLook';
@@ -30,7 +31,7 @@ export type TripMapProps = {
   waiting: boolean;
   /** Where the rider is now. */
   marker: Point;
-  /** Follow mode's rotation, degrees from north. */
+  /** The way ahead, degrees from north: follow mode's rotation when the phone does not lead. */
   bearing: number;
   /** What has been ridden so far. */
   passed: Point[][];
@@ -53,13 +54,12 @@ const FOLLOW_PITCH = 60;
 const LEANT = Math.cos((FOLLOW_PITCH * Math.PI) / 180);
 /** Room around the whole trip, for the name over its end and the halo around the rider. */
 const EDGE = { side: 60, top: 48, bottom: 40 };
-const FOLLOW_MS = 800;
 /** A rider further off than this has not moved but turned up there. A train out of a tunnel may be a station or two from the guess. */
 const JUMP_KM = { bus: 1, walk: 1, mrt: 8 };
 
 /**
  * The whole trip drawn on the streets, yellow where it has been ridden. Follow (default) looks ahead from behind the
- * rider, tilted, with the rider in the lower third; Overview fits the whole trip, flat and north up. The button shows the view it leads to. Panning in Follow offers a way back.
+ * rider, tilted, with the rider in the lower third. On foot it turns with the phone. Overview fits the whole trip, flat and north up. The button shows the view it leads to. Panning in Follow offers a way back.
  * Loaded only outside Expo Go, which has no MapLibre native code.
  */
 export default function TripMap(props: TripMapProps) {
@@ -100,21 +100,13 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
   const flat = useFade(mode === 'overview', FOLLOW_MS);
   const [behind] = useState(() => overview.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }));
 
-  const follow = useCallback(() => {
-    camera.current?.easeTo({
-      center: [marker.lng, marker.lat],
-      zoom,
-      pitch: FOLLOW_PITCH,
-      bearing,
-      // Half the height as top padding puts the marker three quarters of the way down: the stops ahead show above.
-      padding: { top: (height - covered) / 2, right: 0, bottom: covered, left: 0 },
-      duration: FOLLOW_MS,
-    });
-  }, [marker.lat, marker.lng, bearing, height, covered, zoom]);
-
-  useEffect(() => {
-    if (ready && mode === 'follow' && !detached) follow();
-  }, [ready, mode, detached, follow]);
+  const faced = useFollow({
+    camera, on: ready && mode === 'follow' && !detached, at: marker, zoom, pitch: FOLLOW_PITCH, bearing,
+    // On board the road ahead is up, however the phone is held.
+    byPhone: leg.mode === 'walk' || waiting,
+    // Half the height as top padding puts the marker three quarters of the way down: the stops ahead show above.
+    top: (height - covered) / 2, bottom: covered,
+  });
 
   useEffect(() => {
     if (!ready || mode !== 'overview') return;
@@ -191,7 +183,7 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
             </Animated.View>
           </Marker>
         ))}
-        <Rider ref={rider} at={marker} jumpKm={JUMP_KM[leg.mode]} guess={guess} guessed={guessed} flat={flat} />
+        <Rider ref={rider} at={marker} jumpKm={JUMP_KM[leg.mode]} guess={guess} guessed={guessed} flat={flat} onFacing={faced} />
       </Map>
 
       <MapVeil ready={ready} colors={colors} />
@@ -269,14 +261,17 @@ type RiderRef = { see(now: Lie): void };
  * Drawn by itself, so that only the dot is drawn again as it glides and turns. An arrow shows the way the phone is facing,
  * and it is told through its ref how the map lies, to point along it. Grey in a wide ring, with no arrow, when its place is a guess.
  */
-function Rider({ at, jumpKm, guess, guessed, flat, ref }: {
-  at: Point; jumpKm: number; guess: boolean; guessed: Animated.Value; flat: Animated.Value; ref: Ref<RiderRef>;
+function Rider({ at, jumpKm, guess, guessed, flat, onFacing, ref }: {
+  at: Point; jumpKm: number; guess: boolean; guessed: Animated.Value; flat: Animated.Value;
+  /** Gets the way the phone is facing as it turns, or null when that is not known. */
+  onFacing(facing: number | null): void; ref: Ref<RiderRef>;
 }) {
   const [lie, setLie] = useState<Lie>({ bearing: 0, pitch: 0 });
   useImperativeHandle(ref, () => ({
     see: (now) => setLie((was) => (was.bearing === now.bearing && was.pitch === now.pitch ? was : now)),
   }), []);
   const { facing, known: faces } = useFacing(!guess);
+  useEffect(() => onFacing(faces ? facing : null), [onFacing, faces, facing]);
   const turn = onScreen(useChase(facing, 0.5, !faces), lie.bearing, lie.pitch);
   const arrow = useFade(faces);
   const { lat, lng } = useGlide(at, FOLLOW_MS, jumpKm);
