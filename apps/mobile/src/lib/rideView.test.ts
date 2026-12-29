@@ -4,7 +4,7 @@ import {
 } from '@transport/shared';
 import { atStop, atWalkStart, findingStop, resultHeadline, resultSound, stopIsNext,
   advanceLabel, arrivedLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, farNotice, fitCamera, followBearing, tripBounds, tripEnds, noFixFallback,
-  noXpNote, passedLines, placeOnFoot, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, mapLabels, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
+  noXpNote, passedLines, placeOnFoot, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, mapLabels, timelineStops, rideLabels, tripLinesGeoJSON, tripStations, tripLit, walkOver, wayNotice,
 } from './rideView';
 
 // Stops 1 km apart heading north from (1.30, 103.80).
@@ -134,15 +134,44 @@ describe('mapLabels', () => {
   const trip = (...legs: TripLeg[]) => startTrip(plan(...legs), 'Home', T0, emptyCollection());
 
   it('names one of the last station and the end of the trip when they are close, and the end in the overview', () => {
-    const last = mrt.stops.at(-1)!.name;
-    expect(names(trip(mrt, walkOn(mrt, 0.3)))).toEqual([mrt.stops[0].name, last, '(Home)']);
-    expect(names(trip(mrt, walkOn(mrt, 0.8)))).toEqual([mrt.stops[0].name, last, 'Home']);
+    // Not known as stations, so without a sign of their own.
+    const ride = leg('mrt', 'EW', ['X', 'Y', 'Z']);
+    expect(names(trip(ride, walkOn(ride, 0.3)))).toEqual(['X', 'Z', '(Home)']);
+    expect(names(trip(ride, walkOn(ride, 0.8)))).toEqual(['X', 'Z', 'Home']);
     // A bus is followed from closer by, so the same names stand apart.
     expect(names(trip(bus, walkOn(bus, 0.3)))).toEqual([bus.stops[0].name, bus.stops.at(-1)!.name, 'Home']);
   });
 
   it('names the end of the trip on the walk to it', () => {
     expect(names(trip(walkOn(mrt, 0.3)))).toEqual(['Home']);
+  });
+
+  it('leaves out what lies at a station with a sign of its own, which says the same', () => {
+    // Trains are followed from further out, so the end of the trip is close by too.
+    expect(names(trip(mrt, walkOn(mrt, 0.3)))).toEqual(['(Home)']);
+    expect(names(trip(mrt, walkOn(mrt, 0.8)))).toEqual(['Home']);
+    // Ends at the station.
+    expect(names(trip(mrt))).toEqual(['(Home)']);
+    // The bus stops next to it.
+    const { lat, lng } = mrt.stops[0];
+    const at = (code: string, name: string, north: number, km: number): TripStop => ({ code, name, lat: lat + north * KM_LAT, lng, km });
+    const feeder: TripLeg = { ...bus, stops: [at('1', 'Far', -1, 0), at('2', 'Paya Lebar Stn', -0.05, 0.95)], line: [] };
+    expect(names(trip(feeder, mrt))).toEqual(['Far', '(Home)']);
+  });
+
+  it('names the stations passed on the way', () => {
+    const t = run(trip(mrt), { type: 'board', at: T0, evidence: 'moving' });
+    expect(names(t)).toEqual(['Eunos', '(Home)']);
+  });
+});
+
+describe('tripStations', () => {
+  it('has those to board, change or get off at, once each, where the trip puts them', () => {
+    const on = leg('mrt', 'CC', ['Kembangan', 'Nowhere', 'Bishan']);
+    const found = tripStations(plan(bus, mrt, on, walk));
+    expect(found.map((s) => s.name)).toEqual(['Paya Lebar', 'Kembangan', 'Bishan']);
+    expect(found[0]).toMatchObject({ lat: mrt.stops[0].lat, lng: mrt.stops[0].lng, codes: ['CC9', 'EW8'] });
+    expect(tripStations(plan(bus, walk))).toEqual([]);
   });
 });
 

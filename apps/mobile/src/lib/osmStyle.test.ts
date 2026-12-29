@@ -21,6 +21,12 @@ describe.each(['light', 'dark'] as const)('osmStyle, %s', (mode) => {
     expect(colours(quiet)).not.toContain(ink);
     expect(validateStyleMin(quiet)).toEqual([]);
   });
+  it('leaves out the names of stations a map has signs of its own for', () => {
+    const named = (s: ReturnType<typeof osmStyle>) => (s.sources['station-names'] as any).data.features.map((f: any) => f.properties.name);
+    const some = osmStyle(mode, { without: ['Bishan'] });
+    expect(named(style)).toContain('Bishan Stn');
+    expect(named(some)).toEqual(named(style).filter((n: string) => n !== 'Bishan Stn'));
+  });
   it('lies on the ground the screens draw behind it', () => {
     expect(style.layers[0]).toMatchObject({ type: 'background', paint: { 'background-color': mapColors(mode).ground } });
   });

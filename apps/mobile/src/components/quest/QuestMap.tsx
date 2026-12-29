@@ -1,10 +1,14 @@
-import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
+import { Camera, GeoJSONSource, Images, Layer, Map } from '@maplibre/maplibre-react-native';
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { distanceKm, inSingapore, stops, type Point, type Station } from '@transport/shared';
+import { distanceKm, inSingapore, stations as allStations, stops, type Point, type Station } from '@transport/shared';
 import { MeMark } from '../MeMark';
 import { ISLAND, islandPadding, pointsGeoJSON, stopsGeoJSON } from '../../lib/mapData';
+import { MAP_ICONS } from '../../lib/mapIcons';
+import { exploreLook, signLook } from '../../lib/mapLayers';
+import { osmStyle } from '../../lib/osmStyle';
+import { exitDots, stationDots, stationNumbers } from '../../lib/stationMap';
 import { useMapLoaded } from '../../hooks/useMapLoaded';
 import { useMapLook } from '../../hooks/useMapLook';
 import { MapVeil } from '../ui/MapVeil';
@@ -32,6 +36,11 @@ export type QuestMapProps = {
 
 /** About a kilometre and a half across: the streets and stops within a walk. */
 const NEAR_ME_ZOOM = 14.3;
+/** From here in, stations have their numbers beside them: just before where the map opens. */
+const SIGNS_FROM = 14;
+const NAMES = stationDots(new Set());
+const NUMBERS = stationNumbers(allStations);
+const EXITS = exitDots(allStations.map((s) => s.name));
 /** Further than this from where the map opened, the rider would be off its middle. */
 const RECENTRE_KM = 0.1;
 /** Where the rider last was, so that coming back to this tab opens there at once. */
@@ -47,7 +56,10 @@ export default function QuestMap(props: QuestMapProps) {
 }
 
 function Board({ lit, stations, me, lastPlace, top, location, onLocate, creditLeft, map }: QuestMapProps & { map: ReturnType<typeof useMapLook> }) {
-  const { look, colors } = map;
+  const { look, colors, mode } = map;
+  const style = useMemo(() => osmStyle(mode, { stationNamesUntil: SIGNS_FROM, buildings: true }), [mode]);
+  const { exit, exitsFrom } = useMemo(() => exploreLook(mode, colors, false), [mode, colors]);
+  const sign = useMemo(() => signLook(mode, colors, 'beside'), [mode, colors]);
   const camera = useRef<CameraRef>(null);
   const north = useRef<NorthRef>(null);
   const collected = useMemo(() => stopsGeoJSON(stops.filter((s) => lit.has(s.code))), [lit]);
@@ -96,7 +108,7 @@ function Board({ lit, stations, me, lastPlace, top, location, onLocate, creditLe
       {size.height > 0 ? (
         <Map
           style={styles.fill}
-          mapStyle={map.style}
+          mapStyle={style}
           attribution={false}
           logo={false}
           onDidFinishLoadingMap={onFinished}
@@ -113,6 +125,7 @@ function Board({ lit, stations, me, lastPlace, top, location, onLocate, creditLe
                 : { bounds: ISLAND, padding: islandPadding(size, top) }
             }
           />
+          <Images images={MAP_ICONS[mode]} />
           <Streets look={look} alone={ready && !finished} />
           <GeoJSONSource id="station-light" data={trains}>
             <Layer id="station-glow" type="circle" style={look.bigGlow} />
@@ -121,9 +134,18 @@ function Board({ lit, stations, me, lastPlace, top, location, onLocate, creditLe
             <Layer id="stop-glow" type="circle" style={look.glow} />
             <Layer id="lit-stop" type="circle" style={look.litDot} />
           </GeoJSONSource>
+          <GeoJSONSource id="exits" data={EXITS}>
+            <Layer id="exit" type="symbol" minzoom={exitsFrom} style={exit} />
+          </GeoJSONSource>
           <Stations look={look} />
           <GeoJSONSource id="lit-stations" data={trains}>
             <Layer id="lit-station" type="circle" style={look.litStation} />
+          </GeoJSONSource>
+          <GeoJSONSource id="station-numbers" data={NUMBERS}>
+            <Layer id="station-number" type="symbol" minzoom={SIGNS_FROM} style={sign.number} />
+          </GeoJSONSource>
+          <GeoJSONSource id="station-titles" data={NAMES}>
+            <Layer id="station-title" type="symbol" minzoom={SIGNS_FROM} style={sign.name} />
           </GeoJSONSource>
           <MeMark at={me} look={look} />
         </Map>

@@ -1,5 +1,5 @@
 import { theme, type MapColors } from '@transport/shared';
-import { STREETS_FROM, STREETS_FULL, type MapMode } from './osmStyle';
+import { quietInk, STREETS_FROM, STREETS_FULL, type MapMode } from './osmStyle';
 
 // How the line map is drawn, shared by the maps that use it. Values are MapLibre style expressions.
 
@@ -85,9 +85,13 @@ const FADED = 0.45;
 const BOLD = ['Noto Sans Bold'];
 const STATION_NAME = 13;
 const NUMBER = 12;
-/** Points between the middles of two number plates, and how far above the station they are. */
+/** Points between the middles of two number plates. */
 const PLATE_GAP = 41;
-const PLATE_UP = 25;
+/** Points from the middle of a station up to its plates: close by, or clear of the exits around it. */
+const PLATE_UP = { above: 25, high: 50 };
+/** Points from the plates' middle up to the name over them, and from the station to the middle of the first plate beside it. */
+const NAME_UP = 10.75;
+const PLATE_ASIDE = 34;
 const anyway = { iconAllowOverlap: true, textAllowOverlap: true } as const;
 /** Picks one of a few values by a feature's `key`. */
 const pick = (key: string, cases: [match: string | number, value: unknown][], other: unknown) =>
@@ -98,17 +102,41 @@ export const fading = (gone: boolean) => ({
   iconOpacity: gone ? 0 : 1, textOpacity: gone ? 0 : 1, iconOpacityTransition: FADE, textOpacityTransition: FADE,
 });
 
+const badge = (size: number) => ({ textField: ['get', 'code'] as unknown as string, textFont: BOLD, textSize: size, ...anyway });
+
+/**
+ * A station's name and number plates. above: the plates over the station and the name over those. high: the same further up,
+ * where exits are shown. beside: the plates to the right, or the left, and the name right above the station, where plates above would
+ * cover the stops close by. far: a name that does not stand out, for a map without the plates.
+ */
+export function signLook(mode: MapMode, m: MapColors, place: 'above' | 'high' | 'beside' | 'far') {
+  const over = place === 'above' || place === 'high';
+  const up = over ? PLATE_UP[place] : 0;
+  const plates = (points: number) => (over
+    // Half a plate to the side per slot: -1 and 1 for two plates, -2, 0 and 2 for three.
+    ? pick('slot', [-3, -2, -1, 1, 2, 3].map((s) => [s, ['literal', [(s * PLATE_GAP) / 2 / points, -up / points]]]), ['literal', [0, -up / points]])
+    : pick('nth', [-4, -3, -2, -1, 1, 2, 3].map((n) => [n, ['literal', [(n < 0 ? (n + 1) * PLATE_GAP - PLATE_ASIDE : n * PLATE_GAP + PLATE_ASIDE) / points, 0]]]), ['literal', [PLATE_ASIDE / points, 0]]));
+  return {
+    name: {
+      textField: ['get', 'name'] as unknown as string, textFont: BOLD, textSize: STATION_NAME, textAnchor: 'bottom' as const,
+      // Above the plates, or the station where it has none.
+      textOffset: (over ? ['case', ['get', 'numbered'], ['literal', [0, -(up + NAME_UP) / STATION_NAME]], ['literal', [0, -1]]] : [0, -1]) as any,
+      textColor: place === 'far' ? quietInk(mode) : m.ink, textHaloColor: m.ground, textHaloWidth: 1.8, ...anyway,
+    },
+    number: {
+      ...badge(NUMBER), textColor: ['get', 'ink'] as unknown as string, iconImage: ['concat', 'plate-', ['get', 'line'], `-${mode}`] as unknown as string,
+      iconOffset: plates(1), textOffset: plates(NUMBER), textPadding: 6,
+    },
+  };
+}
+
 /** What the Explore map adds. `faded`: a station is picked, so all but its exits step back. */
 export function exploreLook(mode: MapMode, m: MapColors, faded: boolean) {
   const strength = faded ? FADED : 1;
   const dimmed = {
     circleOpacity: strength, circleStrokeOpacity: strength, circleOpacityTransition: FADE, circleStrokeOpacityTransition: FADE,
   };
-  // Half a plate to the side per slot: -1 and 1 for two plates, -2, 0 and 2 for three.
-  const beside = (points: number) =>
-    pick('slot', [-3, -2, -1, 1, 2, 3].map((s) => [s, ['literal', [(s * PLATE_GAP) / 2 / points, -PLATE_UP / points]]]), ['literal', [0, -PLATE_UP / points]]);
   const lit = ['case', ['get', 'lit'], theme.accent, '#ffffff'] as unknown as string;
-  const badge = (size: number) => ({ textField: ['get', 'code'] as unknown as string, textFont: BOLD, textSize: size, ...anyway });
   return {
     glow: { circleOpacity: faded ? GLOW.faded : GLOW.full, circleOpacityTransition: FADE },
     dimmed,
@@ -127,16 +155,7 @@ export function exploreLook(mode: MapMode, m: MapColors, faded: boolean) {
       iconOpacity: strength, textOpacity: strength, iconOpacityTransition: FADE, textOpacityTransition: FADE,
     },
     pickedExit: { ...badge(15), iconImage: `picked-exit-${mode}`, textColor: theme.map.ink },
-    name: {
-      textField: ['get', 'name'] as unknown as string, textFont: BOLD, textSize: STATION_NAME, textAnchor: 'bottom' as const,
-      // Above the plates, or the station where it has none.
-      textOffset: ['case', ['get', 'numbered'], ['literal', [0, -2.75]], ['literal', [0, -1]]] as any,
-      textColor: m.ink, textHaloColor: m.ground, textHaloWidth: 1.8, ...anyway,
-    },
-    number: {
-      ...badge(NUMBER), textColor: ['get', 'ink'] as unknown as string, iconImage: ['concat', 'plate-', ['get', 'line'], `-${mode}`] as unknown as string,
-      iconOffset: beside(1), textOffset: beside(NUMBER), textPadding: 6,
-    },
+    ...signLook(mode, m, 'above'),
     exitsFrom: EXITS_FROM,
   };
 }

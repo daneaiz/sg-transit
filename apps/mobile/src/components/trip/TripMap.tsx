@@ -16,7 +16,8 @@ import { onScreen } from '../../lib/compass';
 import { linesGeoJSON, pointsGeoJSON } from '../../lib/mapData';
 import { FACING_ICON, SHORTCUT_ICONS } from '../../lib/mapIcons';
 import { MOVE_MS, SETTLE } from '../../lib/motion';
-import { fitCamera, guessNote, tripBounds, tripLinesGeoJSON, tripStopsGeoJSON, type MapLabel } from '../../lib/rideView';
+import { osmStyle } from '../../lib/osmStyle';
+import { fitCamera, guessNote, tripBounds, tripLinesGeoJSON, tripStations, tripStopsGeoJSON, type MapLabel } from '../../lib/rideView';
 import { BusMark } from '../BusMark';
 import { Stations } from '../quest/Network';
 import { Reveal } from '../ui/Appear';
@@ -25,6 +26,7 @@ import { MapButton, MapButtons } from '../ui/MapButton';
 import { MapCredit } from '../ui/MapCredit';
 import { MapVeil } from '../ui/MapVeil';
 import { Text } from '../ui/Text';
+import { TripStations } from './TripStations';
 
 export type TripMapProps = {
   plan: TripPlan;
@@ -67,7 +69,7 @@ const JUMP_KM = { bus: 1, walk: 1, mrt: 8 };
  * Loaded only outside Expo Go, which has no MapLibre native code.
  */
 export default function TripMap(props: TripMapProps) {
-  const map = useMapLook(true);
+  const map = useMapLook();
   return <Route key={map.mode} {...props} map={map} />;
 }
 
@@ -89,6 +91,8 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
   const still = useReducedMotion();
   /** Raises what stands at the foot of the map clear of the note. */
   const lift = still ? foot - covered : Animated.multiply(guessed, foot - noteHeight);
+  const named = useMemo(() => tripStations(plan), [plan]);
+  const style = useMemo(() => osmStyle(map.mode, { quiet: true, without: named.map((s) => s.name) }), [map.mode, named]);
   const lines = useMemo(() => tripLinesGeoJSON(plan, colors), [plan, colors]);
   const dots = useMemo(() => tripStopsGeoJSON(plan), [plan]);
   const done = useMemo(() => linesGeoJSON(passed), [passed]);
@@ -137,7 +141,7 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
     <View style={styles.fill} onLayout={(e) => setSize(e.nativeEvent.layout)}>
       <Map
         style={styles.fill}
-        mapStyle={map.style}
+        mapStyle={style}
         attribution={false}
         logo={false}
         onDidFinishLoadingMap={onFinished}
@@ -147,7 +151,7 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
         onRegionIsChanging={turned} onRegionDidChange={turned}
       >
         <Camera ref={camera} initialViewState={{ bounds: route }} />
-        <Stations look={look} plain={!waiting} />
+        <Stations look={look} plain={!waiting} without={named} />
         <GeoJSONSource id="trip-glow" data={glow}>
           <Layer id="glow" type="circle" style={look.glow} />
         </GeoJSONSource>
@@ -184,6 +188,9 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
             style={{ iconImage: `shortcut-${map.mode}`, iconAllowOverlap: true, iconIgnorePlacement: true }}
           />
         </GeoJSONSource>
+        <TripStations
+          stations={named} onFoot={leg.mode === 'walk' || waiting} far={mode === 'overview'} mode={map.mode} colors={colors} look={look}
+        />
         <Coming bus={bus} />
         {labels.map((l) => (
           <Marker key={l.key} id={`label-${l.key}`} lngLat={[l.at.lng, l.at.lat]} anchor="bottom" offset={[0, -8]}>

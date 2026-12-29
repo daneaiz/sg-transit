@@ -1,6 +1,6 @@
 import {
-  bearingAt, canAdvance, distanceKm, FIX_FRESH_MS, formatKm, isGoodFix, lastKnown, legAward, legLine, lineColor, lineUntil, locationLost, pointAtKm, seenKey, stopOnLine, theme, timeIndex, timeKm,
-  isRide, type MapColors, type ActiveTrip, type Collection, type DirectionState, type Fix, type Point, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
+  bearingAt, canAdvance, distanceKm, FIX_FRESH_MS, formatKm, isGoodFix, lastKnown, legAward, legLine, lineColor, lineUntil, locationLost, pointAtKm, seenKey, stations, stopOnLine, theme, timeIndex, timeKm,
+  isRide, type MapColors, type ActiveTrip, type Collection, type DirectionState, type Fix, type Point, type Station, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
 } from '@transport/shared';
 import { boundsOf } from './mapData';
 import type { Sound } from './sounds';
@@ -176,17 +176,35 @@ export function arrivedLabel(t: ActiveTrip): string | null {
   return next ? `I'm at the ${next.mode === 'bus' ? 'bus stop' : 'station'}` : "I'm here, finish trip";
 }
 
+/** The stations to board, change or get off at, once each, where the trip's own dots for them are. */
+export function tripStations(plan: TripPlan): Station[] {
+  const found: Station[] = [];
+  for (const leg of plan.legs.filter((l) => l.mode === 'mrt')) {
+    for (const stop of [leg.stops[0], leg.stops.at(-1)]) {
+      const station = stop && stations.find((s) => s.name === stop.name);
+      if (!station || found.some((f) => f.name === station.name)) continue;
+      const { lat, lng } = stopOnLine(leg, stop);
+      found.push({ ...station, lat, lng });
+    }
+  }
+  return found;
+}
+
 /** inOverview: left out while following the rider, where it would lie over the name of a stop close by. */
 export type MapLabel = { key: string; name: string; at: Point; inOverview?: boolean };
 
 /** Closer than this, two names lie over each other when following the rider. Trains are followed from further out. */
 const LABELS_KM = { bus: 0.13, walk: 0.13, mrt: 0.5 };
+/** The same from a station that has its name and numbers above it. A bus stop this close is named after it. */
+const SIGN_KM = { bus: 0.08, walk: 0.08, mrt: 0.5 };
 
-/** The names on the ride's map: the next two stops, where to get off, and where the trip ends. The first of two close by stays. */
+/** The names on the ride's map: the next two stops, where to get off, and where the trip ends. The first of two close by stays. None at the trip's stations, which have signs. */
 export function mapLabels(t: ActiveTrip): MapLabel[] {
   const leg = t.plan.legs[t.leg], s = t.legs[t.leg];
   const labels: MapLabel[] = [];
-  const near = (at: Point) => labels.some((l) => distanceKm(l.at, at) < LABELS_KM[leg.mode]);
+  const signs = tripStations(t.plan);
+  const near = (at: Point) =>
+    labels.some((l) => distanceKm(l.at, at) < LABELS_KM[leg.mode]) || signs.some((s) => distanceKm(s, at) < SIGN_KM[leg.mode]);
   const add = (key: string, stop: TripLeg['stops'][number] | undefined) => {
     if (!stop) return;
     const at = stopOnLine(leg, stop);

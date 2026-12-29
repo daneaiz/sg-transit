@@ -1,7 +1,7 @@
 import { distanceKm, stationExits, stations } from '@transport/shared';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { MAP_ICONS } from './mapIcons';
-import { exploreLook } from './mapLayers';
+import { exploreLook, signLook } from './mapLayers';
 import { mapColors } from './osmStyle';
 import { closestPicked, closestTo, exitDots, exitsFrom, findStation, pickedPoint, stationBounds, stationDots, stationNumbers } from './stationMap';
 
@@ -23,6 +23,16 @@ it('puts number plates side by side, centred on the station', () => {
   expect(slots('Hume')).toEqual([['DT4', 0]]);
   expect(slots('MacPherson')).toEqual([['CC10', -1], ['DT26', 1]]);
   expect(slots('Dhoby Ghaut')).toEqual([['CC1', -2], ['NE6', 0], ['NS24', 2]]);
+});
+
+it('puts the numbers in a row beside a station, on the left where another station is close by on the right', () => {
+  expect(stationNumbers([findStation('Dhoby Ghaut')!]).features.map((f) => f.properties.nth)).toEqual([-3, -2, -1]);
+  expect(stationNumbers([macpherson]).features.map((f) => f.properties.nth)).toEqual([0, 1]);
+});
+
+it('has only the stations asked for, where they are said to be', () => {
+  const moved = { ...macpherson, lat: 1.3 };
+  expect(stationDots(new Set(), [moved]).features).toMatchObject([{ geometry: { coordinates: [macpherson.lng, 1.3] }, properties: { station: 'MacPherson' } }]);
 });
 
 it.each(['light', 'dark'] as const)('has a plate for every station number, %s', (mode) => {
@@ -76,12 +86,13 @@ it('takes the closest of several things under a finger', () => {
 describe.each(['light', 'dark'] as const)('exploreLook, %s', (mode) => {
   it.each([true, false])('is a style the map can read, faded %s', (faded) => {
     const look = exploreLook(mode, mapColors(mode), faded);
+    const high = signLook(mode, mapColors(mode), 'high'), beside = signLook(mode, mapColors(mode), 'beside');
     const kebab = (o: object, keep: RegExp) => Object.fromEntries(
       Object.entries(o).map(([k, v]) => [k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`), v]).filter(([k]) => keep.test(k as string)),
     );
     const paint = /color|opacity|halo|^circle/;
     const layout = /^(?!.*(color|opacity|halo|^circle))/;
-    const layers = Object.entries({ stop: look.stop, station: look.station, pickedStation: look.pickedStation, pin: look.pin, exit: look.exit, pickedExit: look.pickedExit, name: look.name, number: look.number })
+    const layers = Object.entries({ stop: look.stop, station: look.station, pickedStation: look.pickedStation, pin: look.pin, exit: look.exit, pickedExit: look.pickedExit, name: look.name, number: look.number, highName: high.name, highNumber: high.number, besideName: beside.name, besideNumber: beside.number })
       .map(([id, style]) => ({
         id, source: 'x', type: 'circleRadius' in style ? 'circle' : 'symbol', paint: kebab(style, paint), layout: kebab(style, layout),
       }));

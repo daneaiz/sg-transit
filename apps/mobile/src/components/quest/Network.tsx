@@ -1,4 +1,7 @@
 import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
+import { useMemo } from 'react';
+import { stations, type Station } from '@transport/shared';
+import { pointsGeoJSON } from '../../lib/mapData';
 import type { LineLook } from '../../lib/mapLayers';
 import { ALL_STATIONS, ALL_STOPS, STREETS } from '../../lib/network';
 
@@ -21,11 +24,17 @@ export function Streets({ look, alone, stopsUntil }: { look: LineLook; alone: bo
 
 const FADE = { duration: 250, delay: 0 };
 
-/** `plain`: with a single edge, for where a trip is drawn over them. */
-export function Stations({ look, plain }: { look: LineLook; plain?: boolean }) {
+const NONE: Station[] = [];
+
+/** `plain`: with a single edge, for where a trip is drawn over them. `without`: those the map draws itself. */
+export function Stations({ look, plain, without = NONE }: { look: LineLook; plain?: boolean; without?: Station[] }) {
   const shown = plain ? 0 : 1;
+  const data = useMemo(
+    () => (without.length === 0 ? ALL_STATIONS : pointsGeoJSON(stations.filter((s) => !without.some((w) => w.name === s.name)))),
+    [without],
+  );
   return (
-    <GeoJSONSource id="stations" data={ALL_STATIONS}>
+    <GeoJSONSource id="stations" data={data}>
       <Layer
         id="station-ring"
         type="circle"

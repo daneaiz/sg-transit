@@ -19,17 +19,32 @@ export const stopDots = (stops: BusStop[], lit: Set<string>): Features<{ code: s
   ({ type: 'FeatureCollection', features: stops.map((s) => at(s, { code: s.code, lit: lit.has(s.code) })) });
 
 /** Every station, and whether it is collected. `station` is its name, and `name` what the map calls it. */
-export const stationDots = (lit: Set<string>): Features<{ station: string; name: string; numbered: boolean; lit: boolean }> => ({
+export const stationDots = (lit: Set<string>, list: Station[] = stations): Features<{ station: string; name: string; numbered: boolean; lit: boolean }> => ({
   type: 'FeatureCollection',
-  features: stations.map((s) => at(s, { station: s.name, name: `${s.name} Stn`, numbered: s.codes.length > 0, lit: lit.has(s.name) })),
+  features: list.map((s) => at(s, { station: s.name, name: `${s.name} Stn`, numbered: s.codes.length > 0, lit: lit.has(s.name) })),
 });
 
-/** One plate for each number of each station. slot: how many half plates to the side of the station it goes. */
-export const stationNumbers = (list: Station[]): Features<{ station: string; code: string; line: string; ink: string; slot: number }> => ({
+/** Points a row of plates beside a station takes, up to another station's ring, and how far that must be above or below it. */
+const ROW = { first: 65, more: 41, tall: 20 };
+/** Metres to a point with the map as far out as it shows the rows. */
+const M_PER_POINT = 78271.5 / 2 ** 14;
+const M_PER_DEGREE = 111_320;
+
+/** Whether a row of its plates would lie over another station on that side: 1 for the right, -1 for the left. */
+const covers = (s: Station, side: 1 | -1) => stations.some((o) => {
+  const x = (side * (o.lng - s.lng) * M_PER_DEGREE) / M_PER_POINT, y = (Math.abs(o.lat - s.lat) * M_PER_DEGREE) / M_PER_POINT;
+  return o.name !== s.name && x > 0 && x < ROW.first + ROW.more * (s.codes.length - 1) && y < ROW.tall;
+});
+
+/** One plate for each number of each station. slot: how many half plates to the side of the station it goes, in a row above it. nth: its place in a row beside it, from 0 going right, or up to -1 on the left. */
+export const stationNumbers = (list: Station[]): Features<{ station: string; code: string; line: string; ink: string; slot: number; nth: number }> => ({
   type: 'FeatureCollection',
-  features: list.flatMap((s) => s.codes.map((code, i) => at(s, {
-    station: s.name, code, line: (linesOf(code)[0] ?? 'LRT').toLowerCase(), ink: chipText(lineColor(code)), slot: 2 * i - (s.codes.length - 1),
-  }))),
+  features: list.flatMap((s) => {
+    const from = covers(s, 1) && !covers(s, -1) ? -s.codes.length : 0;
+    return s.codes.map((code, i) => at(s, {
+      station: s.name, code, line: (linesOf(code)[0] ?? 'LRT').toLowerCase(), ink: chipText(lineColor(code)), slot: 2 * i - (s.codes.length - 1), nth: from + i,
+    }));
+  }),
 });
 
 /** Exits as dots, of one station or of every station. */

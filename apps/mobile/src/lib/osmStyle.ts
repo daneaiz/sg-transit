@@ -24,6 +24,9 @@ const GROUND = {
   },
 };
 
+/** For names that should not stand out. */
+export const quietInk = (mode: MapMode): string => GROUND[mode].quiet;
+
 type Layer = StyleSpecification['layers'][number];
 type Widths = [zoom: number, width: number][];
 
@@ -57,9 +60,11 @@ type Options = {
   buildings?: boolean;
   /** Dims the names of areas, stations and roads, for a map whose own route and stops should stand out. */
   quiet?: boolean;
+  /** Stations the map has signs of its own for, so that they are not named twice. */
+  without?: string[];
 };
 
-export function osmStyle(mode: MapMode, { stationNamesUntil = 24, buildings = false, quiet = false }: Options = {}): StyleSpecification {
+export function osmStyle(mode: MapMode, { stationNamesUntil = 24, buildings = false, quiet = false, without = [] }: Options = {}): StyleSpecification {
   const m = mapColors(mode);
   const g = GROUND[mode];
   const names = quiet ? g.quiet : m.ink;
@@ -92,7 +97,7 @@ export function osmStyle(mode: MapMode, { stationNamesUntil = 24, buildings = fa
         type: 'geojson',
         data: {
           type: 'FeatureCollection',
-          features: stations.map((s) => ({
+          features: stations.filter((s) => !without.includes(s.name)).map((s) => ({
             type: 'Feature', properties: { name: `${s.name} Stn` }, geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
           })),
         },
