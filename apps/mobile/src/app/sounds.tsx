@@ -1,9 +1,10 @@
-import { ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LoudnessPicker } from '../components/LoudnessPicker';
 import { BackLink } from '../components/ui/Button';
 import { Fold } from '../components/ui/Fold';
 import { Text } from '../components/ui/Text';
+import { Toggle } from '../components/ui/Toggle';
 import { usePalette } from '../hooks/usePalette';
 import { changeSettings, useSettings } from '../hooks/useSettings';
 import { goBack } from '../lib/goBack';
@@ -32,16 +33,13 @@ export default function SoundsRoute() {
                 <Text accessibilityRole="header" style={[styles.name, { color: p.ink }]}>{name}</Text>
                 <Text style={[styles.about, { color: p.mute }]}>{about}</Text>
               </View>
-              <Switch
-                accessibilityLabel={`${name} sounds, ${about}`}
-                value={on[group]}
-                onValueChange={(next) => {
+              <Toggle
+                label={`${name} sounds, ${about}`}
+                on={on[group]}
+                onChange={(next) => {
                   changeSettings({ sounds: { ...on, [group]: next } });
                   if (next) play(sample);
                 }}
-                trackColor={{ true: p.button, false: p.line }}
-                thumbColor={on[group] ? p.onButton : '#ffffff'}
-                ios_backgroundColor={p.line}
               />
             </View>
             <Fold already={on[group]}>

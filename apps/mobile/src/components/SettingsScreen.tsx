@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { savedGates } from '../hooks/useGates';
 import { usePalette } from '../hooks/usePalette';
@@ -25,6 +25,7 @@ import { Drawer } from './ui/Drawer';
 import { Icon } from './ui/Icons';
 import { Press } from './ui/Press';
 import { Text } from './ui/Text';
+import { Toggle } from './ui/Toggle';
 
 const LOCATION = {
   unknown: '', ask: 'Not asked yet', denied: 'Off', imprecise: 'Approximate only', granted: 'While using the app',
@@ -95,14 +96,7 @@ function SwitchRow({ name, on, onChange }: { name: string; on: boolean; onChange
   return (
     <View style={[styles.row, { borderBottomColor: p.line }]}>
       <Text style={[styles.name, styles.fill, { color: p.ink }]}>{name}</Text>
-      <Switch
-        accessibilityLabel={name}
-        value={on}
-        onValueChange={onChange}
-        trackColor={{ true: p.button, false: p.line }}
-        thumbColor={on ? p.onButton : '#ffffff'}
-        ios_backgroundColor={p.line}
-      />
+      <Toggle label={name} on={on} onChange={onChange} />
     </View>
   );
 }
