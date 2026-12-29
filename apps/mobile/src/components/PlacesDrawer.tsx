@@ -4,9 +4,11 @@ import { usePalette } from '../hooks/usePalette';
 import { usePullUp } from '../hooks/usePullUp';
 import { DRAWER } from '../lib/stopDrawer';
 import { PlacesTabs } from './PlacesTabs';
+import { Text } from './ui/Text';
 
-/** While closed: its handle, the tabs, and two places. The bottom of the screen shows a little of the next. */
-const CLOSED = DRAWER.top + 46 + 184;
+const HEADING = { line: 22, below: 4 };
+/** While closed: its handle, the heading, the tabs, and two places. The bottom of the screen shows a little of the next. */
+const CLOSED = DRAWER.top + HEADING.line + HEADING.below + 46 + 184;
 /** The map left above it when open, with the button on it. */
 export const STRIP = 76;
 
@@ -29,12 +31,21 @@ export function PlacesDrawer({ stop, room }: { stop: string; room: number }) {
       <PlacesTabs
         stop={stop} pull={pull} foot={insets.bottom + 12}
         above={
-          <Pressable
-            onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded: open }}
-            accessibilityLabel={open ? 'Show fewer places' : 'Show more places'} style={styles.top}
-          >
-            <View style={[styles.handle, { backgroundColor: p.mute }]} />
-          </Pressable>
+          <>
+            <Pressable
+              onPress={toggle} accessibilityRole="button" accessibilityState={{ expanded: open }}
+              accessibilityLabel={open ? 'Show fewer places' : 'Show more places'} style={styles.top}
+            >
+              <View style={[styles.handle, { backgroundColor: p.mute }]} />
+            </Pressable>
+            {/* A tap on the words moves the drawer too. */}
+            <Text
+              onPress={toggle} suppressHighlighting accessibilityRole="header" numberOfLines={1}
+              style={[styles.heading, { color: p.ink }]}
+            >
+              Where buses from this stop take you
+            </Text>
+          </>
         }
       />
     </Animated.View>
@@ -48,5 +59,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: DRAWER.radius, borderTopRightRadius: DRAWER.radius,
   },
   top: { height: DRAWER.top, alignItems: 'center', paddingTop: 10 },
+  heading: { paddingHorizontal: 20, paddingBottom: HEADING.below, fontSize: 17, lineHeight: HEADING.line, fontWeight: '600' },
   handle: { width: 36, height: 4, borderRadius: 2 },
 });
