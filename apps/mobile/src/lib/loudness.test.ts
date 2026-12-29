@@ -1,4 +1,4 @@
-import { LEVELS, readLoudness, SOUND_LIST, soundsSummary, USUAL, volumeOf } from './loudness';
+import { LEVELS, readLoudness, soundsSummary, volumeOf } from './loudness';
 
 it('gets louder with every level, up to all there is', () => {
   const volumes = LEVELS.map(volumeOf);
@@ -7,15 +7,12 @@ it('gets louder with every level, up to all there is', () => {
   expect(volumes[4]).toBe(1);
 });
 
-it('has a level for all 13 sounds, whatever was saved', () => {
-  const usual = readLoudness(undefined);
-  expect(Object.keys(usual)).toHaveLength(13);
-  expect(new Set(Object.values(usual))).toEqual(new Set([USUAL]));
-  expect(readLoudness({ tap: 1, xp: 9, board: '2', other: 3 })).toEqual({ ...usual, tap: 1 });
-});
-
-it('samples a group with one of its own', () => {
-  for (const { sample, sounds } of SOUND_LIST) expect(sounds.map((s) => s.sound)).toContain(sample);
+it('starts rewards and the ride at 2 and taps at 1, whatever else was saved', () => {
+  const usual = { rewards: 2, ride: 2, taps: 1 };
+  expect(readLoudness(undefined)).toEqual(usual);
+  expect(readLoudness({ taps: 5, ride: 9, rewards: '3' })).toEqual({ ...usual, taps: 5 });
+  // As kept when each sound had a level of its own.
+  expect(readLoudness({ tap: 4, xp: 4, ready: 4 })).toEqual(usual);
 });
 
 it('says which groups are on', () => {

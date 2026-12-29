@@ -37,12 +37,12 @@ it('keeps which sounds are on, and turns on any it has no word of', async () => 
   expect(next.get().sounds).toEqual({ ...sounds, rewards: false });
 });
 
-it('keeps how loud each sound is', async () => {
+it('keeps how loud each group is', async () => {
   const s = fakeStorage();
-  await createSettingsStore(s).change({ loudness: { ...loudness, tap: 1 } });
+  await createSettingsStore(s).change({ loudness: { ...loudness, taps: 5 } });
   const next = createSettingsStore(s);
   await next.load();
-  expect(next.get().loudness).toEqual({ ...loudness, tap: 1 });
+  expect(next.get().loudness).toEqual({ ...loudness, taps: 5 });
 });
 
 it('remembers the goals taken off Home', async () => {

@@ -38,10 +38,10 @@ const players = new Map<string, AudioPlayer>();
 let set = false;
 
 /**
- * Which groups may be heard, and how loud each sound is. Those are loaded at once, so that the first of each is not late. None is until this is
+ * Which groups may be heard, and how loud each is. Those are loaded at once, so that the first of each is not late. None is until this is
  * first called, with what the rider chose.
  */
-export function allowSounds(groups: Record<SoundGroup, boolean>, loudness: Record<Sound, Loudness>): void {
+export function allowSounds(groups: Record<SoundGroup, boolean>, loudness: Record<SoundGroup, Loudness>): void {
   allowed = groups;
   if (!set && GROUPS.some((g) => groups[g])) {
     set = true;
@@ -54,7 +54,7 @@ export function allowSounds(groups: Record<SoundGroup, boolean>, loudness: Recor
       try {
         const player = players.get(name) ?? createAudioPlayer(file);
         players.set(name, player);
-        player.volume = volumeOf(loudness[name as Sound]);
+        player.volume = volumeOf(loudness[g]);
       } catch {
         // Sound is a nicety: a phone that refuses carries on without.
       }

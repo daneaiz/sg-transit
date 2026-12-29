@@ -1,6 +1,6 @@
 import type { KeyValueStorage } from '../hooks/favouritesStore';
 import { readLoudness, type Loudness } from './loudness';
-import type { Sound, SoundGroup } from './sounds';
+import type { SoundGroup } from './sounds';
 
 /** phone: light or dark, as the phone is. */
 export type Look = 'phone' | 'light' | 'dark';
@@ -8,8 +8,8 @@ export type Settings = {
   look: Look; vibration: boolean;
   /** The groups of sounds that are on. */
   sounds: Record<SoundGroup, boolean>;
-  /** How loud each sound is, kept while its group is off. */
-  loudness: Record<Sound, Loudness>;
+  /** How loud each group is, kept while it is off. */
+  loudness: Record<SoundGroup, Loudness>;
   /** Keys of the goals taken off Home. Each comes back only as a different one. */
   hiddenGoals: string[];
 };

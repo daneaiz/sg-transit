@@ -10,12 +10,11 @@ import { goBack } from '../lib/goBack';
 import { SOUND_LIST } from '../lib/loudness';
 import { play } from '../lib/sounds';
 
-/** Which sounds are on, and how loud each is. Each plays as it is set. */
+/** Which groups of sounds are on, and how loud each is. Each plays a sample as it is set. */
 export default function SoundsRoute() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { sounds: on, loudness } = useSettings();
-  const divider = { borderBottomColor: p.line };
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
       <View style={styles.side}><BackLink label="Settings" onPress={goBack} /></View>
@@ -26,12 +25,15 @@ export default function SoundsRoute() {
             Tap the bars to set how loud, and hear it. Quiet whenever your phone is on silent.
           </Text>
         </View>
-        {SOUND_LIST.map(({ group, name, sample, sounds }) => (
-          <View key={group}>
-            <View style={[styles.row, styles.head, divider]}>
-              <Text accessibilityRole="header" style={[styles.group, styles.fill, { color: p.ink }]}>{name}</Text>
+        {SOUND_LIST.map(({ group, name, about, sample }) => (
+          <View key={group} style={[styles.group, { borderBottomColor: p.line }]}>
+            <View style={styles.row}>
+              <View style={styles.fill}>
+                <Text accessibilityRole="header" style={[styles.name, { color: p.ink }]}>{name}</Text>
+                <Text style={[styles.about, { color: p.mute }]}>{about}</Text>
+              </View>
               <Switch
-                accessibilityLabel={`${name} sounds`}
+                accessibilityLabel={`${name} sounds, ${about}`}
                 value={on[group]}
                 onValueChange={(next) => {
                   changeSettings({ sounds: { ...on, [group]: next } });
@@ -44,20 +46,16 @@ export default function SoundsRoute() {
             </View>
             <Fold already={on[group]}>
               {on[group] ? (
-                <View>
-                  {sounds.map((s) => (
-                    <View key={s.sound} style={[styles.row, divider]}>
-                      <Text style={[styles.name, styles.fill, { color: p.ink }]}>{s.name}</Text>
-                      <LoudnessPicker
-                        name={s.name}
-                        level={loudness[s.sound]}
-                        onChange={(level) => {
-                          changeSettings({ loudness: { ...loudness, [s.sound]: level } });
-                          play(s.sound);
-                        }}
-                      />
-                    </View>
-                  ))}
+                <View style={styles.row}>
+                  <Text style={[styles.loud, styles.fill, { color: p.ink }]}>Loudness</Text>
+                  <LoudnessPicker
+                    name={name}
+                    level={loudness[group]}
+                    onChange={(level) => {
+                      changeSettings({ loudness: { ...loudness, [group]: level } });
+                      play(sample);
+                    }}
+                  />
                 </View>
               ) : null}
             </Fold>
@@ -72,9 +70,10 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   side: { paddingHorizontal: 20 },
   title: { marginTop: 8, fontSize: 32, lineHeight: 38, fontWeight: '700' },
-  lead: { marginTop: 6, fontSize: 17, lineHeight: 23 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 58, paddingHorizontal: 20, borderBottomWidth: 1 },
-  head: { marginTop: 14 },
-  group: { fontSize: 20, lineHeight: 26, fontWeight: '700' },
-  name: { fontSize: 17, fontWeight: '500' },
+  lead: { marginTop: 6, marginBottom: 8, fontSize: 17, lineHeight: 23 },
+  group: { paddingVertical: 10, borderBottomWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 20 },
+  name: { fontSize: 20, lineHeight: 26, fontWeight: '700' },
+  about: { fontSize: 15, lineHeight: 20 },
+  loud: { fontSize: 17, fontWeight: '500' },
 });
