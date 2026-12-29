@@ -4,7 +4,6 @@ import { Animated, BackHandler, Modal, PanResponder, Platform, Pressable, StyleS
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePalette } from '../../hooks/usePalette';
 import { SCREEN_MS, SETTLE } from '../../lib/motion';
-import { play } from '../../lib/sounds';
 
 /** Dragged down this far, or flicked, the drawer closes. */
 const CLOSE_PX = 80;
@@ -36,7 +35,6 @@ export function Drawer({ name, top, children, below, closing: asked, onClose }: 
   const closing = useRef(false);
 
   useEffect(() => {
-    play('drawer');
     Animated.timing(y, { toValue: 0, duration: SCREEN_MS, easing: SETTLE, useNativeDriver: true }).start();
   }, [y]);
 

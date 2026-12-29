@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, type PanResponderGestureState } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { SCREEN_MS, SETTLE } from '../lib/motion';
-import { play } from '../lib/sounds';
 
 /** Dragged this much of the way, or flicked, it goes the rest by itself. */
 const ENOUGH = 0.25;
@@ -31,7 +30,6 @@ export function usePullUp(travel: number) {
 
   const { settle, whole, handle } = useMemo(() => {
     const go = (to: boolean) => {
-      if (to && !now.current.open) play('drawer');
       setOpen(to);
       const duration = now.current.still ? 0 : SCREEN_MS;
       Animated.timing(at, { toValue: to ? 1 : 0, duration, easing: SETTLE, useNativeDriver: true }).start();

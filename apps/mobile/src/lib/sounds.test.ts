@@ -28,7 +28,7 @@ it('is silent until told what the rider chose, then plays only the groups that a
 it('loads a group once, and goes quiet when it is turned off again', async () => {
   allowSounds({ rewards: true, ride: true, taps: true });
   allowSounds({ rewards: true, ride: true, taps: true });
-  expect(made).toHaveBeenCalledTimes(14);
+  expect(made).toHaveBeenCalledTimes(13);
   const before = plays();
   allowSounds({ rewards: true, ride: true, taps: false });
   play('tap');

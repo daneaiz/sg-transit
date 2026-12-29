@@ -21,7 +21,6 @@ const SOUNDS = {
     tap: require('../../assets/sounds/tap.wav'),
     tab: require('../../assets/sounds/tab.wav'),
     save: require('../../assets/sounds/save.wav'),
-    drawer: require('../../assets/sounds/drawer.wav'),
     pin: require('../../assets/sounds/pin.wav'),
   },
 };

@@ -34,7 +34,7 @@ const LOCATION = {
 const SOUND_ROWS: { group: SoundGroup; name: string; about: string; sample: Sound }[] = [
   { group: 'rewards', name: 'Rewards', about: 'Stickers, XP and levels', sample: 'sticker' },
   { group: 'ride', name: 'Ride', about: 'Boarding, your stop is next, trip done', sample: 'ready' },
-  { group: 'taps', name: 'Taps', about: 'Buttons, tabs and drawers', sample: 'tap' },
+  { group: 'taps', name: 'Taps', about: 'Buttons, tabs and saving', sample: 'tap' },
 ];
 
 export function SettingsScreen() {

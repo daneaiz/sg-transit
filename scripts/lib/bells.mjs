@@ -9,25 +9,24 @@ const bell = (note, at, length, loud) => ({ note, at, length, loud });
 const COUNT_S = 1.2;
 const CLIMB = [67, 69, 71, 74, 76, 79, 81, 83, 86, 88, 91, 93];
 
-/** Every sound: its bells, and any rush of air from one pitch (Hz) to another. */
+/** Every sound, as its bells. */
 export const SOUNDS = {
   // Rewards
-  tear: { bells: [...run([72, 72], 0.13, 0.14, 0.5), bell(76, 0.28, 1, 0.4), bell(79, 0.28, 1, 0.4), bell(84, 0.28, 1.1, 0.5)] },
-  sticker: { bells: [bell(79, 0, 0.7, 0.6), bell(86, 0.05, 0.7, 0.35)] },
-  xp: { bells: [...run(CLIMB, COUNT_S / 13, 0.09, 0.35), bell(91, COUNT_S, 1.1, 0.6), bell(84, COUNT_S, 1.1, 0.5)] },
-  level: { bells: [...run([67, 72, 76, 79], 0.15, 0.8, 0.5), bell(84, 0.62, 1.8, 0.6), bell(79, 0.62, 1.8, 0.4), bell(76, 0.62, 1.8, 0.35)] },
-  quest: { bells: run([76, 79, 84], 0.11, 0.6, 0.5, 1.1) },
+  tear: [...run([72, 72], 0.13, 0.14, 0.5), bell(76, 0.28, 1, 0.4), bell(79, 0.28, 1, 0.4), bell(84, 0.28, 1.1, 0.5)],
+  sticker: [bell(79, 0, 0.7, 0.6), bell(86, 0.05, 0.7, 0.35)],
+  xp: [...run(CLIMB, COUNT_S / 13, 0.09, 0.35), bell(91, COUNT_S, 1.1, 0.6), bell(84, COUNT_S, 1.1, 0.5)],
+  level: [...run([67, 72, 76, 79], 0.15, 0.8, 0.5), bell(84, 0.62, 1.8, 0.6), bell(79, 0.62, 1.8, 0.4), bell(76, 0.62, 1.8, 0.35)],
+  quest: run([76, 79, 84], 0.11, 0.6, 0.5, 1.1),
   // Ride
-  ready: { bells: run([72, 79], 0.16, 0.7, 0.5, 1) },
-  board: { bells: run([67, 72, 76], 0.13, 0.7, 0.5, 1.1) },
-  next: { bells: [bell(79, 0, 0.9, 0.6), bell(75, 0.28, 0.9, 0.6), bell(72, 0.56, 1.4, 0.6)] },
-  done: { bells: [...run([72, 76, 79], 0.17, 0.8, 0.5), bell(84, 0.55, 1.7, 0.6), bell(72, 0.55, 1.7, 0.4)] },
+  ready: run([72, 79], 0.16, 0.7, 0.5, 1),
+  board: run([67, 72, 76], 0.13, 0.7, 0.5, 1.1),
+  next: [bell(79, 0, 0.9, 0.6), bell(75, 0.28, 0.9, 0.6), bell(72, 0.56, 1.4, 0.6)],
+  done: [...run([72, 76, 79], 0.17, 0.8, 0.5), bell(84, 0.55, 1.7, 0.6), bell(72, 0.55, 1.7, 0.4)],
   // Taps
-  tap: { bells: [bell(84, 0, 0.09, 0.3)] },
-  tab: { bells: [bell(79, 0, 0.08, 0.2)] },
-  save: { bells: run([79, 84], 0.08, 0.2, 0.35, 0.35) },
-  drawer: { bells: [], air: { length: 0.2, from: 700, to: 1800, loud: 0.32 } },
-  pin: { bells: [bell(67, 0, 0.3, 0.5), bell(74, 0.09, 0.15, 0.2)] },
+  tap: [bell(84, 0, 0.09, 0.3)],
+  tab: [bell(79, 0, 0.08, 0.2)],
+  save: run([79, 84], 0.08, 0.2, 0.35, 0.35),
+  pin: [bell(67, 0, 0.3, 0.5), bell(74, 0.09, 0.15, 0.2)],
 };
 
 /** What rings in a bell: how many times its note, how loud, and for how much of its length. */
@@ -54,30 +53,12 @@ function ring(out, { note, at, length, loud }) {
   }
 }
 
-/** Hiss through a filter that slides up, swelling and dying away. The same hiss every time, so the files stay the same. */
-function blow(out, { length, from, to, loud }) {
-  let seed = 1;
-  let [x1, x2, y1, y2] = [0, 0, 0, 0];
-  const n = Math.round(length * RATE);
-  for (let i = 0; i < n; i++) {
-    seed = (seed * 48271) % 2147483647;
-    const x = (seed / 2147483647) * 2 - 1;
-    const along = i / n;
-    const w = (2 * Math.PI * from * (to / from) ** along) / RATE;
-    const a = Math.sin(w) / 1.6;
-    const y = (a * x - a * x2 + 2 * Math.cos(w) * y1 - (1 - a) * y2) / (1 + a);
-    [x2, x1, y2, y1] = [x1, x, y1, y];
-    out[i] += y * loud * (along < 0.25 ? along / 0.25 : (1 - along) / 0.75);
-  }
-}
-
 /** One sound, as loudness from -1 to 1. */
 export function render(name) {
-  const { bells, air } = SOUNDS[name];
-  const length = Math.max(air?.length ?? 0, ...bells.map((b) => b.at + b.length + 0.02)) + TAIL_S;
+  const bells = SOUNDS[name];
+  const length = Math.max(...bells.map((b) => b.at + b.length + 0.02)) + TAIL_S;
   const out = new Float64Array(Math.ceil(length * RATE));
   for (const b of bells) ring(out, b);
-  if (air) blow(out, air);
   return out;
 }
 
