@@ -12,7 +12,7 @@ const CLIMB = [67, 69, 71, 74, 76, 79, 81, 83, 86, 88, 91, 93];
 /** Every sound: its bells, and any rush of air from one pitch (Hz) to another. */
 export const SOUNDS = {
   // Rewards
-  tear: { bells: [bell(79, 0.3, 0.7, 0.45), bell(84, 0.38, 0.9, 0.45)], air: { length: 0.32, from: 1800, to: 5200, loud: 0.5 } },
+  tear: { bells: [...run([72, 72], 0.13, 0.14, 0.5), bell(76, 0.28, 1, 0.4), bell(79, 0.28, 1, 0.4), bell(84, 0.28, 1.1, 0.5)] },
   sticker: { bells: [bell(79, 0, 0.7, 0.6), bell(86, 0.05, 0.7, 0.35)] },
   xp: { bells: [...run(CLIMB, COUNT_S / 13, 0.09, 0.35), bell(91, COUNT_S, 1.1, 0.6), bell(84, COUNT_S, 1.1, 0.5)] },
   level: { bells: [...run([67, 72, 76, 79], 0.15, 0.8, 0.5), bell(84, 0.62, 1.8, 0.6), bell(79, 0.62, 1.8, 0.4), bell(76, 0.62, 1.8, 0.35)] },
