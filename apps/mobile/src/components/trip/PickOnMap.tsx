@@ -6,7 +6,7 @@ import { usePalette } from '../../hooks/usePalette';
 import { stationAsPlace, stopAsPlace } from '../../lib/search';
 import { findStation } from '../../lib/stationMap';
 import type { LocationState } from '../../lib/tripLocation';
-import { LAP, MapPanel } from '../MapPanel';
+import { LAP, MapPanel, type Hint } from '../MapPanel';
 import type { Picked } from '../StopMap';
 import { StopMap } from '../StopSections';
 import { Button } from '../ui/Button';
@@ -27,9 +27,14 @@ function placeOf(picked: Picked): PlaceResult | null {
   return station ? stationAsPlace(station) : null;
 }
 
-/** A map to pick one end of the trip on: tap a stop or station, then the button. */
-export function PickOnMap({ end, me, location, onLocate, onPick, onClose }: {
+const LIFTED: Hint = { title: 'Let go to drop the pin', detail: 'It lands on the nearest stop or station.' };
+const EMPTY: Hint = { title: 'Drag the map, or tap a stop', detail: 'The pin lands on the nearest stop or station.' };
+
+/** A map to pick one end of the trip on: move it under the pin, or tap a stop or station, then the button. */
+export function PickOnMap({ end, first, me, location, onLocate, onPick, onClose }: {
   end: 'start' | 'destination';
+  /** What the pin is on to begin with. */
+  first: Picked;
   me: Point | null;
   location: LocationState;
   /** Looks for the phone, asking for permission if need be. */
@@ -39,7 +44,8 @@ export function PickOnMap({ end, me, location, onLocate, onPick, onClose }: {
 }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const [picked, setPicked] = useState<Picked>(null);
+  const [picked, setPicked] = useState(first);
+  const [lifted, setLifted] = useState(false);
   const place = placeOf(picked);
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
@@ -50,9 +56,24 @@ export function PickOnMap({ end, me, location, onLocate, onPick, onClose }: {
         </Press>
       </View>
       <View style={styles.fill}>
-        {StopMap ? <StopMap picked={picked} onPick={setPicked} me={me} location={location} onLocate={onLocate} foot={LAP} /> : null}
+        {StopMap ? (
+          <StopMap
+            picked={picked} me={me} location={location} onLocate={onLocate} foot={LAP}
+            onPick={(next) => {
+              setPicked(next);
+              setLifted(false);
+            }}
+            aim={{
+              first,
+              onLift: () => {
+                setPicked(null);
+                setLifted(true);
+              },
+            }}
+          />
+        ) : null}
       </View>
-      <MapPanel picked={picked} me={me}>
+      <MapPanel picked={picked} me={me} hint={lifted ? LIFTED : EMPTY}>
         <View style={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 10 }}>
           <Button label={end === 'start' ? 'Start here' : 'Go here'} disabled={!place} onPress={() => place && onPick(place)} />
         </View>

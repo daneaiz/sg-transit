@@ -3,9 +3,20 @@ import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { MAP_ICONS } from './mapIcons';
 import { exploreLook } from './mapLayers';
 import { mapColors } from './osmStyle';
-import { closestTo, exitDots, exitsFrom, findStation, stationBounds, stationDots, stationNumbers } from './stationMap';
+import { closestPicked, closestTo, exitDots, exitsFrom, findStation, pickedPoint, stationBounds, stationDots, stationNumbers } from './stationMap';
 
 const macpherson = findStation('MacPherson')!;
+
+it('picks the stop or station closest to the middle of the map', () => {
+  const exitC = pickedPoint({ stop: '70251' })!;
+  expect(closestPicked(exitC, 16)).toEqual({ stop: '70251' });
+  expect(closestPicked(macpherson, 16)).toEqual({ station: 'MacPherson' });
+  // Too far out to see the stops.
+  expect(closestPicked(exitC, 13)).toEqual({ station: 'MacPherson' });
+  // Out at sea.
+  expect(closestPicked({ lat: 1.15, lng: 104.1 }, 16)).toBeNull();
+  expect(pickedPoint(null)).toBeUndefined();
+});
 
 it('puts number plates side by side, centred on the station', () => {
   const slots = (name: string) => stationNumbers([findStation(name)!]).features.map((f) => [f.properties.code, f.properties.slot]);

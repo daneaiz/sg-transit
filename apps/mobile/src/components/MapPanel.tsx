@@ -11,9 +11,14 @@ import { Text } from './ui/Text';
 /** How far the panel's rounded top lies over the map. */
 export const LAP = 16;
 
+export type Hint = { title: string; detail: string };
+const TAP: Hint = { title: 'Tap a bus stop or station', detail: 'See its buses or exits. Zoom in for more.' };
+
 /** Under a map of stops: the buses of the stop tapped, or the exits of the station. The same wherever there is such a map. */
-export function MapPanel({ picked, me, children }: {
+export function MapPanel({ picked, me, hint = TAP, children }: {
   picked: Picked;
+  /** With nothing picked. */
+  hint?: Hint;
   me: Point | null | undefined;
   /** What to do with it, below. */
   children?: ReactNode;
@@ -24,9 +29,9 @@ export function MapPanel({ picked, me, children }: {
     <View style={[styles.panel, { backgroundColor: p.bg }]}>
       <View style={styles.shown}>
         {picked === null ? (
-          <Appear key="none" from={0} style={styles.hint}>
-            <Text style={[styles.title, { color: p.ink }]}>Tap a bus stop or station</Text>
-            <Text style={[styles.detail, { color: p.mute }]}>See its buses or exits. Zoom in for more.</Text>
+          <Appear key={hint.title} from={0} style={styles.hint}>
+            <Text style={[styles.title, { color: p.ink }]}>{hint.title}</Text>
+            <Text style={[styles.detail, { color: p.mute }]}>{hint.detail}</Text>
           </Appear>
         ) : 'stop' in picked ? (
           <Appear key={picked.stop} style={styles.card}>

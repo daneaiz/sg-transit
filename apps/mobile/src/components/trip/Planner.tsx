@@ -18,10 +18,12 @@ import { knock } from '../../lib/haptics';
 import { leaveText } from '../../lib/leaveTime';
 import { isRough } from '../../lib/locationCheck';
 import { picker, QUEST_LINERS } from '../../lib/liners';
+import { NUMBERS_FROM } from '../../lib/mapLayers';
 import { nightWords } from '../../lib/nightTrips';
 import { placeKey } from '../../lib/savedThings';
 import { calmCase, createRequestGate, placeName, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
 import { play } from '../../lib/sounds';
+import { closestPicked } from '../../lib/stationMap';
 import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
 import { AlertBanner } from '../AlertBanner';
 import { NoticeBanner } from '../NoticeBanner';
@@ -152,6 +154,13 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
     const [s] = nearestStops(stops, { lat: nearLat, lng: nearLng }, 1);
     return s && s.km <= NEAR_KM ? s : null;
   }, [nearLat, nearLng]);
+
+  /** Where the pin is when the map opens to pick a start. */
+  const nearCode = nearStop?.code;
+  const startsAt = useMemo(
+    () => (start ? closestPicked(start, NUMBERS_FROM) : nearCode !== undefined ? { stop: nearCode } : null),
+    [start, nearCode],
+  );
 
   const searchedFrom = useRef<Point | null>(null);
 
@@ -393,7 +402,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
       id={mapOpen ? 'map' : chosen && place ? 'detail' : 'list'}
       move={(from, to) => (to === 'map' ? 'rise' : from === 'map' ? 'sink' : to === 'detail' ? 'push' : 'pop')}
       render={(shown) => (shown === 'map' ? (
-        <PickOnMap end={mapEnd} me={device ?? null} location={state} onLocate={() => locate(true)} onPick={pickedOnMap} onClose={() => setMapOpen(false)} />
+        <PickOnMap end={mapEnd} first={mapEnd === 'start' ? startsAt : null} me={device ?? null} location={state} onLocate={() => locate(true)} onPick={pickedOnMap} onClose={() => setMapOpen(false)} />
       ) : shown === 'detail' ? detail() : list())}
     />
   );

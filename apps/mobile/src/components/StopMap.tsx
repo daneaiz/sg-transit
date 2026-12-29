@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { findStop, inSingapore, stations, stops, type Point } from '@transport/shared';
 import { locateTarget, pointsGeoJSON, stopsGeoJSON } from '../lib/mapData';
+import { useAim, type Aim } from '../hooks/useAim';
 import { useMapLoaded } from '../hooks/useMapLoaded';
 import { useMapLook } from '../hooks/useMapLook';
 import { usePalette } from '../hooks/usePalette';
@@ -12,11 +13,14 @@ import { useQuest } from '../hooks/useQuest';
 import { MAP_ICONS } from '../lib/mapIcons';
 import { exploreLook, FAR_STOPS_UNTIL, NUMBERS_FROM, STOPS_FROM } from '../lib/mapLayers';
 import { litStations, litStops } from '../lib/questHome';
-import { SCREEN_MS } from '../lib/motion';
+import { SCREEN_MS, SPOT_MS } from '../lib/motion';
 import { openSettings } from '../lib/openSettings';
 import { osmStyle } from '../lib/osmStyle';
-import { closestTo, exitDots, findStation, stationBounds, stationDots, stationNumbers, stopDots } from '../lib/stationMap';
+import {
+  closestTo, exitDots, findStation, pickedPoint, stationBounds, stationDots, stationNumbers, stopDots, type Picked,
+} from '../lib/stationMap';
 import type { LocationState } from '../lib/tripLocation';
+import { AimPin } from './AimPin';
 import { Streets } from './quest/Network';
 import { Icon } from './ui/Icons';
 import { MapButton, MapButtons } from './ui/MapButton';
@@ -25,8 +29,7 @@ import { MapCredit } from './ui/MapCredit';
 import { MapVeil } from './ui/MapVeil';
 import { NorthButton, type NorthRef } from './ui/NorthButton';
 
-/** A stop, by its code, or a station, by its name. */
-export type Picked = { stop: string } | { station: string } | null;
+export type { Picked };
 
 type Props = {
   picked: Picked;
@@ -40,6 +43,8 @@ type Props = {
   foot: number;
   /** The same with a stop picked, where that covers more. */
   stopFoot?: number;
+  /** Picks by moving the map under a pin in its middle, as well as by a tap. */
+  aim?: Aim;
 };
 
 type SourcePress = NonNullable<ComponentProps<typeof GeoJSONSource>['onPress']>;
@@ -57,7 +62,7 @@ export default function StopMap(props: Props) {
   return <Board key={map.mode} {...props} map={map} />;
 }
 
-function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, map }: Props & { map: ReturnType<typeof useMapLook> }) {
+function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, aim, map }: Props & { map: ReturnType<typeof useMapLook> }) {
   const p = usePalette();
   const { mode, colors, look } = map;
   const { collection } = useQuest();
@@ -71,6 +76,8 @@ function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, 
 
   const stationName = picked && 'station' in picked ? picked.station : null;
   const stopCode = picked && 'stop' in picked ? picked.stop : null;
+  // The pin in the middle does for both.
+  const droppedOn = aim ? null : stopCode;
   const style = useMemo(() => osmStyle(mode, { stationNamesUntil: NUMBERS_FROM, buildings: true }), [mode]);
   const more = useMemo(() => exploreLook(mode, colors, stationName !== null), [mode, colors, stationName]);
 
@@ -81,13 +88,14 @@ function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, 
   const stationData = useMemo(() => stationDots(new Set(trains.map((s) => s.name))), [trains]);
   const litStationData = useMemo(() => pointsGeoJSON(trains), [trains]);
   const pickedStation = useMemo(() => pointsGeoJSON(stations.filter((s) => s.name === stationName)), [stationName]);
-  const pickedStop = useMemo(() => pointsGeoJSON(stops.filter((s) => s.code === stopCode)), [stopCode]);
-  const drop = usePinDrop(stopCode, ready);
+  const pickedStop = useMemo(() => pointsGeoJSON(stops.filter((s) => s.code === droppedOn)), [droppedOn]);
+  const drop = usePinDrop(droppedOn, ready);
+  const { pin, land, landNear, moving, rested } = useAim({ aim, ready, camera, onPick });
   const pickedExits = useMemo(() => exitDots(stationName !== null ? [stationName] : []), [stationName]);
 
   // Goes to the rider once, when they are first found, unless they have started looking around.
-  const [start] = useState(() => locateTarget(me));
-  const settled = useRef(!!me && inSingapore(me));
+  const [start] = useState(() => locateTarget(pickedPoint(aim?.first ?? null) ?? me));
+  const settled = useRef(!!aim?.first || (!!me && inSingapore(me)));
   useEffect(() => {
     if (!ready || settled.current || !me || !inSingapore(me)) return;
     settled.current = true;
@@ -102,7 +110,10 @@ function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, 
     const at = await onLocate();
     setLocating(false);
     settled.current = true;
-    camera.current?.flyTo({ ...locateTarget(at ?? me), duration: 1500 });
+    const spot = at ?? me;
+    const view = locateTarget(spot);
+    if (aim && spot && inSingapore(spot) && landNear(spot, SPOT_MS, view.zoom)) return;
+    camera.current?.flyTo({ ...view, duration: 1500 });
   }
 
   const pickStation = (name: string) => {
@@ -131,6 +142,10 @@ function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, 
     const value = closestTo(features, lngLat as [number, number])?.properties?.[key];
     if (value === undefined || value === null) return;
     lastPress.current = Date.now();
+    if (aim) {
+      settled.current = true;
+      return land(key === 'station' ? { station: String(value) } : { stop: String(value) });
+    }
     if (key === 'station') return pickStation(String(value));
     settled.current = true;
     onPick({ stop: String(value) });
@@ -149,11 +164,20 @@ function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, 
         onDidFinishLoadingMap={onFinished}
         onRegionWillChange={(e) => {
           if (e.nativeEvent.userInteraction) settled.current = true;
+          moving(e);
         }}
-        onRegionIsChanging={(e) => north.current?.see(e)} onRegionDidChange={(e) => north.current?.see(e)}
+        onRegionIsChanging={(e) => {
+          north.current?.see(e);
+          moving(e);
+        }}
+        onRegionDidChange={(e) => {
+          north.current?.see(e);
+          rested(e);
+        }}
         onPress={() => {
           // A tap on a stop can also reach the map; don't let it clear what was just picked.
-          if (Date.now() - lastPress.current > 300) onPick(null);
+          // A pin in the middle stays where it is.
+          if (!aim && Date.now() - lastPress.current > 300) onPick(null);
         }}
       >
         <Camera ref={camera} initialViewState={start} />
@@ -194,6 +218,7 @@ function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, 
           <Layer id="pin" type="symbol" style={{ ...more.pin, ...drop }} />
         </GeoJSONSource>
       </Map>
+      {aim ? <AimPin state={pin} mode={mode} /> : null}
 
       <MapVeil ready={ready} colors={colors} />
       <View pointerEvents="box-none" style={styles.controls}>

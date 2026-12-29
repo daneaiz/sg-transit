@@ -1,7 +1,8 @@
 import {
-  distanceKm, lineColor, linesOf, stationExits, stations, type BusStop, type Point, type Station, type StationExit,
+  distanceKm, findStop, lineColor, linesOf, stationExits, stations, stops as allStops, type BusStop, type Point, type Station, type StationExit,
 } from '@transport/shared';
 import { boundsOf } from './mapData';
+import { NUMBERS_FROM } from './mapLayers';
 import { chipText } from './tripPlanner';
 
 // Stations, their numbers and their exits, as the Explore map draws them.
@@ -57,6 +58,30 @@ export function stationBounds(station: Station, me: Point | null | undefined): [
   const corners = [-AROUND, AROUND].map((d) => ({ lat: station.lat + d, lng: station.lng + d }));
   const near = me && distanceKm(me, station) <= BESIDE_KM ? [me] : [];
   return boundsOf([...corners, ...exitsOf(station.name), ...near]);
+}
+
+/** A stop, by its code, or a station, by its name. */
+export type Picked = { stop: string } | { station: string } | null;
+
+export const pickedPoint = (picked: Picked): Point | undefined =>
+  (picked === null ? undefined : 'stop' in picked ? findStop(allStops, picked.stop) : findStation(picked.station));
+
+/** Further off than this, over the sea or the border, nothing is close. */
+const REACH_KM = 3;
+
+/** The stop or station closest to a spot. Only stations with the map so far out that it leaves out the stops. */
+export function closestPicked(at: Point, zoom: number): Picked {
+  let best: Picked = null;
+  let least = REACH_KM;
+  const see = (p: Point, picked: Picked) => {
+    const km = distanceKm(at, p);
+    if (km >= least) return;
+    least = km;
+    best = picked;
+  };
+  for (const s of stations) see(s, { station: s.name });
+  if (zoom >= NUMBERS_FROM) for (const s of allStops) see(s, { stop: s.code });
+  return best;
 }
 
 /** Of the things under a finger, the one closest to where it came down. */
