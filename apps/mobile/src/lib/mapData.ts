@@ -1,4 +1,4 @@
-import { inSingapore } from '@transport/shared';
+import { inSingapore, roadBetween } from '@transport/shared';
 import type { BusRoutes, BusStop, Point } from '@transport/shared';
 
 type Lines = GeoJSON.Feature<GeoJSON.MultiLineString>;
@@ -53,6 +53,57 @@ export function networkPairs(routes: BusRoutes, stops: BusStop[]): [BusStop, Bus
     }
   }
   return [...pairs.values()];
+}
+
+/** In degrees, about 5 m: less than a pixel until the real streets come in. */
+const SLACK = 0.00005;
+
+/** The line with fewer points, none of those left out further than SLACK from it. */
+export function simpler(line: Point[]): Point[] {
+  const last = line.length - 1;
+  if (last < 2) return line;
+  const kept = new Set([0, last]);
+  const parts: [number, number][] = [[0, last]];
+  for (let part = parts.pop(); part; part = parts.pop()) {
+    const [from, to] = part;
+    const a = line[from], b = line[to];
+    const dx = b.lng - a.lng, dy = b.lat - a.lat;
+    const length = dx * dx + dy * dy;
+    let far = SLACK * SLACK, at = -1;
+    for (let i = from + 1; i < to; i++) {
+      const x = line[i].lng - a.lng, y = line[i].lat - a.lat;
+      const along = length === 0 ? 0 : Math.max(0, Math.min(1, (x * dx + y * dy) / length));
+      const off = (x - along * dx) ** 2 + (y - along * dy) ** 2;
+      if (off > far) [far, at] = [off, i];
+    }
+    if (at < 0) continue;
+    kept.add(at);
+    parts.push([from, at], [at, to]);
+  }
+  return line.filter((_, i) => kept.has(i));
+}
+
+/**
+ * The streets of the line map, along their roads. A stop with no known road, as in an interchange, gets one straight line, to
+ * the closest it has a bus to. More would look like streets that are not there.
+ */
+export function networkLines(routes: BusRoutes, stops: BusStop[]): Point[][] {
+  const lines: Point[][] = [];
+  const reached = new Set<string>();
+  const unknown: { a: BusStop; b: BusStop; gap: number }[] = [];
+  for (const [a, b] of networkPairs(routes, stops)) {
+    const road = roadBetween(a.code, b.code) ?? roadBetween(b.code, a.code);
+    if (road) {
+      lines.push(simpler(road));
+      reached.add(a.code).add(b.code);
+    } else unknown.push({ a, b, gap: Math.hypot(a.lat - b.lat, a.lng - b.lng) });
+  }
+  for (const { a, b } of unknown.sort((x, y) => x.gap - y.gap)) {
+    if (reached.has(a.code) && reached.has(b.code)) continue;
+    lines.push([a, b]);
+    reached.add(a.code).add(b.code);
+  }
+  return lines;
 }
 
 /** Singapore from Tuas to Changi: [west, south, east, north]. */

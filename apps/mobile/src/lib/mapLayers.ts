@@ -21,7 +21,7 @@ const outer = {
 };
 
 export const lineLook = (m: MapColors) => ({
-  /** Our bus lines, straight from stop to stop, until the real streets come in. */
+  /** Our bus lines, along their roads, until the real streets come in. */
   street: { lineColor: m.road, lineWidth: byZoom([10, 0.7], [12, 2.6], [14, 7]), lineOpacity: byZoom([STREETS_FROM, 1], [STREETS_FULL, 0]), ...round },
   /** The same, close up too, for when the real streets have not come. */
   onlyStreet: { lineColor: m.road, lineWidth: byZoom([10, 0.7], [12, 2.6], [14, 7]), lineOpacity: 1, ...round },

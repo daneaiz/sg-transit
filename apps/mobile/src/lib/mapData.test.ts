@@ -1,4 +1,5 @@
-import { islandPadding, locateTarget, networkPairs, stopsGeoJSON } from './mapData';
+import { busRoutes, stops as allStops } from '@transport/shared';
+import { islandPadding, locateTarget, networkLines, networkPairs, simpler, stopsGeoJSON } from './mapData';
 
 const stop = (code: string, lat: number, lng: number) => ({ code, name: `Stop ${code}`, road: 'Road', lat, lng });
 
@@ -15,6 +16,26 @@ describe('networkPairs', () => {
   const route = (...stops: string[]) => ({ stops, km: stops.map((_, i) => i) });
   const pairs = networkPairs({ '10': [route('1', '2', '3'), route('3', '2', '1')], '20': [route('2', '3', '4')] }, [a, b, c, far]);
   it('has each pair once, whichever way buses run, without long gaps', () => expect(pairs).toEqual([[a, b], [b, c]]));
+});
+
+describe('networkLines', () => {
+  const lines = networkLines(busRoutes, allStops);
+  const known = new Map(allStops.map((s) => [`${s.lat},${s.lng}`, s.code]));
+  const straight = lines.filter((l) => l.length === 2 && l.every((p) => known.has(`${p.lat},${p.lng}`)));
+  it('follows the roads, with next to no straight lines from stop to stop', () => {
+    expect(lines.length).toBeGreaterThan(networkPairs(busRoutes, allStops).length * 0.95);
+    expect(straight.length / lines.length).toBeLessThan(0.01);
+  });
+  it('keeps a straight line to a stop that has no other', () => {
+    const [a, b] = [stop('1', 1.3, 103.8), stop('2', 1.305, 103.8)];
+    expect(networkLines({ '10': [{ stops: ['1', '2'], km: [0, 1] }] }, [a, b])).toEqual([[a, b]]);
+  });
+});
+
+it('simpler leaves out only points on the way', () => {
+  const line = [[0, 0], [0.00001, 0.001], [0, 0.002], [0.002, 0.002]].map(([lat, lng]) => ({ lat, lng }));
+  expect(simpler(line)).toEqual([line[0], line[2], line[3]]);
+  expect(simpler([line[0], line[2], line[0]])).toHaveLength(3);
 });
 
 describe('stopsGeoJSON', () => {
