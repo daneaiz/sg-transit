@@ -14,4 +14,5 @@ export * from "./footpaths";
 export * from "./tripProgress";
 export * from "./direction";
 export * from "./tripMachine";
+export * from "./farAway";
 export * from "./sampleRide";

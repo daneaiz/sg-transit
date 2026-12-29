@@ -1,5 +1,5 @@
 import {
-  bearingAt, canAdvance, distanceKm, FIX_FRESH_MS, isGoodFix, lastKnown, legAward, legLine, lineColor, lineUntil, locationLost, pointAtKm, seenKey, stopOnLine, theme, timeIndex, timeKm,
+  bearingAt, canAdvance, distanceKm, FIX_FRESH_MS, formatKm, isGoodFix, lastKnown, legAward, legLine, lineColor, lineUntil, locationLost, pointAtKm, seenKey, stopOnLine, theme, timeIndex, timeKm,
   isRide, type MapColors, type ActiveTrip, type Collection, type DirectionState, type Fix, type Point, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
 } from '@transport/shared';
 import { boundsOf } from './mapData';
@@ -154,6 +154,14 @@ export function wayNotice(
   }
   return null;
 }
+
+/** What to say when the rider is somewhere else altogether. km: how far from the nearest part of the trip. */
+export const farNotice = (km: number): { title: string; message: string; action: string } => ({
+  title: 'You’re nowhere near this trip',
+  // To the nearest 100 m, so that it does not count along with every step.
+  message: `The route is ${formatKm(Math.round(km * 10) / 10)} away. End this trip, then plan a new one from where you are.`,
+  action: 'End trip',
+});
 
 /** What ending the trip before its destination comes to. */
 export const endTripBody = (points: number, to: string): string =>

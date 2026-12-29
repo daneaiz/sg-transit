@@ -3,7 +3,7 @@ import {
   type ActiveTrip, type Collection, type Fix, type TripEffect, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
 import { atStop, atWalkStart, findingStop, resultHeadline, resultSound, stopIsNext,
-  advanceLabel, arrivedLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, fitCamera, followBearing, tripBounds, tripEnds, noFixFallback,
+  advanceLabel, arrivedLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, farNotice, fitCamera, followBearing, tripBounds, tripEnds, noFixFallback,
   noXpNote, passedLines, placeOnFoot, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, mapLabels, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
 
@@ -32,6 +32,11 @@ const start = (c: Collection = emptyCollection(), ...legs: TripLeg[]) =>
 test('ending early says what is kept', () => {
   expect(endTripBody(75, 'Bugis')).toBe('You keep the 75 XP you’ve earned. Bugis can wait.');
   expect(endTripBody(0, 'Home')).toBe('No XP earned yet. Home can wait.');
+});
+
+it('says how far away the trip is, in round numbers', () => {
+  expect(farNotice(1.62).message).toContain('1.6 km away');
+  expect(farNotice(0.63).message).toContain('600 m away');
 });
 
 describe('rideSummary', () => {

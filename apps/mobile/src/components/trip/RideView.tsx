@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState, type ComponentType } from 're
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  boardingStep, directionStep, gateSide, couldCut, isRide, lineColor, otherWalk, otherWay, pointAtKm, theme,
-  type ActiveTrip, type BoardingState, type DirectionState, type Fix, type TripLeg,
+  boardingStep, directionStep, farStep, gateSide, couldCut, isRide, lineColor, otherWalk, otherWay, pointAtKm, theme,
+  type ActiveTrip, type BoardingState, type DirectionState, type FarState, type Fix, type TripLeg,
 } from '@transport/shared';
 import { useAppActive } from '../../hooks/useAppActive';
 import { useCatchBus } from '../../hooks/useCatchBus';
@@ -19,7 +19,7 @@ import { useToast } from '../../hooks/useToast';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  arrivedLabel, atStop, atWalkStart, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, mapLabels, passedLines, placeOnFoot, rideButtons, rideSummary, stopIsNext,
+  arrivedLabel, atStop, atWalkStart, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, farNotice, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, mapLabels, passedLines, placeOnFoot, rideButtons, rideSummary, stopIsNext,
   timelineStops, tripLit, walkOver, wayNotice,
 } from '../../lib/rideView';
 import { walkLeft } from '../../lib/catchBus';
@@ -94,6 +94,8 @@ export function RideView() {
   const [boarding, setBoarding] = useState<{ leg: number; s: BoardingState }>({ leg: -1, s: {} });
   // Whether the bus is being caught the wrong way, for the leg it was judged on.
   const [way, setWay] = useState<{ leg: TripLeg | null; s: DirectionState }>({ leg: null, s: {} });
+  // Whether the rider is somewhere else altogether, as when the trip was left running.
+  const [far, setFar] = useState<FarState>({});
   // For the no-fix fallback: since when fixes have been expected (the leg became current, or the app came back to
   // the foreground, as watching stops in the background), and when the last fix of any kind arrived.
   // A sample's waiting vehicle leg pauses at its stop from then too.
@@ -153,9 +155,10 @@ export function RideView() {
     setLastFixAt(at);
     void dispatch({ type: 'fix', fix, now: at });
     stepBoarding(fix, at);
-    // A sample's pretend bus never goes the wrong way.
+    // A sample's pretend bus never goes the wrong way, nor its rider.
     const t = questStore.getTrip();
     if (!t || t.sample) return;
+    setFar((s) => farStep(s, t, fix, at));
     const current = t.plan.legs[t.leg];
     const { status: legStatus, startedAt } = t.legs[t.leg];
     setWay((w) => ({
@@ -198,7 +201,9 @@ export function RideView() {
   const lit = tripLit(trip);
 
   const other = way.leg === leg && (way.s.wrongSide || way.s.wrongWay) ? otherWay(leg) : null;
-  const notice = other && wayNotice(leg, other.legs[0], way.s);
+  const away = granted && far.km !== undefined && !far.quiet ? farNotice(far.km) : null;
+  // Nothing else matters from far away.
+  const notice = away ?? (other && wayNotice(leg, other.legs[0], way.s));
 
   // The bus moving off, or being the wrong one, needs the buttons the drawer covers.
   const urgent = (waitingVehicle(trip) && gate.evidence !== undefined) || !!notice;
@@ -209,7 +214,7 @@ export function RideView() {
 
   // Only the end of the trip that is not a stop can be in an estate.
   const side = leg.mode === 'walk' && !sample && TripMap ? gateSide(trip.plan, trip.leg) : null;
-  const askGate = side !== null && couldCut(leg);
+  const askGate = !away && side !== null && couldCut(leg);
   const swapped = side && otherWalk(leg);
   const swapWalk = () => {
     if (swapped) void dispatch({ type: 'changeWalk', leg: trip.leg, walk: swapped, now: clockNow() });
@@ -335,7 +340,7 @@ export function RideView() {
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + 10 }]}>
         {sample ? null : <LocationBanner state={boardGate.noFixes ? 'denied' : state} onAllow={location.request} />}
-        <Fold>{notice ? <TripNotice {...notice} onPress={() => void goOtherWay()} /> : null}</Fold>
+        <Fold>{notice ? <TripNotice {...notice} onPress={() => (away ? setEnding('ask') : void goOtherWay())} /> : null}</Fold>
         <Fold already={askGate}>{askGate ? (
           <Press sinks onPress={addGate} accessibilityRole="button" style={[styles.gate, { backgroundColor: p.panel }]}>
             <ShortcutIcon size={24} color={p.ink} />
@@ -402,7 +407,11 @@ export function RideView() {
           to={trip.to}
           // The trip may end by itself meanwhile.
           closing={ending !== 'ask' || !live}
-          onStay={() => setEnding('stay')}
+          onStay={() => {
+            setEnding('stay');
+            // They know, and go on with it.
+            if (far.km !== undefined) setFar({ ...far, quiet: true });
+          }}
           onEnd={() => setEnding('end')}
           onClose={() => {
             setEnding('no');
