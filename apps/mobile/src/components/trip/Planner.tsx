@@ -20,6 +20,7 @@ import { picker, QUEST_LINERS } from '../../lib/liners';
 import { nightWords } from '../../lib/nightTrips';
 import { placeKey } from '../../lib/savedThings';
 import { calmCase, createRequestGate, placeName, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
+import { play } from '../../lib/sounds';
 import { offerablePlans, shouldReplan } from '../../lib/tripPlanner';
 import { AlertBanner } from '../AlertBanner';
 import { NoticeBanner } from '../NoticeBanner';
@@ -116,6 +117,16 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
   const rough = useRough(!start && !!device && state !== 'imprecise' && isRough(device.accuracy));
   const found = useAddress(device, rough !== 'sure');
   const address = rough === 'sure' ? found : rough === 'rough' && found ? `Somewhere near ${found}` : null;
+
+  // Heard as the rider's address first comes up in the box: only then, not each time it changes on the way.
+  const located = address !== null && state !== 'imprecise';
+  const inView = !start && !changingStart && !chosen && !mapOpen;
+  const announced = useRef(false);
+  useEffect(() => {
+    if (!located || announced.current) return;
+    announced.current = true;
+    if (inView) play('pin');
+  }, [located, inView]);
 
   // The keyboard would cover the stops to pick from, so it waits for a position that is good enough.
   const settled = device === null || (!!device && rough === 'sure');
