@@ -3,6 +3,7 @@ import { bestGate, gateSide, nearestStops, planWithGates, stops, withGate, type 
 import { api } from '../api';
 import { addressAt } from '../lib/address';
 import { gateName, gateNews, isGate } from '../lib/gates';
+import { footpath } from '../lib/footpath';
 import { createListStore } from '../lib/listStore';
 import { questStore } from './useQuest';
 
@@ -22,7 +23,7 @@ export async function withSavedGates(found: TripPlansResponse): Promise<TripPlan
     asked.set(key, known);
     return known;
   };
-  const all = (plans: TripPlansResponse['plans']) => Promise.all(plans.map((plan) => planWithGates(plan, gates, ask)));
+  const all = (plans: TripPlansResponse['plans']) => Promise.all(plans.map((plan) => planWithGates(plan, gates, ask, footpath)));
   const [plans, later] = await Promise.all([all(found.plans), found.later && all(found.later)]);
   return {
     plans: plans.sort((a, b) => a.minutes - b.minutes),
@@ -60,7 +61,7 @@ async function tryOnWalk(gate: Gate) {
   const walk = await bestGate(leg, side, [gate], (from, to) => api.walk(from, to).catch((e: unknown) => {
     failed = true;
     throw e;
-  }));
+  }), footpath);
   if (walk) await questStore.dispatch({ type: 'changeWalk', leg: index, walk, now: Date.now() });
   listeners.forEach((l) => l(gateNews(walk ? leg.minutes - walk.minutes : failed ? null : 0)));
 }

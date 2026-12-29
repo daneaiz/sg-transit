@@ -56,6 +56,18 @@ describe("bestGate", () => {
     expect(l.line.at(-2)).toEqual([gate.lat, gate.lng]);
   });
 
+  it("follows the footpaths to the gate where the map has them, and back", async () => {
+    const mid: [number, number] = [at(0.08, 0.02).lat, at(0.08, 0.02).lng];
+    const find = async (h: typeof home, g: typeof home) => ({ km: 0.18, line: [[h.lat, h.lng], mid, [g.lat, g.lng]] as [number, number][] });
+    const l = (await bestGate(out, "start", [gate], street, find))!;
+    expect(l.km).toBeCloseTo(0.22, 6);
+    expect(l.line.slice(0, 3)).toEqual([[home.lat, home.lng], mid, [gate.lat, gate.lng]]);
+    const b = (await bestGate(back, "end", [gate], street, find))!;
+    expect(b.line.slice(-3)).toEqual([[gate.lat, gate.lng], mid, [home.lat, home.lng]]);
+    const none = (await bestGate(out, "start", [gate], street, () => Promise.reject(new Error("no map"))))!;
+    expect(none.km).toBeCloseTo(0.16 * 1.3 + 0.04, 3);
+  });
+
   it("does not ask about a gate too far from home, or one out of the way", async () => {
     street.mockClear();
     expect(await bestGate(walk(at(-0.2, 0), busStop, 0.9, 13), "start", [gate], street)).toBeNull();

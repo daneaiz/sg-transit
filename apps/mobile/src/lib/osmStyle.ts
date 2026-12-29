@@ -7,6 +7,9 @@ import { stations, theme, type MapColors } from '@transport/shared';
 /** OpenFreeMap, which serves the map, does not need naming here: Settings does. */
 export const OSM_ATTRIBUTION = '© OpenMapTiles © OpenStreetMap';
 
+/** The map's own pieces, as vector tiles. */
+export const OSM_TILES = 'https://tiles.openfreemap.org/planet';
+
 export type MapMode = 'light' | 'dark';
 export const mapColors = (mode: MapMode): MapColors => (mode === 'dark' ? theme.mapDark : theme.map);
 
@@ -84,7 +87,7 @@ export function osmStyle(mode: MapMode, { stationNamesUntil = 24, buildings = fa
     version: 8,
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
-      osm: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
+      osm: { type: 'vector', url: OSM_TILES },
       'station-names': {
         type: 'geojson',
         data: {
