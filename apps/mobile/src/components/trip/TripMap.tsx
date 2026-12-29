@@ -3,7 +3,8 @@ import type { CameraRef, ViewStateChangeEvent } from '@maplibre/maplibre-react-n
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { Animated, Image, StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
-import { stopOnLine, theme, type Point, type TripPlan } from '@transport/shared';
+import { MIN_PER_KM, stopOnLine, theme, wayAlong, wayIn, type Point, type TripPlan } from '@transport/shared';
+import type { BusComing } from '../../hooks/useCatchBus';
 import { useChase } from '../../hooks/useChase';
 import { useFacing } from '../../hooks/useFacing';
 import { FOLLOW_MS, useFollow } from '../../hooks/useFollow';
@@ -16,6 +17,7 @@ import { linesGeoJSON, pointsGeoJSON } from '../../lib/mapData';
 import { FACING_ICON, SHORTCUT_ICONS } from '../../lib/mapIcons';
 import { MOVE_MS, SETTLE } from '../../lib/motion';
 import { fitCamera, guessNote, tripBounds, tripLinesGeoJSON, tripStopsGeoJSON, type MapLabel } from '../../lib/rideView';
+import { BusMark } from '../BusMark';
 import { Stations } from '../quest/Network';
 import { Reveal } from '../ui/Appear';
 import { Icon, RouteIcon } from '../ui/Icons';
@@ -40,6 +42,8 @@ export type TripMapProps = {
   labels: MapLabel[];
   /** The marker is a guess, and why: it turns grey, and this shows over the foot of the map. */
   note: string | null;
+  /** The bus to catch, until it is boarded. */
+  bus: BusComing | null;
   /** How far the trip has ridden, in the corner. */
   km: number;
   /** How much of the foot of the map lies under the drawer. */
@@ -59,7 +63,7 @@ const JUMP_KM = { bus: 1, walk: 1, mrt: 8 };
 
 /**
  * The whole trip drawn on the streets, yellow where it has been ridden. Follow (default) looks ahead from behind the
- * rider, tilted, with the rider in the lower third. On foot it turns with the phone. Overview fits the whole trip, flat and north up. The button shows the view it leads to. Panning in Follow offers a way back.
+ * rider, tilted, with the rider in the lower third. On foot it turns with the phone. Overview fits the whole trip and the bus to catch, flat and north up. The button shows the view it leads to. Panning in Follow offers a way back.
  * Loaded only outside Expo Go, which has no MapLibre native code.
  */
 export default function TripMap(props: TripMapProps) {
@@ -67,7 +71,7 @@ export default function TripMap(props: TripMapProps) {
   return <Route key={map.mode} {...props} map={map} />;
 }
 
-function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, note, km, foot, map }: TripMapProps & { map: ReturnType<typeof useMapLook> }) {
+function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, note, bus, km, foot, map }: TripMapProps & { map: ReturnType<typeof useMapLook> }) {
   const p = usePalette();
   const { look, colors } = map;
   const camera = useRef<CameraRef>(null);
@@ -92,7 +96,13 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
   const glow = useMemo(() => pointsGeoJSON(lit), [lit]);
   const leg = plan.legs[legIndex];
   const zoom = FOLLOW_ZOOM[leg.mode];
-  const bounds = useMemo(() => tripBounds(plan), [plan]);
+  const route = useMemo(() => tripBounds(plan), [plan]);
+  const way = useWayIn(bus);
+  const coming = bus?.at ?? null, busKm = (bus?.minutes ?? 0) / MIN_PER_KM;
+  const bounds = useMemo(
+    () => (coming ? tripBounds(plan, [coming, ...((way && wayAlong(way, coming, busKm)) ?? [])]) : route),
+    [plan, route, way, coming, busKm],
+  );
   const lastLeg = plan.legs[plan.legs.length - 1], lastStop = lastLeg.stops.at(-1);
   const end = lastStop && stopOnLine(lastLeg, lastStop);
   const overview = useFade(mode === 'overview');
@@ -109,13 +119,14 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
   });
 
   useEffect(() => {
-    if (!ready || mode !== 'overview') return;
+    // Stays where the rider has moved it, though the bus goes on.
+    if (!ready || mode !== 'overview' || detached) return;
     // Not fitBounds: it may add its padding to what following left behind.
     const { center, zoom: fit } = fitCamera(bounds, width - EDGE.side * 2, height - covered - EDGE.top - EDGE.bottom);
     camera.current?.easeTo({
       center, zoom: fit, pitch: 0, bearing: 0, padding: { top: EDGE.top, right: 0, bottom: EDGE.bottom + covered, left: 0 }, duration: FOLLOW_MS,
     });
-  }, [ready, mode, bounds, covered, width, height]);
+  }, [ready, mode, detached, bounds, covered, width, height]);
 
   const toggle = () => {
     setDetached(false);
@@ -131,11 +142,11 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
         logo={false}
         onDidFinishLoadingMap={onFinished}
         onRegionWillChange={(e) => {
-          if (e.nativeEvent.userInteraction && mode === 'follow') setDetached(true);
+          if (e.nativeEvent.userInteraction) setDetached(true);
         }}
         onRegionIsChanging={turned} onRegionDidChange={turned}
       >
-        <Camera ref={camera} initialViewState={{ bounds }} />
+        <Camera ref={camera} initialViewState={{ bounds: route }} />
         <Stations look={look} plain={!waiting} />
         <GeoJSONSource id="trip-glow" data={glow}>
           <Layer id="glow" type="circle" style={look.glow} />
@@ -173,6 +184,7 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
             style={{ iconImage: `shortcut-${map.mode}`, iconAllowOverlap: true, iconIgnorePlacement: true }}
           />
         </GeoJSONSource>
+        <Coming bus={bus} />
         {labels.map((l) => (
           <Marker key={l.key} id={`label-${l.key}`} lngLat={[l.at.lng, l.at.lat]} anchor="bottom" offset={[0, -8]}>
             {/* From far out only the trip's end is named: the others would pile up. */}
@@ -214,6 +226,31 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
       <Foot foot={foot} note={note} guessed={guessed} lift={lift} onHeight={setNoteHeight} />
     </View>
   );
+}
+
+/** The bus's way from the start of its route to where the rider boards, or null when that is not known. */
+function useWayIn(bus: BusComing | null) {
+  const [service, stop, to] = [bus?.service, bus?.stop, bus?.to];
+  return useMemo(() => (service === undefined || stop === undefined ? null : wayIn(service, stop, to)), [service, stop, to]);
+}
+
+/** The bus to catch and its way to the stop, over the trip's lines and under its stops. Fades out where it is once there is none. */
+function Coming({ bus }: { bus: BusComing | null }) {
+  const [last, setLast] = useState(bus);
+  if (bus && bus !== last) setLast(bus);
+  const gone = bus === null;
+  useEffect(() => {
+    if (!gone) return;
+    const id = setTimeout(() => setLast(null), MOVE_MS);
+    return () => clearTimeout(id);
+  }, [gone]);
+  const line = useWayIn(last);
+  return last ? (
+    <BusMark
+      turn={last.turn} service={last.service} at={gone ? null : last.at} eta={last.eta} line={line} guessKm={last.minutes / MIN_PER_KM}
+      under="trip-stop-dots"
+    />
+  ) : null;
 }
 
 /** 1 when on, 0 when not, fading between the two. */

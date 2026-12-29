@@ -36,7 +36,7 @@ type Props = {
   /** The map layer its way goes under. */
   under: string;
   /** Kept up to date with where it is shown, for a camera to follow. */
-  spot: RefObject<Point | null>;
+  spot?: RefObject<Point | null>;
   /** What a tap does, where the map takes any. */
   tap?: Tap;
 };
@@ -115,7 +115,7 @@ function Mark({ service, at, eta, line, guessKm, under, spot, tap, shown }: Omit
   const reported = useMemo(() => line && busKm(line, at, guessKm), [line, at, guessKm]);
   const { here, km } = useBusMove(line, at, reported, eta, JUMP_KM);
   useEffect(() => {
-    spot.current = here;
+    if (spot) spot.current = here;
   }, [spot, here]);
   return (
     <>

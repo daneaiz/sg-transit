@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState, type ComponentType } from 're
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  boardingStep, directionStep, etaLabel, gateSide, couldCut, isRide, lineColor, mergeServices, otherWalk, otherWay, pointAtKm, stopServices,
+  boardingStep, directionStep, gateSide, couldCut, isRide, lineColor, otherWalk, otherWay, pointAtKm, theme,
   type ActiveTrip, type BoardingState, type DirectionState, type Fix, type TripLeg,
 } from '@transport/shared';
-import { useArrivals } from '../../hooks/useArrivals';
 import { useAppActive } from '../../hooks/useAppActive';
+import { useCatchBus } from '../../hooks/useCatchBus';
 import { onGateNews } from '../../hooks/useGates';
 import { useNotice } from '../../hooks/useNotice';
 import { useNow } from '../../hooks/useNow';
@@ -22,19 +22,19 @@ import {
   arrivedLabel, atStop, atWalkStart, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, mapLabels, passedLines, placeOnFoot, rideButtons, rideSummary, stopIsNext,
   timelineStops, tripLit, walkOver, wayNotice,
 } from '../../lib/rideView';
+import { walkLeft } from '../../lib/catchBus';
 import { play } from '../../lib/sounds';
 import { DRAWER, firstShown } from '../../lib/stopDrawer';
-import { timesGrey } from '../../lib/stopView';
 import { legLabel } from '../../lib/tripPlanner';
 import { NoticeBanner } from '../NoticeBanner';
-import { Appear } from '../ui/Appear';
+import { Appear, Reveal } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Fold } from '../ui/Fold';
 import { FootFade } from '../ui/FootFade';
 import { Icon, ShortcutIcon, StopSignIcon } from '../ui/Icons';
 import { LoadingDots } from '../ui/Loading';
-import { LegPlate } from '../ui/Plate';
+import { LegPlate, Plate } from '../ui/Plate';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 import { Time } from '../ui/Time';
@@ -164,6 +164,11 @@ export function RideView() {
     }));
   }, [fix, dispatch, stepBoarding, clockNow]);
 
+  // The bus to catch: the one waited for, or after the walk under way. A sample has no live times.
+  const target = trip && !sample ? boardingLeg(trip) : null;
+  const toCatch = trip && target !== null && trip.plan.legs[target].mode === 'bus' ? trip.plan.legs[target] : null;
+  const next = useCatchBus(toCatch, trip && target !== trip.leg ? walkLeft(trip.plan.legs[trip.leg], currentKm(trip, now)) : 0);
+
   if (!trip) return null;
 
   const leg = trip.plan.legs[trip.leg];
@@ -188,7 +193,7 @@ export function RideView() {
   const color = leg.mode === 'mrt' ? lineColor(leg.service) : leg.mode === 'bus' ? p.ink : p.mute;
   const status = trip.legs[trip.leg].status;
   const riding = leg.mode !== 'walk' && status === 'riding';
-  const waitingFor = leg.mode === 'bus' && status === 'waiting' && !sample ? leg.stops[0].code : undefined;
+  const waitingFor = toCatch === leg;
   const passed = passedLines(trip, km);
   const lit = tripLit(trip);
 
@@ -244,7 +249,12 @@ export function RideView() {
       >
         <View style={styles.headerTop}>
           {leg.mode === 'walk'
-            ? <Text style={[styles.towards, { color: p.mute }]}>{legLabel(leg)}</Text>
+            ? (
+              <View style={styles.walk}>
+                <Text style={[styles.walkText, { color: p.mute }]} numberOfLines={1}>{legLabel(leg)}</Text>
+                <Reveal from={0} style={styles.shrinks}>{toCatch && next.label ? <CatchTime service={toCatch.service} label={next.label} old={next.old} /> : null}</Reveal>
+              </View>
+            )
             : <LegPlate leg={leg} size={leg.mode === 'mrt' ? 'medium' : 'big'} />}
           {leg.mode === 'walk' ? null : (
             <Text style={[styles.towards, { color: p.mute }]} numberOfLines={1}>to {leg.towards}</Text>
@@ -276,7 +286,7 @@ export function RideView() {
         <View style={styles.headerRow}>
           <Text style={[styles.nextLabel, { color: p.mute }]}>{summary.nextLabel}{sample ? ', sample trip' : ''}</Text>
           {waitingFor
-            ? <BoardTime service={leg.service} code={waitingFor} />
+            ? <BoardTime {...next} />
             : <Text style={[styles.soFar, { color: p.ink }]}>{summary.pointsSoFar} XP so far</Text>}
         </View>
       </View>
@@ -301,6 +311,8 @@ export function RideView() {
               lit={lit}
               labels={mapLabels(trip)}
               note={guess ? guessNote(state, leg.mode === 'walk') : null}
+              // Seen setting off with the bus: the next one is not for them.
+              bus={gate.evidence ? null : next.coming}
               km={kmRidden(trip, km)}
               foot={DRAWER.radius}
             />
@@ -410,16 +422,27 @@ export function RideView() {
   );
 }
 
-/** When the bus to board comes, or that this is not known. Dots until asked. */
-function BoardTime({ service, code }: { service: string; code: string }) {
+/** On the walk to a bus: which one can be caught, and when it comes. */
+function CatchTime({ service, label, old }: { service: string; label: string; old: boolean }) {
   const p = usePalette();
-  const { data, error, lastSuccess } = useArrivals(code);
+  const arriving = label === 'Arr';
+  return (
+    <View style={styles.catch} accessible accessibilityLabel={`Bus ${service} ${arriving ? 'is arriving' : `in ${label}`}`}>
+      <Plate label={service} size="small" faint={old} />
+      {arriving ? <Time strong size="medium" label={label} old={old} /> : (
+        <Text style={[styles.catchTime, { color: old ? p.mute : p === theme.dark ? theme.comingPale : theme.coming }]} numberOfLines={1}>in {label}</Text>
+      )}
+    </View>
+  );
+}
+
+/** When the bus to board comes, or that this is not known. Dots until asked. */
+function BoardTime({ label, old, loading }: { label: string | null; old: boolean; loading: boolean }) {
+  const p = usePalette();
   const now = useNow();
-  const row = data && mergeServices(data.services, stopServices[code]).find((r) => r.service === service);
-  const label = row?.operating ? row.next.map((b) => etaLabel(b.eta, now)).find((l) => l !== null) : undefined;
   const notice = useNotice(now);
-  if (label) return <Time strong size="big" label={label} old={timesGrey(now, lastSuccess, error)} />;
-  if (!data && !error) return <View accessible accessibilityLabel="Loading bus time"><LoadingDots /></View>;
+  if (label) return <Time strong size="big" label={label} old={old} />;
+  if (loading) return <View accessible accessibilityLabel="Loading bus time"><LoadingDots /></View>;
   // The banner about maintenance already says that trips still work.
   const said = notice?.on && !notice.hidden;
   return <Text style={[styles.noTime, { color: p.mute }]}>{said ? 'No live time' : 'No live time. Your trip still works.'}</Text>;
@@ -453,6 +476,11 @@ const styles = StyleSheet.create({
   headerTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 28 },
   towards: { flex: 1, fontSize: 18 },
+  walk: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  walkText: { fontSize: 18 },
+  shrinks: { flexShrink: 1 },
+  catch: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  catchTime: { flexShrink: 1, fontSize: 18, lineHeight: 24, fontWeight: '700', fontVariant: ['tabular-nums'] },
   next: { marginTop: 12, fontSize: 32, lineHeight: 38, fontWeight: '700' },
   nextLabel: { fontSize: 18 },
   noTime: { flexShrink: 1, fontSize: 16, textAlign: 'right' },

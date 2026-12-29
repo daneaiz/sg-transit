@@ -352,8 +352,8 @@ export function tripStopsGeoJSON(plan: TripPlan): GeoJSON.FeatureCollection<GeoJ
 }
 
 /** [west, south, east, north] around every leg's line and stops. */
-export function tripBounds(plan: TripPlan): [number, number, number, number] {
-  return boundsOf(plan.legs.flatMap((leg) => [...legLine(leg), ...leg.stops]));
+export function tripBounds(plan: TripPlan, more: Point[] = []): [number, number, number, number] {
+  return boundsOf([...plan.legs.flatMap((leg) => [...legLine(leg), ...leg.stops]), ...more]);
 }
 
 /** Where a trip starts and where it ends. A leg whose line is not known goes by its stops. */
