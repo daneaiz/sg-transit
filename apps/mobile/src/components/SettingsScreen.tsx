@@ -143,8 +143,11 @@ function Erase({ onClose }: { onClose(): void }) {
   const [closing, setClosing] = useState(false);
   const [failed, setFailed] = useState(false);
   const erase = async () => {
-    if (await questStore.erase()) setClosing(true);
-    else setFailed(true);
+    if (await questStore.erase()) {
+      // From the first sticker again, so what was taken off Home has its turn again too.
+      changeSettings({ hiddenGoals: [] });
+      setClosing(true);
+    } else setFailed(true);
   };
   return (
     <Confirm

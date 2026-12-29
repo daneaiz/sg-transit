@@ -2,7 +2,7 @@ import { BADGES, badgeLevel, etaLabel, levelOf, minutesUntil, stations, type Col
 import { badgeProgress, todo } from './badges';
 
 /** Reads as one line, "1 more trip to earn the Regular sticker": the lead, the name in bold, then the rest. */
-export type Goal = { lead: string; name: string; rest?: string };
+export type Goal = { /** The same for as long as it is the same sticker, or XP level, to go for. */ key: string; lead: string; name: string; rest?: string };
 
 /** What to aim for next: the first trip, then whichever badge level is closest, then the next XP level. */
 export function nextGoal(c: Collection): Goal {
@@ -13,12 +13,13 @@ export function nextGoal(c: Collection): Goal {
   const next = open.find((o) => o.badge.id === 'first') ?? open[0];
   if (next) {
     const level = badgeLevel(next.badge, c.badges) + 1;
+    const key = `${next.badge.id}:${level}`;
     return level === 1
-      ? { lead: `${todo(next.badge, c)} to earn the`, name: next.badge.name, rest: 'sticker' }
-      : { lead: `${todo(next.badge, c)} to reach`, name: next.badge.name, rest: `level ${level}` };
+      ? { key, lead: `${todo(next.badge, c)} to earn the`, name: next.badge.name, rest: 'sticker' }
+      : { key, lead: `${todo(next.badge, c)} to reach`, name: next.badge.name, rest: `level ${level}` };
   }
   const { level, toNext } = levelOf(c.points);
-  return { lead: `${toNext} XP more to reach`, name: `Level ${level + 1}` };
+  return { key: `xp:${level + 1}`, lead: `${toNext} XP more to reach`, name: `Level ${level + 1}` };
 }
 
 /** What to say about a new level. points: the XP held now. */

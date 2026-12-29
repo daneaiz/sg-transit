@@ -2,11 +2,15 @@ import type { KeyValueStorage } from '../hooks/favouritesStore';
 
 /** phone: light or dark, as the phone is. */
 export type Look = 'phone' | 'light' | 'dark';
-export type Settings = { look: Look; vibration: boolean };
+export type Settings = {
+  look: Look; vibration: boolean;
+  /** Keys of the goals taken off Home. Each comes back only as a different one. */
+  hiddenGoals: string[];
+};
 
 const KEY = 'settings.v1';
 const LOOKS: Look[] = ['phone', 'light', 'dark'];
-const FIRST: Settings = { look: 'phone', vibration: true };
+const FIRST: Settings = { look: 'phone', vibration: true, hiddenGoals: [] };
 
 /** What is saved, with anything missing or unknown left as it is on a new phone. */
 function read(raw: string | null): Settings {
@@ -15,6 +19,7 @@ function read(raw: string | null): Settings {
     return {
       look: LOOKS.find((l) => l === saved?.look) ?? FIRST.look,
       vibration: typeof saved?.vibration === 'boolean' ? saved.vibration : FIRST.vibration,
+      hiddenGoals: Array.isArray(saved?.hiddenGoals) ? saved.hiddenGoals.map(String) : FIRST.hiddenGoals,
     };
   } catch {
     return FIRST;

@@ -12,7 +12,7 @@ it('starts as the phone is, with vibration on', async () => {
   expect(store.isReady()).toBe(false);
   await store.load();
   expect(store.isReady()).toBe(true);
-  expect(store.get()).toEqual({ look: 'phone', vibration: true });
+  expect(store.get()).toEqual({ look: 'phone', vibration: true, hiddenGoals: [] });
 });
 
 it('keeps a change for next time, leaving the other setting alone', async () => {
@@ -20,14 +20,22 @@ it('keeps a change for next time, leaving the other setting alone', async () => 
   await createSettingsStore(s).change({ vibration: false });
   const next = createSettingsStore(s);
   await next.load();
-  expect(next.get()).toEqual({ look: 'dark', vibration: false });
+  expect(next.get()).toEqual({ look: 'dark', vibration: false, hiddenGoals: [] });
+});
+
+it('remembers the goals taken off Home', async () => {
+  const s = fakeStorage();
+  await createSettingsStore(s).change({ hiddenGoals: ['regular:1'] });
+  const next = createSettingsStore(s);
+  await next.load();
+  expect(next.get().hiddenGoals).toEqual(['regular:1']);
 });
 
 it('uses what it can of a damaged save', async () => {
   for (const [raw, look, vibration] of [['{oops', 'phone', true], ['{"look":"pink","vibration":false}', 'phone', false], ['3', 'phone', true]] as const) {
     const store = createSettingsStore(fakeStorage(raw));
     await store.load();
-    expect(store.get()).toEqual({ look, vibration });
+    expect(store.get()).toEqual({ look, vibration, hiddenGoals: [] });
   }
 });
 

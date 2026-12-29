@@ -7,20 +7,20 @@ const some = (over: Partial<Collection>): Collection =>
 
 describe('nextGoal', () => {
   it('starts with a first trip', () =>
-    expect(nextGoal(emptyCollection())).toEqual({ lead: 'Finish a trip to earn the', name: 'First trip', rest: 'sticker' }));
+    expect(nextGoal(emptyCollection())).toEqual({ key: 'first:1', lead: 'Finish a trip to earn the', name: 'First trip', rest: 'sticker' }));
   it('picks the badge that is closest', () => {
     const seen = Array.from({ length: 18 }, (_, i) => `bus:${i}`);
-    expect(nextGoal(some({ seen, km: 5, trips: [trip()] }))).toEqual({ lead: '7 more stops to earn the', name: 'Explorer', rest: 'sticker' });
+    expect(nextGoal(some({ seen, km: 5, trips: [trip()] }))).toEqual({ key: 'explore:1', lead: '7 more stops to earn the', name: 'Explorer', rest: 'sticker' });
     expect(nextGoal(some({ seen, trips: [trip(), trip(), trip(), trip()] })))
-      .toEqual({ lead: '1 more trip to earn the', name: 'Regular', rest: 'sticker' });
+      .toEqual({ key: 'regular:1', lead: '1 more trip to earn the', name: 'Regular', rest: 'sticker' });
   });
   it('names the level once a badge has been earned', () => {
     const seen = Array.from({ length: 90 }, (_, i) => `bus:${i}`);
-    expect(nextGoal(some({ seen }))).toEqual({ lead: '10 more stops to reach', name: 'Explorer', rest: 'level 2' });
+    expect(nextGoal(some({ seen }))).toEqual({ key: 'explore:2', lead: '10 more stops to reach', name: 'Explorer', rest: 'level 2' });
   });
   it('turns to XP levels once every badge is earned', () => {
     const badges = BADGES.flatMap((b) => b.levels.map((_, i) => badgeKey(b.id, i + 1)));
-    expect(nextGoal(some({ badges, points: 460 }))).toEqual({ lead: '140 XP more to reach', name: 'Level 3' });
+    expect(nextGoal(some({ badges, points: 460 }))).toEqual({ key: 'xp:3', lead: '140 XP more to reach', name: 'Level 3' });
   });
 });
 

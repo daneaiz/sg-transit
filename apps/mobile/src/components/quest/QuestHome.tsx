@@ -12,15 +12,18 @@ import { useNotice } from '../../hooks/useNotice';
 import { useNow } from '../../hooks/useNow';
 import { useMapLook } from '../../hooks/useMapLook';
 import { usePalette } from '../../hooks/usePalette';
+import { changeSettings, useSettings } from '../../hooks/useSettings';
 import { lastDevicePlace } from '../../lib/deviceLocation';
 import { inExpoGo } from '../../lib/expoGo';
 import { litStations, litStops, nextGoal, shortCount, sideQuestNotes, sideQuests, type SideQuest } from '../../lib/questHome';
 import { timesGrey, timesMissing } from '../../lib/stopView';
 import { AlertBanner } from '../AlertBanner';
+import { GoalText } from '../GoalText';
 import { NoticeBanner } from '../NoticeBanner';
 import { Reveal } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { Emoji } from '../ui/Emoji';
+import { Fold } from '../ui/Fold';
 import { BusIcon, Icon, StickerIcon, TrainIcon } from '../ui/Icons';
 import { LoadingDots } from '../ui/Loading';
 import { Press } from '../ui/Press';
@@ -63,6 +66,8 @@ export function QuestHome({ collection: c, onPlan, onProfile, newLevel, onNewLev
   const trains = useMemo(() => litStations(c), [c]);
   const tip = useTip();
   const goal = nextGoal(c);
+  const { hiddenGoals } = useSettings();
+  const goalShown = !hiddenGoals.includes(goal.key);
   const here = device && inSingapore(device) ? device : null;
   const { quests, looking, unavailable } = useSideQuests(here, c.rode);
   const searching = looking || (device === undefined && state !== 'ask');
@@ -142,13 +147,26 @@ export function QuestHome({ collection: c, onPlan, onProfile, newLevel, onNewLev
             <View style={styles.sideArrow}><Icon name="chevron-right" size={16} color={p.mute} /></View>
           </View>
         </Press>
-        <View accessible style={[styles.goal, { borderTopColor: p.line }]}>
-          {goal.rest
-            ? <StickerIcon color={p.ink} />
-            : <Icon name="award" color={p.ink} />}
-          <Text style={[styles.goalText, { color: p.mute }]}>
-            {goal.lead} <Text style={[styles.goalName, { color: p.ink }]}>{goal.name}</Text>{goal.rest ? ` ${goal.rest}` : ''}
-          </Text>
+        <View style={styles.goalPlace}>
+          <Fold already={goalShown}>{goalShown ? (
+            <View style={[styles.goal, { borderTopColor: p.line }]}>
+              <View accessible style={styles.goalWords}>
+                {goal.rest
+                  ? <StickerIcon color={p.ink} />
+                  : <Icon name="award" color={p.ink} />}
+                <GoalText goal={goal} />
+              </View>
+              <Press
+                onPress={() => changeSettings({ hiddenGoals: [...hiddenGoals, goal.key] })}
+                accessibilityRole="button"
+                accessibilityLabel="Hide this"
+                accessibilityHint="Stickers still shows it"
+                style={styles.goalHide}
+              >
+                <Icon name="x" size={18} color={p.mute} />
+              </Press>
+            </View>
+          ) : null}</Fold>
         </View>
       </View>
 
@@ -304,8 +322,10 @@ const styles = StyleSheet.create({
   sideEnd: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: -4 },
   sideDots: { marginRight: 5 },
   sideArrow: { opacity: 0.55 },
-  goal: { flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: -EDGE, paddingHorizontal: EDGE, paddingTop: 14, paddingBottom: 16, borderTopWidth: 1 },
-  goalText: { flex: 1, fontSize: 16, lineHeight: 21 },
+  goalPlace: { marginHorizontal: -EDGE },
+  goal: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: EDGE, paddingRight: 3, borderTopWidth: 1 },
+  goalWords: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 14, paddingBottom: 16 },
+  // Its cross ends in line with the arrow above.
+  goalHide: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   news: { position: 'absolute', left: EDGE, right: EDGE },
-  goalName: { fontWeight: '600' },
 });

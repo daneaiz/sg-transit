@@ -4,6 +4,8 @@ import type { Badge } from '@transport/shared';
 import { usePalette } from '../hooks/usePalette';
 import { useQuest } from '../hooks/useQuest';
 import { stickerCount, type EarnedSticker } from '../lib/badges';
+import { nextGoal } from '../lib/questHome';
+import { GoalText } from './GoalText';
 import { BadgeDrawer, BadgeGrid } from './trip/BadgeGrid';
 import { LoadingNote } from './ui/Loading';
 import { PanelTop } from './ui/PanelTop';
@@ -30,6 +32,7 @@ export function BadgesPanel({ landing }: { /** Stickers just out of the pack, to
     if (y > 0) page.current?.scrollTo({ y, animated: false });
   };
   const count = ready ? stickerCount(c) : null;
+  const goal = ready ? nextGoal(c) : null;
   return (
     <View style={styles.fill}>
       <PanelTop title="Stickers">
@@ -50,6 +53,8 @@ export function BadgesPanel({ landing }: { /** Stickers just out of the pack, to
           <BadgeGrid collection={c} onOpen={setOpen} landing={landing} onPlaced={(row) => place({ row })} />
         </ScrollView>
       ) : <LoadingNote text="Loading your stickers" />}
+      {/* Always here, even once taken off Home. With every sticker held, what is next is an XP level: not for this page. */}
+      {goal?.rest ? <View accessible style={[styles.goal, { borderTopColor: p.line }]}><GoalText goal={goal} /></View> : null}
       {open ? <BadgeDrawer badge={open} collection={c} onClose={close} /> : null}
     </View>
   );
@@ -59,6 +64,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   // Room above for the glow of a sticker landing in the first row.
   page: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 28 },
+  goal: { flexDirection: 'row', alignItems: 'center', minHeight: 48, paddingHorizontal: 20, paddingVertical: 12, borderTopWidth: 1 },
   // On the same line as the title's larger letters.
   count: { top: 5, fontSize: 17, lineHeight: 21 },
 });
