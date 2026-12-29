@@ -278,7 +278,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
         </>
       );
     }
-    if (!place) return <WhereTo from={start ?? near} liner={liner} onPick={pickPlace} />;
+    if (!place) return <WhereTo from={start ?? near} liner={liner} onPick={pickPlace} say={say} />;
     if (choosingStart) return <Note text="Choose where to start from." />;
     if (search.status === 'error') {
       return (

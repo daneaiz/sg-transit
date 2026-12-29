@@ -19,9 +19,9 @@ import { SectionHead, type HeadIcon } from '../ui/SectionHead';
 import { Text } from '../ui/Text';
 
 /** Where to go, before anything is typed: the places last picked, then what is saved, farthest first. A line of cheer when there are neither. */
-export function WhereTo({ from, liner, onPick }: {
+export function WhereTo({ from, liner, onPick, say }: {
   /** Where the trip starts, once that is known well enough. */
-  from: Point | null; liner: string; onPick(pl: PlaceResult): void;
+  from: Point | null; liner: string; onPick(pl: PlaceResult): void; /** Shows a short message. */ say(text: string): void;
 }) {
   const recent = useRecentPlaces();
   const { codes } = useFavourites();
@@ -58,8 +58,8 @@ export function WhereTo({ from, liner, onPick }: {
                 title={o.name}
                 detail={o.close ? "You're close by to this 👀" : o.detail}
                 far={o.km === null ? undefined : formatKm(o.km)}
-                disabled={o.close}
-                onPress={() => onPick(o.place)}
+                dim={o.close}
+                onPress={() => (o.close ? say('Distance too short to be a quest') : onPick(o.place))}
               />
             ))}
           </Appear>
@@ -127,21 +127,19 @@ export function ClearableHead({ title, icon, label, onClear }: { title: string; 
   );
 }
 
-export function Row({ title, detail, far, disabled, onPress }: {
-  title: string; detail: string; /** The distance to it. */ far?: string; disabled?: boolean; onPress(): void;
+export function Row({ title, detail, far, dim, onPress }: {
+  title: string; detail: string; /** The distance to it. */ far?: string; /** Not one to choose: a tap says why. */ dim?: boolean; onPress(): void;
 }) {
   const p = usePalette();
   return (
     <Press
       onPress={onPress}
-      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${detail}${far ? `, ${far} away` : ''}`}
-      accessibilityState={{ disabled: !!disabled }}
       style={[styles.row, { borderBottomColor: p.line }]}
     >
       <View style={styles.main}>
-        <Text style={[styles.title, { color: disabled ? p.mute : p.ink }]} numberOfLines={1}>{title}</Text>
+        <Text style={[styles.title, { color: dim ? p.mute : p.ink }]} numberOfLines={1}>{title}</Text>
         {detail ? <Text style={[styles.detail, { color: p.mute }]} numberOfLines={1}>{detail}</Text> : null}
       </View>
       {far ? <Appear from={0}><Text style={[styles.detail, { color: p.mute }]}>{far}</Text></Appear> : null}

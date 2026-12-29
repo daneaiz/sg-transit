@@ -66,7 +66,7 @@ export function savedNearest(stops: BusStop[], from: Point | null, recent: Place
 }
 
 /** Closer than this, a trip there makes no sense. */
-const CLOSE_KM = 0.1;
+const CLOSE_KM = 0.2;
 
 export type Offer = {
   key: string;
