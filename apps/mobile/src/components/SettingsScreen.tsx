@@ -15,6 +15,7 @@ import { tick } from '../lib/haptics';
 import { openSettings } from '../lib/openSettings';
 import { replayPack } from '../lib/replayPack';
 import { losses } from '../lib/settingsView';
+import { play, type Sound, type SoundGroup } from '../lib/sounds';
 import { LocationCheck } from './LocationCheck';
 import { LookPicker } from './LookPicker';
 import { Appear } from './ui/Appear';
@@ -29,11 +30,17 @@ const LOCATION = {
   unknown: '', ask: 'Not asked yet', denied: 'Off', imprecise: 'Approximate only', granted: 'While using the app',
 } as const;
 
+/** Each plays its sample as it is turned on. */
+const SOUND_ROWS: { group: SoundGroup; name: string; about: string; sample: Sound }[] = [
+  { group: 'rewards', name: 'Rewards', about: 'Stickers, XP and levels', sample: 'sticker' },
+  { group: 'ride', name: 'Ride', about: 'Boarding, your stop is next, trip done', sample: 'ready' },
+  { group: 'taps', name: 'Taps', about: 'Buttons, tabs and drawers', sample: 'tap' },
+];
 
 export function SettingsScreen() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { look, vibration } = useSettings();
+  const { look, vibration, sounds } = useSettings();
   const { state, request } = useTripLocation(false);
   const [open, setOpen] = useState<'credits' | 'erase' | 'location' | null>(null);
   const close = useCallback(() => setOpen(null), []);
@@ -49,21 +56,29 @@ export function SettingsScreen() {
         <Text style={[styles.name, styles.look, { color: p.ink }]}>Look</Text>
         <LookPicker look={look} onChange={(next) => { tick(); changeSettings({ look: next }); }} />
 
+        <Text accessibilityRole="header" style={[styles.name, styles.sounds, { color: p.ink }]}>Sounds</Text>
+        <Text style={[styles.about, { color: p.mute }]}>Quiet whenever your phone is on silent.</Text>
         <View style={styles.rows}>
-          <View style={[styles.row, { borderBottomColor: p.line }]}>
-            <Text style={[styles.name, styles.fill, { color: p.ink }]}>Vibration</Text>
-            <Switch
-              accessibilityLabel="Vibration"
-              value={vibration}
-              onValueChange={(on) => {
-                changeSettings({ vibration: on });
-                if (on) tick();
+          {SOUND_ROWS.map(({ group, name, about, sample }) => (
+            <SwitchRow
+              key={group}
+              name={name}
+              about={about}
+              on={sounds[group]}
+              onChange={(on) => {
+                changeSettings({ sounds: { ...sounds, [group]: on } });
+                if (on) play(sample);
               }}
-              trackColor={{ true: p.button, false: p.line }}
-              thumbColor={vibration ? p.onButton : '#ffffff'}
-              ios_backgroundColor={p.line}
             />
-          </View>
+          ))}
+          <SwitchRow
+            name="Vibration"
+            on={vibration}
+            onChange={(on) => {
+              changeSettings({ vibration: on });
+              if (on) tick();
+            }}
+          />
           <Row name="Location" value={LOCATION[state]} onPress={() => (state === 'ask' ? void request() : openSettings())} />
           {state === 'granted' || state === 'imprecise' ? (
             <Row name="Location check" value="How sure is it?" onPress={() => setOpen('location')} />
@@ -91,6 +106,26 @@ export function SettingsScreen() {
       {open === 'credits' ? <Credits onClose={close} /> : null}
       {open === 'location' ? <LocationCheck onClose={close} /> : null}
       {open === 'erase' ? <Erase onClose={close} /> : null}
+    </View>
+  );
+}
+
+function SwitchRow({ name, about, on, onChange }: { name: string; about?: string; on: boolean; onChange(on: boolean): void }) {
+  const p = usePalette();
+  return (
+    <View style={[styles.row, { borderBottomColor: p.line }]}>
+      <View style={styles.fill}>
+        <Text style={[styles.name, { color: p.ink }]}>{name}</Text>
+        {about ? <Text style={[styles.about, { color: p.mute }]}>{about}</Text> : null}
+      </View>
+      <Switch
+        accessibilityLabel={about ? `${name} sounds, ${about}` : name}
+        value={on}
+        onValueChange={onChange}
+        trackColor={{ true: p.button, false: p.line }}
+        thumbColor={on ? p.onButton : '#ffffff'}
+        ios_backgroundColor={p.line}
+      />
     </View>
   );
 }
@@ -219,7 +254,9 @@ const styles = StyleSheet.create({
   look: { marginTop: 20, marginBottom: 14 },
   name: { fontSize: 17, fontWeight: '600' },
   value: { flexShrink: 1, fontSize: 16 },
-  rows: { marginTop: 18 },
+  sounds: { marginTop: 26 },
+  about: { fontSize: 15, lineHeight: 20 },
+  rows: { marginTop: 8 },
   row: { ...toEdges, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 58, paddingVertical: 8, borderBottomWidth: 1 },
   over: { alignSelf: 'flex-start', minHeight: 58, justifyContent: 'center' },
   empty: { paddingVertical: 18, fontSize: 16 },

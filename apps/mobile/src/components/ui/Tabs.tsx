@@ -26,6 +26,7 @@ export function Tabs<K extends string>({ tabs, chosen, position, onChoose }: {
       {tabs.map(({ key, label }) => (
         <Press
           key={key}
+          sound="tab"
           onPress={() => onChoose(key)}
           accessibilityRole="tab"
           accessibilityState={{ selected: key === chosen }}

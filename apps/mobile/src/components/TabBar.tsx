@@ -31,6 +31,7 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange(tab: Tab): void }
       {TABS.map(({ key, name, icon }) => (
         <Press
           key={key}
+          sound="tab"
           onPress={() => {
             tick();
             onChange(key);

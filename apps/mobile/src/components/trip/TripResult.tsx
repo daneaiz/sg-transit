@@ -5,7 +5,7 @@ import type { TripResultData } from '../../hooks/questStore';
 import { useCountUp } from '../../hooks/useCountUp';
 import { usePalette } from '../../hooks/usePalette';
 import { inExpoGo } from '../../lib/expoGo';
-import { noXpNote, resultHeadline, rideLabels } from '../../lib/rideView';
+import { noXpNote, resultHeadline, resultSound, rideLabels } from '../../lib/rideView';
 import { Appear } from '../ui/Appear';
 import { Button } from '../ui/Button';
 import { LineTag, Plate } from '../ui/Plate';
@@ -24,7 +24,7 @@ export function TripResult({ result, onDone, onPlan }: Props) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { entry, facts, ridden, level, sample } = result;
-  const xp = useCountUp(entry.points, level !== undefined);
+  const xp = useCountUp(entry.points, level !== undefined, resultSound(entry, facts));
   const note = noXpNote(entry, sample);
   const map = ResultMap && ridden.length > 0;
   const early = !entry.finished && !entry.ride && !sample;

@@ -3,6 +3,7 @@ import {
   isRide, type MapColors, type ActiveTrip, type Collection, type DirectionState, type Fix, type Point, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
 } from '@transport/shared';
 import { boundsOf } from './mapData';
+import type { Sound } from './sounds';
 import type { LocationState } from './tripLocation';
 
 // What the riding and result screens show, worked out from the trip. Pure, so it can be tested without a phone.
@@ -381,6 +382,23 @@ export const rideLabels = (keys: string[]) => keys.map((k) => k.slice(k.indexOf(
 export function resultHeadline(e: TripLogEntry): string {
   if (e.ride) return `You rode to ${e.to}`;
   return e.finished ? `${e.to} reached` : 'You ended the trip early';
+}
+
+/** What the result screen ends on. A ride on a bus never taken before is a side quest done. */
+export function resultSound(e: TripLogEntry, facts: ResultFacts): Sound | null {
+  if (e.ride && facts.firstRides.length > 0) return 'quest';
+  return e.finished || e.ride ? 'done' : null;
+}
+
+/**
+ * Whether the rider's stop became the next one on this leg since `was`. Not for one that already was as they boarded,
+ * nor on a ride with no destination.
+ */
+export function stopIsNext(was: ActiveTrip | null, t: ActiveTrip): boolean {
+  if (!was || was.leg !== t.leg || isRide(t) || !isVehicle(t.plan.legs[t.leg])) return false;
+  const [then, now] = [was.legs[was.leg], t.legs[t.leg]];
+  const beforeLast = t.plan.legs[t.leg].stops.length - 2;
+  return then.status === 'riding' && now.status === 'riding' && then.reached < beforeLast && now.reached >= beforeLast;
 }
 
 const FIND_STOP_MS = 10_000;

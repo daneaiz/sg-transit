@@ -1,6 +1,7 @@
 import { createSettingsStore } from './settings';
 
 const KEY = 'settings.v1';
+const sounds = { rewards: true, ride: true, taps: true };
 
 function fakeStorage(saved: string | null = null) {
   const data = new Map<string, string>(saved === null ? [] : [[KEY, saved]]);
@@ -12,7 +13,7 @@ it('starts as the phone is, with vibration on', async () => {
   expect(store.isReady()).toBe(false);
   await store.load();
   expect(store.isReady()).toBe(true);
-  expect(store.get()).toEqual({ look: 'phone', vibration: true, hiddenGoals: [] });
+  expect(store.get()).toEqual({ look: 'phone', vibration: true, sounds, hiddenGoals: [] });
 });
 
 it('keeps a change for next time, leaving the other setting alone', async () => {
@@ -20,7 +21,18 @@ it('keeps a change for next time, leaving the other setting alone', async () => 
   await createSettingsStore(s).change({ vibration: false });
   const next = createSettingsStore(s);
   await next.load();
-  expect(next.get()).toEqual({ look: 'dark', vibration: false, hiddenGoals: [] });
+  expect(next.get()).toEqual({ look: 'dark', vibration: false, sounds, hiddenGoals: [] });
+});
+
+it('keeps which sounds are on, and turns on any it has no word of', async () => {
+  const s = fakeStorage('{"sounds":{"taps":false,"ride":"loud"}}');
+  const store = createSettingsStore(s);
+  await store.load();
+  expect(store.get().sounds).toEqual({ ...sounds, taps: false });
+  await store.change({ sounds: { ...sounds, rewards: false } });
+  const next = createSettingsStore(s);
+  await next.load();
+  expect(next.get().sounds).toEqual({ ...sounds, rewards: false });
 });
 
 it('remembers the goals taken off Home', async () => {
@@ -35,7 +47,7 @@ it('uses what it can of a damaged save', async () => {
   for (const [raw, look, vibration] of [['{oops', 'phone', true], ['{"look":"pink","vibration":false}', 'phone', false], ['3', 'phone', true]] as const) {
     const store = createSettingsStore(fakeStorage(raw));
     await store.load();
-    expect(store.get()).toEqual({ look, vibration, hiddenGoals: [] });
+    expect(store.get()).toEqual({ look, vibration, sounds, hiddenGoals: [] });
   }
 });
 

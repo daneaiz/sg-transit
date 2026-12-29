@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 import { knock } from '../lib/haptics';
 import { pinStepLook, pinSteps } from '../lib/pinDrop';
+import { play } from '../lib/sounds';
 
 /**
  * Drops the pin on a stop, felt as it lands, once `ready`, and again whenever `code` is another stop. Goes on top of the
@@ -18,7 +19,10 @@ export function usePinDrop(code: string | null, ready: boolean, wait = 0) {
   useEffect(() => {
     if (code === null || !ready || next === 0) return;
     const id = setTimeout(() => {
-      if (lands) knock();
+      if (lands) {
+        knock();
+        play('pin');
+      }
       setAt({ code, step: step + 1 });
     }, step === 0 ? next + wait : next);
     return () => clearTimeout(id);

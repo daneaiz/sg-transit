@@ -18,6 +18,7 @@ export function SaveButton({ name, on, small, onPress }: {
   const p = usePalette();
   return (
     <Press
+      sound={on ? 'tap' : 'save'}
       onPress={() => {
         tick();
         onPress();
@@ -37,6 +38,7 @@ export function SaveForLater({ on, onPress }: { on: boolean; onPress(): void }) 
   const label = on ? 'Saved for later' : 'Save for later';
   return (
     <Press
+      sound={on ? 'tap' : 'save'}
       onPress={() => {
         tick();
         onPress();

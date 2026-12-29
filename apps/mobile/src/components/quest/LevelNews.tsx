@@ -4,6 +4,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { theme } from '@transport/shared';
 import { MOVE_MS, SETTLE } from '../../lib/motion';
 import { levelNews } from '../../lib/questHome';
+import { play } from '../../lib/sounds';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 import { Confetti } from './Confetti';
@@ -21,6 +22,7 @@ export function LevelNews({ level, points, onPress, onGone }: Props) {
   useEffect(() => {
     gone.current = onGone;
   });
+  useEffect(() => play('level'), []);
   useEffect(() => {
     const move = (toValue: number, delay = 0) =>
       Animated.timing(shown, { toValue, delay, duration: MOVE_MS, easing: SETTLE, useNativeDriver: true });

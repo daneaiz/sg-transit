@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { SETTLE } from '../../lib/motion';
+import { play, type Sound } from '../../lib/sounds';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -9,10 +10,12 @@ type Props = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
   /** Sinks a little under the finger, for buttons and cards. Otherwise it only dims, for rows and words. */
   sinks?: boolean;
+  /** What a tap sounds like. */
+  sound?: Sound;
 };
 
 /** Anything to tap: answers the finger at once, and lets go softly. */
-export function Press({ style, sinks, onPressIn, onPressOut, ...rest }: Props) {
+export function Press({ style, sinks, sound = 'tap', onPress, onPressIn, onPressOut, ...rest }: Props) {
   const still = useReducedMotion();
   const [down] = useState(() => new Animated.Value(0));
   const { disabled } = rest;
@@ -28,6 +31,10 @@ export function Press({ style, sinks, onPressIn, onPressOut, ...rest }: Props) {
       // Long enough that starting to scroll does not flash the row under the finger.
       unstable_pressDelay={sinks ? 0 : 50}
       {...rest}
+      onPress={onPress && ((e) => {
+        play(sound);
+        onPress(e);
+      })}
       onPressIn={(e) => {
         go(1);
         onPressIn?.(e);

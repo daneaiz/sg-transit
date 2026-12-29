@@ -1,6 +1,6 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState, type ComponentType } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -19,9 +19,10 @@ import { useToast } from '../../hooks/useToast';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  arrivedLabel, atStop, atWalkStart, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, mapLabels, passedLines, placeOnFoot, rideButtons, rideSummary,
+  arrivedLabel, atStop, atWalkStart, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, mapLabels, passedLines, placeOnFoot, rideButtons, rideSummary, stopIsNext,
   timelineStops, tripLit, walkOver, wayNotice,
 } from '../../lib/rideView';
+import { play } from '../../lib/sounds';
 import { DRAWER, firstShown } from '../../lib/stopDrawer';
 import { timesGrey } from '../../lib/stopView';
 import { legLabel } from '../../lib/tripPlanner';
@@ -71,6 +72,11 @@ export function RideView() {
   // Once it ends, the trip stays drawn while this screen leaves.
   const [trip, setTrip] = useState(live);
   if (live && live !== trip) setTrip(live);
+  const before = useRef(live);
+  useEffect(() => {
+    if (live && stopIsNext(before.current, live)) play('next');
+    before.current = live;
+  }, [live]);
   // Every time on this screen comes from the trip's clock: virtual time throughout a sample trip.
   const sample = trip?.sample === true;
   const { now: clockNow } = useTripClock(trip);

@@ -2,7 +2,7 @@ import {
   boardingStep, emptyCollection, startTrip, tripStep, type BoardingState,
   type ActiveTrip, type Collection, type Fix, type TripEffect, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
-import { atStop, atWalkStart, findingStop, resultHeadline,
+import { atStop, atWalkStart, findingStop, resultHeadline, resultSound, stopIsNext,
   advanceLabel, arrivedLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, fitCamera, followBearing, tripBounds, tripEnds, noFixFallback,
   noXpNote, passedLines, placeOnFoot, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, mapLabels, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
@@ -582,6 +582,27 @@ describe('a ride with no destination', () => {
     expect(findingStop(true, 4000, 0, 5000)).toBe(false);
     expect(findingStop(true, null, 0, 10_000)).toBe(false);
     expect(findingStop(false, null, 0, 5000)).toBe(false);
+  });
+});
+
+describe('what the ride sounds like', () => {
+  it('chimes once, as the last stop becomes the next one', () => {
+    const waiting = start();
+    const on = run(waiting, { type: 'board', at: T0, evidence: 'moving' });
+    const at = (reached: number): ActiveTrip => ({ ...on, legs: on.legs.map((l, i) => (i === 0 ? { ...l, reached } : l)) });
+    expect(stopIsNext(null, at(2))).toBe(false);
+    expect(stopIsNext(waiting, on)).toBe(false);
+    expect(stopIsNext(at(0), at(1))).toBe(false);
+    expect(stopIsNext(at(1), at(2))).toBe(true);
+    expect(stopIsNext(at(2), at(2))).toBe(false);
+  });
+  it('ends on a side quest done, a trip done, or nothing for one cut short', () => {
+    const entry = { at: 1, to: 'Bugis Stn', legs: ['bus:154'], km: 3, points: 50, finished: false, noPoints: false };
+    const facts = { km: 3, newStops: 0, firstRides: ['bus:154'] };
+    expect(resultSound({ ...entry, ride: true }, facts)).toBe('quest');
+    expect(resultSound({ ...entry, ride: true }, { ...facts, firstRides: [] })).toBe('done');
+    expect(resultSound({ ...entry, finished: true }, facts)).toBe('done');
+    expect(resultSound(entry, facts)).toBeNull();
   });
 });
 

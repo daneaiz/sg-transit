@@ -1,16 +1,21 @@
 import type { KeyValueStorage } from '../hooks/favouritesStore';
+import type { SoundGroup } from './sounds';
 
 /** phone: light or dark, as the phone is. */
 export type Look = 'phone' | 'light' | 'dark';
 export type Settings = {
   look: Look; vibration: boolean;
+  /** The groups of sounds that are on. */
+  sounds: Record<SoundGroup, boolean>;
   /** Keys of the goals taken off Home. Each comes back only as a different one. */
   hiddenGoals: string[];
 };
 
 const KEY = 'settings.v1';
 const LOOKS: Look[] = ['phone', 'light', 'dark'];
-const FIRST: Settings = { look: 'phone', vibration: true, hiddenGoals: [] };
+const FIRST: Settings = { look: 'phone', vibration: true, sounds: { rewards: true, ride: true, taps: true }, hiddenGoals: [] };
+
+const flag = (saved: unknown, first: boolean) => (typeof saved === 'boolean' ? saved : first);
 
 /** What is saved, with anything missing or unknown left as it is on a new phone. */
 function read(raw: string | null): Settings {
@@ -18,7 +23,12 @@ function read(raw: string | null): Settings {
     const saved = JSON.parse(raw ?? 'null') as Partial<Settings> | null;
     return {
       look: LOOKS.find((l) => l === saved?.look) ?? FIRST.look,
-      vibration: typeof saved?.vibration === 'boolean' ? saved.vibration : FIRST.vibration,
+      vibration: flag(saved?.vibration, FIRST.vibration),
+      sounds: {
+        rewards: flag(saved?.sounds?.rewards, FIRST.sounds.rewards),
+        ride: flag(saved?.sounds?.ride, FIRST.sounds.ride),
+        taps: flag(saved?.sounds?.taps, FIRST.sounds.taps),
+      },
       hiddenGoals: Array.isArray(saved?.hiddenGoals) ? saved.hiddenGoals.map(String) : FIRST.hiddenGoals,
     };
   } catch {

@@ -6,6 +6,7 @@ import { theme } from '@transport/shared';
 import { packWords, type EarnedSticker } from '../../lib/badges';
 import { thump, tick, twoPulses } from '../../lib/haptics';
 import { MOVE_MS, QUICK_MS, SETTLE } from '../../lib/motion';
+import { play } from '../../lib/sounds';
 import { Sticker } from '../trip/Sticker';
 import { Appear } from '../ui/Appear';
 import { Press } from '../ui/Press';
@@ -63,7 +64,10 @@ export function StickerPack({ stickers: given, replay, onDone }: Props) {
       return () => clearTimeout(id);
     }
     if (phase === 'shown') {
-      const id = setTimeout(thump, still ? 0 : THUMP_MS);
+      const id = setTimeout(() => {
+        thump();
+        play('sticker');
+      }, still ? 0 : THUMP_MS);
       return () => clearTimeout(id);
     }
   }, [phase, still]);
@@ -172,7 +176,7 @@ function Pack({ phase, onPress }: { phase: Phase; onPress(): void }) {
         ],
       }}
     >
-      <Press sinks disabled={!closed} onPress={onPress} accessibilityRole="button" accessibilityLabel="Open the sticker pack" style={PACK}>
+      <Press sinks sound="tear" disabled={!closed} onPress={onPress} accessibilityRole="button" accessibilityLabel="Open the sticker pack" style={PACK}>
         {/* All three are drawn from the start, so that nothing has to load as it tears. */}
         <Animated.Image source={BODY} accessible={false} style={[styles.picture, { opacity: split ? 1 : 0 }]} />
         <Animated.Image

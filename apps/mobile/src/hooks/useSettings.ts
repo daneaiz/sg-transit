@@ -3,13 +3,15 @@ import { useSyncExternalStore } from 'react';
 import { Appearance, Platform, useColorScheme } from 'react-native';
 import { allowHaptics } from '../lib/haptics';
 import { createSettingsStore, type Settings } from '../lib/settings';
+import { allowSounds } from '../lib/sounds';
 
 const store = createSettingsStore(AsyncStorage);
 
 let applied: Settings['look'] = 'phone';
 store.subscribe(() => {
-  const { look, vibration } = store.get();
+  const { look, vibration, sounds } = store.get();
   allowHaptics(vibration);
+  if (store.isReady()) allowSounds(sounds);
   // The phone's own parts, such as the keyboard and alerts, follow too. A browser has no such switch.
   if (look !== applied && Platform.OS !== 'web') Appearance.setColorScheme(look === 'phone' ? 'auto' : look);
   applied = look;

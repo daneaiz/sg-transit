@@ -3,6 +3,7 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { usePalette } from '../../hooks/usePalette';
 import { twoPulses } from '../../lib/haptics';
+import { play } from '../../lib/sounds';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 
@@ -34,7 +35,10 @@ export function BoardButton({ label, ready, hint, onPress }: Props) {
 
   useEffect(() => {
     Animated.timing(lit, { toValue: ready ? 1 : 0, duration: MOVE_MS, easing: EASE, useNativeDriver: false }).start();
-    if (ready && !wasReady.current) twoPulses();
+    if (ready && !wasReady.current) {
+      twoPulses();
+      play('ready');
+    }
     wasReady.current = ready;
   }, [ready, lit]);
   const shown = hint !== null;
@@ -51,6 +55,7 @@ export function BoardButton({ label, ready, hint, onPress }: Props) {
     <View>
       <Press
         sinks
+        sound="board"
         onPress={onPress}
         disabled={!ready}
         accessibilityRole="button"
