@@ -20,7 +20,8 @@ export const SOUNDS = {
   // Ride
   ready: run([72, 79], 0.16, 0.7, 0.5, 1),
   board: run([67, 72, 76], 0.13, 0.7, 0.5, 1.1),
-  next: [bell(79, 0, 0.9, 0.6), bell(75, 0.28, 0.9, 0.6), bell(72, 0.56, 1.4, 0.6)],
+  // Ends back up where it began: going down alone sounds sad.
+  next: [bell(79, 0, 0.7, 0.55), bell(76, 0.2, 0.7, 0.5), bell(79, 0.4, 1.3, 0.6)],
   done: [...run([72, 76, 79], 0.17, 0.8, 0.5), bell(84, 0.55, 1.7, 0.6), bell(72, 0.55, 1.7, 0.4)],
   // Taps
   tap: [bell(84, 0, 0.09, 0.3)],
