@@ -1,5 +1,5 @@
 import { searchStops, stops } from '@transport/shared';
-import type { BusStop, PlaceResult, Station } from '@transport/shared';
+import type { BusStop, PlaceAlong, PlaceResult, Station } from '@transport/shared';
 
 export const MIN_PLACE_QUERY = 2;
 export const MAX_PLACE_QUERY = 80;
@@ -24,6 +24,10 @@ export function stationAsPlace(s: Station): PlaceResult {
   const address = s.codes.length > 0 ? `Station ${s.codes.join(', ')}` : 'Train station';
   return { building: `${s.name} Stn`, address, postcode: '', lat: s.lat, lng: s.lng };
 }
+
+/** A place along a stop's buses, as where a trip ends. */
+export const alongAsPlace = ({ kind, name, codes, lat, lng }: PlaceAlong): PlaceResult =>
+  (kind === 'station' ? stationAsPlace({ name, codes, lat, lng }) : { building: name, address: '', postcode: '', lat, lng });
 
 export const placeName = (pl: PlaceResult) => calmCase(pl.building || pl.address);
 

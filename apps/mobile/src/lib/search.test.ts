@@ -1,5 +1,5 @@
-import { stops } from '@transport/shared';
-import { calmCase, createRequestGate, localStopResults, placeDetail, shouldSearchPlaces, stationAsPlace, stopAsPlace } from './search';
+import { placesAlong, stops } from '@transport/shared';
+import { alongAsPlace, calmCase, createRequestGate, localStopResults, placeDetail, shouldSearchPlaces, stationAsPlace, stopAsPlace } from './search';
 
 describe('shouldSearchPlaces', () => {
   it('rejects empty and 1-char', () => {
@@ -32,6 +32,13 @@ describe('stopAsPlace', () => {
       building: 'Hotel Grand Pacific', address: '01012 · Victoria St', postcode: '', lat: 1.2968, lng: 103.8525,
     });
   });
+});
+
+it('takes a place along the buses as where a trip ends', () => {
+  const along = placesAlong('70201');
+  const mall = along.find((x) => x.kind === 'mall')!;
+  expect(alongAsPlace(mall)).toEqual({ building: mall.name, address: '', postcode: '', lat: mall.lat, lng: mall.lng });
+  expect(alongAsPlace(along.find((x) => x.name === 'Aljunied')!)).toMatchObject({ building: 'Aljunied Stn', address: 'Station EW9' });
 });
 
 describe('stationAsPlace', () => {

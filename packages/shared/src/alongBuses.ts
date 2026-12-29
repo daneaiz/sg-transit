@@ -12,7 +12,7 @@ export type PlaceKind = "food" | "mall" | "station";
 /** A bus to a place: where it ends, how long it rides, and where to get off, that far from the place in a straight line. */
 export type BusThere = { service: string; to: string; minutes: number; off: { code: string; name: string }; walkKm: number };
 /** codes: of a station. minutes: the quickest way there, ride and walk. buses: the least walking first, then the quickest. */
-export type PlaceAlong = { kind: PlaceKind; name: string; codes: string[]; minutes: number; buses: BusThere[] };
+export type PlaceAlong = { kind: PlaceKind; name: string; codes: string[]; lat: number; lng: number; minutes: number; buses: BusThere[] };
 
 /** As far as anyone wants to walk from the bus. */
 const WALK_KM = 0.3;
@@ -20,32 +20,18 @@ const WALK_MIN_PER_KM = 13;
 /** A bus this much slower than the quickest goes the long way round. */
 const tooSlow = (minutes: number, best: number) => minutes > best * 1.5 + 5;
 
-/** Less of a difference than this is none, as times are rough and walks a straight line. */
-const SAME_MIN = 0.5;
-const SAME_WALK_KM = 0.015;
-
 /** The ride and the walk after it, in minutes. */
 const withWalk = (b: BusThere) => b.minutes + b.walkKm * WALK_MIN_PER_KM;
-
-/** Which buses to a place are the fastest, with the walk, and which leave the least to walk. None where they are all about the same. */
-export function bestBuses(buses: BusThere[]): { fastest: BusThere[]; leastWalk: BusThere[] } {
-  const walk = (b: BusThere) => b.walkKm;
-  const least = (of: (b: BusThere) => number, same: number) => {
-    const all = buses.map(of), low = Math.min(...all);
-    return Math.max(...all) - low < same * 2 ? [] : buses.filter((b) => of(b) - low < same);
-  };
-  return { fastest: least(withWalk, SAME_MIN), leastWalk: least(walk, SAME_WALK_KM) };
-}
 
 /** A walk to the nearest 10 m, as it is shown. */
 const tens = (km: number) => Math.round(km * 100);
 
-type Place = { kind: PlaceKind; name: string; codes: string[]; doors: Point[] };
-const spot = (kind: PlaceKind) => ({ name, lat, lng }: Point & { name: string }): Place => ({ kind, name, codes: [], doors: [{ lat, lng }] });
+type Place = { kind: PlaceKind; name: string; codes: string[]; lat: number; lng: number; doors: Point[] };
+const spot = (kind: PlaceKind) => ({ name, lat, lng }: Point & { name: string }): Place => ({ kind, name, codes: [], lat, lng, doors: [{ lat, lng }] });
 const places: Place[] = [
   ...hawkersJson.map(spot("food")),
   ...mallsJson.map(spot("mall")),
-  ...stations.map((s): Place => ({ kind: "station", name: s.name, codes: s.codes, doors: stationExits[s.name] ?? [s] })),
+  ...stations.map((s): Place => ({ kind: "station", name: s.name, codes: s.codes, lat: s.lat, lng: s.lng, doors: stationExits[s.name] ?? [s] })),
 ];
 const byCode = new Map(stops.map((s) => [s.code, s]));
 
@@ -95,10 +81,10 @@ export function placesAlong(stop: string): PlaceAlong[] {
       }
     }
   }
-  return [...there].map(([{ kind, name, codes }, found]) => {
+  return [...there].map(([{ kind, name, codes, lat, lng }, found]) => {
     const all = [...found.values()], ride = Math.min(...all.map((b) => b.minutes));
     const buses = all.filter((b) => !tooSlow(b.minutes, ride)).map(({ total: _, ...b }) => b)
       .sort((a, b) => tens(a.walkKm) - tens(b.walkKm) || a.minutes - b.minutes || compareService(a.service, b.service));
-    return { kind, name, codes, minutes: Math.ceil(Math.min(...buses.map(withWalk))), buses };
+    return { kind, name, codes, lat, lng, minutes: Math.ceil(Math.min(...buses.map(withWalk))), buses };
   }).sort((a, b) => a.minutes - b.minutes || (a.name < b.name ? -1 : 1));
 }

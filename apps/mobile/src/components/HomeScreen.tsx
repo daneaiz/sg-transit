@@ -19,6 +19,7 @@ import { useQuest } from '../hooks/useQuest';
 import { useMode } from '../hooks/useSettings';
 import { earnedBadges, heldSticker, type EarnedSticker } from '../lib/badges';
 import { homeMove, type HomeStage } from '../lib/motion';
+import { onPlanTo } from '../lib/planTo';
 import { onReplayPack } from '../lib/replayPack';
 import { swapStopsView } from '../lib/stopsView';
 
@@ -35,6 +36,8 @@ export function HomeScreen() {
   const [planning, setPlanning] = useState(false);
   // A saved trip or place the planner opens on.
   const [going, setGoing] = useState<Going>();
+  // Goes up with each planner opened, so that one still open, under other screens, starts afresh.
+  const [plans, setPlans] = useState(0);
   // The planner was opened to save a trip, rather than to leave now.
   const [ahead, setAhead] = useState(false);
   const [tripAdded, setTripAdded] = useState(false);
@@ -65,10 +68,14 @@ export function HomeScreen() {
 
   const plan = (to?: Going, later = false) => {
     setGoing(to);
+    setPlans((n) => n + 1);
     setAhead(later);
     setTripAdded(false);
     setPlanning(true);
   };
+
+  // A place picked on another screen.
+  useEffect(() => onPlanTo((to) => plan({ from: null, to })), []);
 
   const showSaved = () => {
     openOnTrips();
@@ -174,7 +181,7 @@ export function HomeScreen() {
       case 'ride':
         return <RideView />;
       case 'planner':
-        return <Planner going={going} ahead={ahead} collection={collection} onStart={start} onClose={() => setPlanning(false)} onSaved={showSaved} />;
+        return <Planner key={plans} going={going} ahead={ahead} collection={collection} onStart={start} onClose={() => setPlanning(false)} onSaved={showSaved} />;
       case 'home':
         return (
           <View style={[styles.fill, { backgroundColor: p.bg }]}>
