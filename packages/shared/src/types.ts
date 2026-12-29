@@ -41,7 +41,13 @@ export type TripLeg = {
   stops: TripStop[];
   /** A bus ridden with no destination (see ridePlan). Its line runs straight from stop to stop: legLine follows the roads. */
   ride?: true;
+  /** A walk that goes through a gate the rider saved. */
+  gate?: Gate;
+  /** The other way to make the same walk: round by the streets, or back through the gate. */
+  other?: Omit<TripLeg, "other">;
 };
+/** A way in or out of an estate that maps do not know. name: "Gate on Marine Parade Rd". near: the closest bus stop. */
+export type Gate = { lat: number; lng: number; name: string; near: string };
 /** leaveAt: when to set off, in ms, when known. */
 export type TripPlan = { minutes: number; walkMinutes: number; changes: number; legs: TripLeg[]; leaveAt?: number };
 /** later: with no plans for now, the first trips once buses and trains run again. */

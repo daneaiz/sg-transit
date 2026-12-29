@@ -1,0 +1,126 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  bestGate, emptyCollection, gateSide, goesRound, otherWalk, planWithGates, startTrip, throughGate, tripStep, withGate,
+  type Gate, type TripLeg, type TripPlan,
+} from "../src";
+
+const KM = (6371 * Math.PI) / 180;
+const at = (north: number, east: number) => ({ lat: 1.31 + north / KM, lng: 103.93 + east / (KM * Math.cos((1.31 * Math.PI) / 180)) });
+const stop = (name: string, p: { lat: number; lng: number }, km: number) => ({ code: "", name, km, ...p });
+
+const home = at(0, 0), busStop = at(0.2, 0), far = at(5, 0);
+const gate: Gate = { ...at(0.16, 0), name: "Gate on Marine Parade Rd", near: "Lagoon View" };
+const walk = (from: typeof home, to: typeof home, km: number, minutes: number): TripLeg => ({
+  mode: "walk", service: "", towards: "To", minutes, km, line: [[from.lat, from.lng], [to.lat, to.lng]],
+  stops: [stop("From", from, 0), stop("To", to, km)],
+});
+const bus: TripLeg = { ...walk(busStop, far, 5, 20), mode: "bus", service: "43" };
+const out = walk(home, busStop, 0.543, 8);
+const back = walk(busStop, home, 0.543, 8);
+const plan = (...legs: TripLeg[]): TripPlan => ({ minutes: 40, walkMinutes: 14, changes: 0, legs, leaveAt: 1_000_000 });
+const street = vi.fn(async (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
+  ({ km: 0.04, line: [[a.lat, a.lng], [b.lat, b.lng]] as [number, number][] }));
+
+describe("gateSide", () => {
+  it("is the end of the first or last walk that is not the stop", () => {
+    const p = plan(out, bus, walk(far, at(5.1, 0), 0.1, 2), bus, back);
+    expect([0, 1, 2, 3, 4].map((i) => gateSide(p, i))).toEqual(["start", null, null, null, "end"]);
+  });
+});
+
+describe("goesRound", () => {
+  it("asks only about walks with a real detour", () => {
+    expect(goesRound(out)).toBe(true);
+    expect(goesRound(walk(home, busStop, 0.25, 4))).toBe(false);
+  });
+});
+
+describe("bestGate", () => {
+  it("goes from home through the gate to the stop", async () => {
+    const l = (await bestGate(out, "start", [gate], street))!;
+    expect(l.km).toBeCloseTo(0.16 * 1.3 + 0.04, 3);
+    expect(l.minutes).toBe(4);
+    expect(l.line[0]).toEqual([home.lat, home.lng]);
+    expect(l.line[1]).toEqual([gate.lat, gate.lng]);
+    expect(l.line.at(-1)![0]).toBeCloseTo(busStop.lat, 6);
+    expect(l.stops.map((s) => s.km)).toEqual([0, l.km]);
+    expect(l.gate).toBe(gate);
+  });
+
+  it("goes from the stop through the gate to home, in that order", async () => {
+    const l = (await bestGate(back, "end", [gate], street))!;
+    expect(l.line[0][0]).toBeCloseTo(busStop.lat, 6);
+    expect(l.line.at(-1)).toEqual([home.lat, home.lng]);
+    expect(l.line.at(-2)).toEqual([gate.lat, gate.lng]);
+  });
+
+  it("does not ask about a gate too far from home, or one out of the way", async () => {
+    street.mockClear();
+    expect(await bestGate(walk(at(-0.2, 0), busStop, 0.9, 13), "start", [gate], street)).toBeNull();
+    expect(await bestGate(walk(home, busStop, 0.2, 3), "start", [gate], street)).toBeNull();
+    expect(street).not.toHaveBeenCalled();
+  });
+
+  it("keeps the way round when the streets cannot be asked about, or the gate saves nothing", async () => {
+    expect(await bestGate(out, "start", [gate], () => Promise.reject(new Error("down")))).toBeNull();
+    expect(throughGate(out, "start", gate, { km: 0.5, line: [] })).toBeNull();
+  });
+
+  it("takes the shortest of several gates", async () => {
+    const worse = { ...at(0.1, 0.15), name: "Other", near: "" };
+    expect((await bestGate(out, "start", [worse, gate], street))!.gate).toBe(gate);
+  });
+});
+
+describe("otherWalk", () => {
+  it("goes round, and back through the gate", async () => {
+    const l = (await bestGate(out, "start", [gate], street))!;
+    const round = otherWalk(l)!;
+    expect(round).toMatchObject({ km: 0.543, minutes: 8, line: out.line });
+    expect(round.gate).toBeUndefined();
+    expect(goesRound(round)).toBe(false);
+    expect(otherWalk(round)).toEqual(l);
+    expect(otherWalk(out)).toBeNull();
+  });
+});
+
+describe("planWithGates", () => {
+  it("shortens the plan and leaves later", async () => {
+    const p = await planWithGates(plan(out, bus, walk(far, at(5.1, 0), 0.1, 2)), [gate], street);
+    expect(p).toMatchObject({ minutes: 36, walkMinutes: 10, leaveAt: 1_000_000 + 4 * 60_000 });
+    expect(p.legs[1]).toBe(bus);
+  });
+
+  it("does not leave later for a shorter walk at the end", async () => {
+    const p = await planWithGates(plan(bus, back), [gate], street);
+    expect(p).toMatchObject({ minutes: 36, leaveAt: 1_000_000 });
+  });
+
+  it("is the same plan with no gate that helps", async () => {
+    const p = plan(out, bus);
+    expect(await planWithGates(p, [], street)).toBe(p);
+  });
+});
+
+describe("withGate", () => {
+  it("replaces a gate at the same spot", () => {
+    const again = { ...gate, lat: gate.lat + 0.005 / KM, name: "Again" };
+    expect(withGate([gate], again)).toEqual([again]);
+    expect(withGate([gate], { ...gate, ...at(0.3, 0) })).toHaveLength(2);
+  });
+});
+
+describe("changeWalk", () => {
+  const trip = startTrip(plan(out, bus), "Far", 0, emptyCollection());
+  it("swaps the walk under way and starts its time afresh", async () => {
+    const l = (await bestGate(out, "start", [gate], street))!;
+    const t = tripStep(trip, { type: "changeWalk", leg: 0, walk: l, now: 300_000 }).trip!;
+    expect(t.plan.legs[0]).toBe(l);
+    expect(tripStep(t, { type: "tick", now: 360_000 }).trip!.leg).toBe(0);
+    expect(trip.plan.legs[0]).toBe(out);
+  });
+  it("does nothing once that walk is over", () => {
+    const riding = tripStep(trip, { type: "arrived", now: 1000 }).trip!;
+    expect(tripStep(riding, { type: "changeWalk", leg: 0, walk: out, now: 2000 }).trip!.plan).toBe(riding.plan);
+  });
+});

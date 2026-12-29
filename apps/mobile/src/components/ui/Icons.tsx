@@ -48,6 +48,25 @@ export function StopSignIcon({ size = 22, color }: Drawn) {
   );
 }
 
+/** A gate in a fence. */
+export function GateIcon({ size = 22, color }: Drawn) {
+  const u = size / 24;
+  const w = size > 16 ? Math.max(2, 2 * u) : 2.4 * u;
+  const bar = { position: 'absolute' as const, borderRadius: w / 2, backgroundColor: color };
+  const post = (x: number, top: number, end: number) => <View style={[bar, { left: x * u - w / 2, top: top * u, width: w, height: (end - top) * u }]} />;
+  const rail = (y: number) => <View style={[bar, { left: 4 * u, top: y * u - w / 2, width: 16 * u, height: w }]} />;
+  return (
+    <View style={{ width: size, height: size }}>
+      {post(4, 4, 22)}
+      {post(20, 4, 22)}
+      {post(9.3, 8, 17)}
+      {post(14.7, 8, 17)}
+      {rail(8)}
+      {rail(17)}
+    </View>
+  );
+}
+
 /** The front of a train, on its rails. */
 export function TrainIcon({ size = 22, color }: Drawn) {
   const u = size / 24;

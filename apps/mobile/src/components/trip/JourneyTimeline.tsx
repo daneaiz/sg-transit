@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { theme, type TripLeg } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import { legLabel, legStops, lineColor } from '../../lib/tripPlanner';
+import { GateIcon } from '../ui/Icons';
 import { LegPlate } from '../ui/Plate';
 import { Text } from '../ui/Text';
 
@@ -66,7 +67,10 @@ function Leg({ leg, address, children }: { leg: TripLeg; address?: string | null
       <View style={styles.detail}>
         {address ? <Text style={[styles.soft, { color: p.mute }]}>{address}</Text> : null}
         {walk ? (
-          <Text style={[styles.soft, { color: p.mute }]}>{legLabel(leg)}</Text>
+          <View style={styles.walk}>
+            {leg.gate ? <GateIcon size={17} color={p.mute} /> : null}
+            <Text style={[styles.soft, styles.walkText, { color: p.mute }]}>{legLabel(leg)}{leg.gate ? ', through your gate' : ''}</Text>
+          </View>
         ) : (
           <View accessible accessibilityLabel={`${legLabel(leg)}, ${legStops(leg)}, ${leg.minutes} min`} style={styles.ride}>
             <LegPlate leg={leg} />
@@ -95,6 +99,8 @@ const styles = StyleSheet.create({
   detail: { flex: 1, gap: 6, paddingTop: 1, paddingBottom: 20 },
   ride: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingTop: 2 },
   soft: { fontSize: 16 },
+  walk: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  walkText: { flexShrink: 1 },
   rideLine: { position: 'absolute', top: -REACH, bottom: -REACH, width: 4 },
   walkLine: { position: 'absolute', top: 0, bottom: 0, gap: 5, overflow: 'hidden' },
   step: { width: 4, height: 4, borderRadius: 2 },

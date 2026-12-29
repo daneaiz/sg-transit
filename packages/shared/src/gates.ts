@@ -1,0 +1,103 @@
+import { distanceKm, type Point } from "./geo";
+import type { Gate, TripLeg, TripPlan } from "./types";
+
+// Walks through a gate the rider saved. Maps take the paths of an estate for private and lead round it, even to the
+// gate itself. So the part inside is worked out here, and only the part along the streets is asked for.
+
+/** A gate helps only places this close to it: further off there may be a road or canal in between. */
+const NEAR_GATE_KM = 0.25;
+/** Paths inside an estate are this much longer than a straight line. A guess. */
+const WINDING = 1.3;
+/** The pace of the trip plans. */
+const WALK_KM_PER_MINUTE = 0.072;
+/** Closer than this, the gate is as good as at the stop. */
+const THERE_KM = 0.02;
+/** A walk that goes this much out of its way may have a gate the map does not know. */
+const DETOUR_KM = 0.12;
+/** Two gates closer than this are the same one. */
+const SAME_GATE_KM = 0.015;
+
+/** The end of a walk that lies in the estate: where the trip starts, or where it ends. */
+export type GateSide = "start" | "end";
+/** The way on foot along the streets. */
+export type StreetWalk = { km: number; line: [number, number][] };
+export type AskWalk = (from: Point, to: Point) => Promise<StreetWalk>;
+
+const ends = (leg: TripLeg, side: GateSide) => {
+  const [start, end] = [leg.stops[0], leg.stops[leg.stops.length - 1]];
+  return side === "start" ? { home: start, street: end } : { home: end, street: start };
+};
+
+/** Which end of the walk could be in an estate. null: a walk in the middle of a trip, or no walk. */
+export function gateSide(plan: TripPlan, index: number): GateSide | null {
+  if (plan.legs[index]?.mode !== "walk" || plan.legs.length < 2) return null;
+  return index === 0 ? "start" : index === plan.legs.length - 1 ? "end" : null;
+}
+
+/** Whether the walk loops round so far that asking about a gate makes sense. */
+export function goesRound(leg: TripLeg): boolean {
+  const [start, end] = [leg.stops[0], leg.stops[leg.stops.length - 1]];
+  return !leg.gate && !leg.other && leg.km - distanceKm(start, end) * WINDING >= DETOUR_KM;
+}
+
+/** The walk through the gate, given its part along the streets. null when it does not save a minute. */
+export function throughGate(leg: TripLeg, side: GateSide, gate: Gate, street: StreetWalk): TripLeg | null {
+  const { home } = ends(leg, side);
+  const km = distanceKm(home, gate) * WINDING + street.km;
+  const minutes = Math.max(1, Math.ceil(km / WALK_KM_PER_MINUTE));
+  if (minutes >= leg.minutes) return null;
+  const inside: [number, number][] = [[home.lat, home.lng], [gate.lat, gate.lng]];
+  const { other: _, ...round } = leg;
+  return {
+    ...round, minutes, km, gate, other: round,
+    line: side === "start" ? [...inside, ...street.line] : [...street.line, ...inside.reverse()],
+    stops: leg.stops.map((s, i) => ({ ...s, km: i === 0 ? 0 : km })),
+  };
+}
+
+/** The same walk the other way: round, or back through the gate. */
+export function otherWalk(leg: TripLeg): TripLeg | null {
+  if (!leg.other) return null;
+  const { other, ...now } = leg;
+  return { ...other, other: now };
+}
+
+/** The shortest way for the walk through any of the gates. null when none helps, or the streets could not be asked about. */
+export async function bestGate(leg: TripLeg, side: GateSide, gates: Gate[], ask: AskWalk): Promise<TripLeg | null> {
+  const { home, street } = ends(leg, side);
+  const found = await Promise.all(gates.map(async (gate) => {
+    const inside = distanceKm(home, gate);
+    const direct = distanceKm(gate, street);
+    // Not even in a straight line from there would it be shorter: no need to ask.
+    if (inside > NEAR_GATE_KM || inside * WINDING + direct >= leg.km) return null;
+    if (direct <= THERE_KM) return throughGate(leg, side, gate, { km: direct, line: [[street.lat, street.lng]] });
+    try {
+      return throughGate(leg, side, gate, side === "start" ? await ask(gate, street) : await ask(street, gate));
+    } catch {
+      return null;
+    }
+  }));
+  return found.reduce((best, l) => (l && (!best || l.km < best.km) ? l : best), null);
+}
+
+/** The plan with its first and last walk through a saved gate, where that is shorter. */
+export async function planWithGates(plan: TripPlan, gates: Gate[], ask: AskWalk): Promise<TripPlan> {
+  const legs = await Promise.all(plan.legs.map(async (leg, i) => {
+    const side = gateSide(plan, i);
+    return (side && (await bestGate(leg, side, gates, ask))) || leg;
+  }));
+  const saved = legs.map((l, i) => plan.legs[i].minutes - l.minutes);
+  const total = saved.reduce((a, b) => a + b, 0);
+  if (total === 0) return plan;
+  return {
+    ...plan, legs,
+    minutes: Math.max(1, plan.minutes - total),
+    walkMinutes: Math.max(0, plan.walkMinutes - total),
+    // A shorter walk to the same bus.
+    ...(plan.leaveAt === undefined ? {} : { leaveAt: plan.leaveAt + saved[0] * 60_000 }),
+  };
+}
+
+/** The gates with one more, in place of any at the same spot. */
+export const withGate = (gates: Gate[], gate: Gate): Gate[] =>
+  [gate, ...gates.filter((g) => distanceKm(g, gate) > SAME_GATE_KM)];

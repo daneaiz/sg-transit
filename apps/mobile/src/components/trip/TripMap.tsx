@@ -15,6 +15,7 @@ import { linesGeoJSON, pointsGeoJSON } from '../../lib/mapData';
 import { FACING_ICON } from '../../lib/mapIcons';
 import { MOVE_MS, SETTLE } from '../../lib/motion';
 import { fitCamera, guessNote, tripBounds, tripLinesGeoJSON, tripStopsGeoJSON, type MapLabel } from '../../lib/rideView';
+import { GateMark } from '../GateMark';
 import { Stations } from '../quest/Network';
 import { Reveal } from '../ui/Appear';
 import { Icon, RouteIcon } from '../ui/Icons';
@@ -172,6 +173,9 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
             style={look.tripStop}
           />
         </GeoJSONSource>
+        {plan.legs.map((l, i) => (l.gate ? (
+          <Marker key={`gate-${i}`} id={`gate-${i}`} lngLat={[l.gate.lng, l.gate.lat]} anchor="center"><GateMark /></Marker>
+        ) : null))}
         {labels.map((l) => (
           <Marker key={l.key} id={`label-${l.key}`} lngLat={[l.at.lng, l.at.lat]} anchor="bottom" offset={[0, -8]}>
             {/* From far out only the trip's end is named: the others would pile up. */}

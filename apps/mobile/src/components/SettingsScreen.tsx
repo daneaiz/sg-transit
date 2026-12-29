@@ -1,9 +1,12 @@
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { savedGates } from '../hooks/useGates';
 import { usePalette } from '../hooks/usePalette';
 import { questStore, useQuest } from '../hooks/useQuest';
+import { useSavedList } from '../hooks/useSaved';
 import { changeSettings, useMode, useSettings } from '../hooks/useSettings';
 import { useTripLocation } from '../hooks/useTripLocation';
 import { toEdges } from '../lib/edges';
@@ -35,6 +38,7 @@ export function SettingsScreen() {
   const [open, setOpen] = useState<'credits' | 'erase' | 'location' | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const { collection } = useQuest();
+  const gates = useSavedList(savedGates).items.length;
 
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
@@ -64,6 +68,7 @@ export function SettingsScreen() {
           {state === 'granted' || state === 'imprecise' ? (
             <Row name="Location check" value="How sure is it?" onPress={() => setOpen('location')} />
           ) : null}
+          <Row name="Saved gates" value={gates > 0 ? String(gates) : 'None yet'} onPress={() => router.push('/gates')} />
           <Row name="Map and bus data" value="Credits" onPress={() => setOpen('credits')} />
           {collection.badges.length > 0 ? (
             <Row

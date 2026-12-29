@@ -26,8 +26,8 @@ const AGAIN = 0.6;
  * `low`: at the bottom of its parent instead, rising from there, or from the keyboard; `inset` is what to stay clear
  * of. It is then navy, as yellow is for XP.
  */
-export function Toast({ toast, low, inset = 0, onGone }: {
-  toast: ToastMessage | null; low?: boolean; inset?: number; /** Must not change between renders. */ onGone(): void;
+export function Toast({ toast, low, navy = low, inset = 0, onGone }: {
+  toast: ToastMessage | null; low?: boolean; /** Not about XP. */ navy?: boolean; inset?: number; /** Must not change between renders. */ onGone(): void;
 }) {
   const p = usePalette();
   const still = useReducedMotion();
@@ -62,14 +62,14 @@ export function Toast({ toast, low, inset = 0, onGone }: {
   const opacity = down.interpolate({ inputRange: [0, AGAIN], outputRange: [0, 1], extrapolate: 'clamp' });
   const translateY = down.interpolate({ inputRange: [0, 1], outputRange: [still ? 0 : low ? DROP : -DROP, 0] });
   const keyboard = low ? Keyboard.metrics?.()?.height ?? 0 : 0;
-  const ink = low ? p.onButton : theme.onAccent;
+  const ink = navy ? p.onButton : theme.onAccent;
   return (
     <View
       pointerEvents={undo ? 'box-none' : 'none'}
       style={[styles.wrap, low ? { bottom: Math.max(inset, keyboard) } : styles.high]}
       accessibilityLiveRegion="polite"
     >
-      <Animated.View style={[styles.toast, { backgroundColor: low ? p.button : theme.accent, opacity, transform: [{ translateY }] }]}>
+      <Animated.View style={[styles.toast, { backgroundColor: navy ? p.button : theme.accent, opacity, transform: [{ translateY }] }]}>
         <Text style={[styles.text, { color: ink }]}>{text}</Text>
         {undo ? (
           <Press

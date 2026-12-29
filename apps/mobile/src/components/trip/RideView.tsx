@@ -1,18 +1,21 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  boardingStep, directionStep, etaLabel, isRide, lineColor, mergeServices, otherWay, pointAtKm, stopServices,
+  boardingStep, directionStep, etaLabel, gateSide, goesRound, isRide, lineColor, mergeServices, otherWalk, otherWay, pointAtKm, stopServices,
   type ActiveTrip, type BoardingState, type DirectionState, type Fix, type TripLeg,
 } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useAppActive } from '../../hooks/useAppActive';
+import { onGateNews } from '../../hooks/useGates';
 import { useNotice } from '../../hooks/useNotice';
 import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
 import { questStore, useQuest } from '../../hooks/useQuest';
 import { useSampleLocation } from '../../hooks/useSampleLocation';
+import { useToast } from '../../hooks/useToast';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
@@ -28,7 +31,7 @@ import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Fold } from '../ui/Fold';
 import { FootFade } from '../ui/FootFade';
-import { Icon, StopSignIcon } from '../ui/Icons';
+import { GateIcon, Icon, StopSignIcon } from '../ui/Icons';
 import { LoadingDots } from '../ui/Loading';
 import { LegPlate } from '../ui/Plate';
 import { Press } from '../ui/Press';
@@ -104,6 +107,9 @@ export function RideView() {
   const sampleLocation = useSampleLocation(sample, trip, clockNow, since.at);
   const location = sample ? sampleLocation : realLocation;
   const { fix, state } = location;
+
+  const gateNews = useToast();
+  useEffect(() => onGateNews(gateNews.say), [gateNews.say]);
 
   const onBusesClosed = useCallback(() => setBuses('closed'), []);
 
@@ -190,6 +196,18 @@ export function RideView() {
     if (urgent && buses === 'open') setBuses('closing');
   }
 
+  // Only the end of the trip that is not a stop can be in an estate.
+  const side = leg.mode === 'walk' && !sample && TripMap ? gateSide(trip.plan, trip.leg) : null;
+  const askGate = side !== null && goesRound(leg);
+  const swapped = side && otherWalk(leg);
+  const swapWalk = () => {
+    if (swapped) void dispatch({ type: 'changeWalk', leg: trip.leg, walk: swapped, now: clockNow() });
+  };
+  const addGate = () => {
+    const [a, b] = [leg.stops[0], leg.stops[leg.stops.length - 1]];
+    router.push({ pathname: '/add-gate', params: { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 } });
+  };
+
   const goOtherWay = async () => {
     if (!other) return;
     await dispatch({ type: 'changeRide', plan: other });
@@ -261,6 +279,7 @@ export function RideView() {
       {/* Below the header, over the top of the map. */}
       <View style={styles.toastLayer} pointerEvents="none">
         <Toast toast={lastToast} onGone={clearToast} />
+        <Toast navy toast={gateNews.toast} onGone={gateNews.clear} />
       </View>
       {TripMap ? (
         <View style={styles.stage} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
@@ -298,6 +317,19 @@ export function RideView() {
       <View style={[styles.actions, { paddingBottom: insets.bottom + 10 }]}>
         {sample ? null : <LocationBanner state={boardGate.noFixes ? 'denied' : state} onAllow={location.request} />}
         <Fold>{notice ? <TripNotice {...notice} onPress={() => void goOtherWay()} /> : null}</Fold>
+        <Fold already={askGate}>{askGate ? (
+          <Press sinks onPress={addGate} accessibilityRole="button" style={[styles.gate, { backgroundColor: p.panel }]}>
+            <GateIcon size={24} color={p.ink} />
+            <View style={styles.gateWords}>
+              <Text style={[styles.gateAsk, { color: p.ink }]}>Know a shorter way {side === 'end' ? 'in' : 'out'}?</Text>
+              <Text style={[styles.gateWhy, { color: p.mute }]}>Show us the gate, skip the detour.</Text>
+            </View>
+            <Icon name="chevron-right" size={18} color={p.ink} />
+          </Press>
+        ) : null}</Fold>
+        <Fold already={!!swapped}>{swapped ? (
+          <Button plain label={leg.gate ? 'Gate closed? Walk the long way' : 'Gate open after all? Use it'} onPress={swapWalk} />
+        ) : null}</Fold>
         {/* The banner says so too, unless the trip started without location and has it now. */}
         {trip.noPoints && state === 'granted' && !boardGate.noFixes
           ? <Text style={[styles.hint, styles.noPoints, { color: p.mute }]}>Location was off, so this trip earns no XP.</Text>
@@ -428,6 +460,10 @@ const styles = StyleSheet.create({
   journeyInDrawer: { paddingHorizontal: 20, paddingTop: 6 },
   journey: { paddingHorizontal: 20, paddingVertical: 14 },
   actions: { paddingHorizontal: 20, paddingTop: 10 },
+  gate: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 13 },
+  gateWords: { flex: 1, gap: 1 },
+  gateAsk: { fontSize: 17, fontWeight: '600' },
+  gateWhy: { fontSize: 15 },
   hint: { marginTop: 8, textAlign: 'center', fontSize: 15 },
   lock: { fontSize: 14 },
   noPoints: { marginTop: 0, marginBottom: 10 },

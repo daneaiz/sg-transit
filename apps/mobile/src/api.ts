@@ -4,6 +4,7 @@ import type {
   NoticesResponse,
   PlaceResult,
   Point,
+  StreetWalk,
   TripPlansResponse,
 } from '@transport/shared';
 
@@ -46,4 +47,5 @@ export const api = {
     (await get<{ results: PlaceResult[] }>(`/api/onemap/search?q=${encodeURIComponent(q)}`)).results,
   tripPlans: (from: Point, to: Point) =>
     get<TripPlansResponse>(`/api/onemap/trip?from=${place(from)}&to=${place(to)}`, TRIP_TIMEOUT_MS),
+  walk: (from: Point, to: Point) => get<StreetWalk>(`/api/onemap/walk?from=${place(from)}&to=${place(to)}`),
 };

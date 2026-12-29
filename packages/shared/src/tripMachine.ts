@@ -31,7 +31,9 @@ export type TripEvent =
   /** The rider says the walk under way is over: at the next stop, or at the end of the trip. */
   | { type: "arrived"; now: number }
   /** The rider is on the bus going the other way: a ride with no destination follows that one instead. */
-  | { type: "changeRide"; plan: TripPlan };
+  | { type: "changeRide"; plan: TripPlan }
+  /** The walk under way goes another way between the same two places, as through a gate. leg: which one it is. */
+  | { type: "changeWalk"; leg: number; walk: TripLeg; now: number };
 export type TripEffect = { type: "leg"; award: LegAward } | { type: "close"; entry: TripLogEntry; finishBonus: boolean }
   | { type: "toast"; text: string };
 
@@ -113,6 +115,7 @@ class Step {
       }
       case "endHere": return this.endEarly();
       case "changeRide": return this.changeRide(e.plan);
+      case "changeWalk": return this.changeWalk(e.leg, e.walk, e.now);
       case "arrived": return this.walking ? this.endLeg(e.now) : this.t;
       case "endWalk": {
         const next = this.t.plan.legs[this.t.leg + 1];
@@ -139,6 +142,14 @@ class Step {
     Object.assign(this.state, { reached: 0, km: 0, confirmed: false });
     // Look as far along the new line as the bus may have gone since boarding.
     delete this.t.lastFixAt;
+    return this.t;
+  }
+
+  /** Its time starts afresh, so a shorter walk is not over at once. */
+  private changeWalk(index: number, walk: TripLeg, now: number): ActiveTrip {
+    if (index !== this.t.leg || !this.walking || walk.mode !== "walk") return this.t;
+    this.t.plan = { ...this.t.plan, legs: this.t.plan.legs.map((l, i) => (i === index ? walk : l)) };
+    Object.assign(this.state, { startedAt: now, km: 0 });
     return this.t;
   }
 

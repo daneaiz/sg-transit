@@ -39,7 +39,7 @@ export const restored = <T>(list: T[], item: T, index: number, key: (x: T) => st
   (list.some((x) => key(x) === key(item)) ? list : [...list.slice(0, index), item, ...list.slice(index)]);
 
 export const newTrip = (from: PlaceResult | null, to: PlaceResult, leaveAt: number | null, plan: TripPlan): SavedTrip =>
-  ({ from, to, leaveAt, plan: { ...plan, legs: plan.legs.map((l) => ({ ...l, line: [] })) } });
+  ({ from, to, leaveAt, plan: { ...plan, legs: plan.legs.map(({ other: _, ...l }) => ({ ...l, line: [] })) } });
 
 /** The trips with a day to come, soonest first, and the rest. One whose day has passed can be taken any day. */
 export function byDay(trips: SavedTrip[], now: number): { coming: SavedTrip[]; anyDay: SavedTrip[] } {

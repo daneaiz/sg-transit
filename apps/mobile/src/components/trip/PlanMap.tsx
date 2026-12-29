@@ -1,4 +1,4 @@
-import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
+import { Camera, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { TripPlan } from '@transport/shared';
@@ -6,6 +6,7 @@ import { useMapLoaded } from '../../hooks/useMapLoaded';
 import { useMapLook } from '../../hooks/useMapLook';
 import { pointsGeoJSON } from '../../lib/mapData';
 import { fitCamera, tripBounds, tripEnds, tripLinesGeoJSON, tripStopsGeoJSON } from '../../lib/rideView';
+import { GateMark } from '../GateMark';
 import { Streets } from '../quest/Network';
 import { MapCredit } from '../ui/MapCredit';
 import { MapVeil } from '../ui/MapVeil';
@@ -52,6 +53,9 @@ export default function PlanMap({ plan, width, height, top }: PlanMapProps) {
         <GeoJSONSource id="plan-end" data={end}>
           <Layer id="plan-end-dot" type="circle" style={look.me} />
         </GeoJSONSource>
+        {plan.legs.map((l, i) => (l.gate ? (
+          <Marker key={i} id={`plan-gate-${i}`} lngLat={[l.gate.lng, l.gate.lat]} anchor="center"><GateMark /></Marker>
+        ) : null))}
       </Map>
       <MapVeil ready={ready} colors={colors} top={top} />
       <MapCredit />

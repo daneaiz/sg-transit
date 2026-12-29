@@ -9,6 +9,7 @@ export * from "./quest";
 export * from "./ride";
 export * from "./alongBuses";
 export * from "./roads";
+export * from "./gates";
 export * from "./tripProgress";
 export * from "./direction";
 export * from "./tripMachine";
