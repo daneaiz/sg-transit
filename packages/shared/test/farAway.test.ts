@@ -17,15 +17,15 @@ const every2s = (at: { lat: number; lng: number }, seconds: number, from = 0, mo
 
 describe("farStep", () => {
   it("says how far away the rider is once a run of fixes agrees", () => {
-    expect(feed(every2s(off(20), 8)).km).toBeUndefined();
-    expect(feed(every2s(off(20), 10)).km).toBeGreaterThan(5);
+    expect(feed([fix(off(20), 0), fix(off(20), 1)]).km).toBeUndefined();
+    expect(feed(every2s(off(20), 2)).km).toBeGreaterThan(5);
   });
   it("is quiet anywhere along the trip, before, at and past the rider's place on it", () => {
     const leg = plan.legs[0];
     for (const share of [0, 0.5, 1]) expect(feed(every2s(pointAtKm(leg, leg.km * share), 20))).toEqual({});
   });
   it("ignores a stray fix, rough fixes, and two far apart in time", () => {
-    expect(feed([fix(off(20), 0), fix(start, 2), ...every2s(off(20), 8, 4)]).km).toBeUndefined();
+    expect(feed([fix(off(20), 0), fix(start, 1), fix(off(20), 2), fix(off(20), 3)]).km).toBeUndefined();
     expect(feed(every2s(off(20), 20, 0, { accuracy: 200 }))).toEqual({});
     expect(feed([fix(off(20), 0), fix(off(20), 600)]).km).toBeUndefined();
   });

@@ -18,7 +18,7 @@ const FAR_KM = { walk: 0.5, bus: 1, mrt: 2 };
 /** Back within this share of it is back, so that the edge does not flicker. */
 const BACK = 0.8;
 /** One stray fix proves nothing. */
-const HOLD_MS = 10_000;
+const HOLD_MS = 2000;
 /** Fixes further apart than this, as when the phone was locked, are not one run. */
 const GAP_MS = 30_000;
 
