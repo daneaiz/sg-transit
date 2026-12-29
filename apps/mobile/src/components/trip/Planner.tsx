@@ -14,6 +14,7 @@ import { recentPlaces } from '../../hooks/useRecentPlaces';
 import { useRough } from '../../hooks/useRough';
 import { savedPlaces, savedText, togglePlace, useSavedList } from '../../hooks/useSaved';
 import { useToast } from '../../hooks/useToast';
+import { knock } from '../../lib/haptics';
 import { leaveText } from '../../lib/leaveTime';
 import { isRough } from '../../lib/locationCheck';
 import { picker, QUEST_LINERS } from '../../lib/liners';
@@ -118,14 +119,17 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
   const found = useAddress(device, rough !== 'sure');
   const address = rough === 'sure' ? found : rough === 'rough' && found ? `Somewhere near ${found}` : null;
 
-  // Heard as the rider's address first comes up in the box: only then, not each time it changes on the way.
+  // Heard and felt as the rider's address first comes up in the box: only then, not each time it changes on the way.
   const located = address !== null && state !== 'imprecise';
   const inView = !start && !changingStart && !chosen && !mapOpen;
   const announced = useRef(false);
   useEffect(() => {
     if (!located || announced.current) return;
     announced.current = true;
-    if (inView) play('pin');
+    if (inView) {
+      knock();
+      play('pin');
+    }
   }, [located, inView]);
 
   // The keyboard would cover the stops to pick from, so it waits for a position that is good enough.
