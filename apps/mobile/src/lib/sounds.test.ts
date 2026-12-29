@@ -30,7 +30,7 @@ it('is silent until told what the rider chose, then plays only the groups that a
 it('loads a group once, and goes quiet when it is turned off again', async () => {
   allowSounds({ rewards: true, ride: true, taps: true }, usual);
   allowSounds({ rewards: true, ride: true, taps: true }, usual);
-  expect(made).toHaveBeenCalledTimes(13);
+  expect(made).toHaveBeenCalledTimes(14);
   const before = plays();
   allowSounds({ rewards: true, ride: true, taps: false }, usual);
   play('tap');
@@ -42,7 +42,7 @@ it('sets each group as loud as the rider chose, at once', () => {
   const on = { rewards: true, ride: true, taps: true };
   const count = (volume: number) => made.mock.results.filter((r) => r.value.volume === volume).length;
   allowSounds(on, { rewards: 2, ride: 2, taps: 1 });
-  expect([count(0.3), count(0.15)]).toEqual([9, 4]);
+  expect([count(0.3), count(0.15)]).toEqual([10, 4]);
   allowSounds(on, { rewards: 2, ride: 5, taps: 1 });
-  expect([count(0.3), count(1), count(0.15)]).toEqual([5, 4, 4]);
+  expect([count(0.3), count(1), count(0.15)]).toEqual([6, 4, 4]);
 });

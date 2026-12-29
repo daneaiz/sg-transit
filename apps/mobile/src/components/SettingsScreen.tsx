@@ -14,7 +14,7 @@ import { goBack } from '../lib/goBack';
 import { tick } from '../lib/haptics';
 import { soundsSummary } from '../lib/loudness';
 import { openSettings } from '../lib/openSettings';
-import { replayPack } from '../lib/replayPack';
+import { replayPack, replayWelcome } from '../lib/replay';
 import { losses } from '../lib/settingsView';
 import { LocationCheck } from './LocationCheck';
 import { LookPicker } from './LookPicker';
@@ -77,6 +77,15 @@ export function SettingsScreen() {
               }}
             />
           ) : null}
+          <Row
+            name="Show the welcome again"
+            value="Meet Nyala"
+            onPress={() => {
+              // On Home already as this screen leaves.
+              replayWelcome();
+              goBack();
+            }}
+          />
         </View>
         <StartOver onAsk={() => setOpen('erase')} />
 

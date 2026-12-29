@@ -11,6 +11,7 @@ const SOUNDS = {
     xp: require('../../assets/sounds/xp.wav'),
     level: require('../../assets/sounds/level.wav'),
     quest: require('../../assets/sounds/quest.wav'),
+    stops: require('../../assets/sounds/stops.wav'),
   },
   ride: {
     ready: require('../../assets/sounds/ready.wav'),
@@ -71,4 +72,13 @@ export function play(sound: Sound): void {
   if (!player || !canPlay(sound) || AppState.currentState === 'background') return;
   // Exactly the start: left to itself the player may settle for a place nearby.
   void player.seekTo(0, 0, 0).then(() => player.play()).catch(() => {});
+}
+
+/** Cuts a sound short, for one that goes on while what it is about may be left. */
+export function hush(sound: Sound): void {
+  try {
+    players.get(sound)?.pause();
+  } catch {
+    // Not playing.
+  }
 }

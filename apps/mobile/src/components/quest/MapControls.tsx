@@ -26,10 +26,12 @@ type Props = {
   onLocate(): Promise<Point | null>;
   onNear(at: Point): void;
   onIsland(): void;
+  /** How far in the map's credit starts, when something is in its place. */
+  creditLeft?: number;
 };
 
 /** The map's buttons. With location off, "Near me" is greyed, and a bar below says how to turn it on. */
-export function MapControls({ camera, north, me, location, onLocate, onNear, onIsland }: Props) {
+export function MapControls({ camera, north, me, location, onLocate, onNear, onIsland, creditLeft }: Props) {
   const p = usePalette();
   const [finding, setFinding] = useState(false);
   const [lost, setLost] = useState(false);
@@ -72,7 +74,7 @@ export function MapControls({ camera, north, me, location, onLocate, onNear, onI
     <>
       {/* Moves up to make way for the bar. */}
       <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { transform: [{ translateY }] }]}>
-      <MapCredit bottom={SHEET + 6} />
+      <MapCredit bottom={SHEET + 6} left={creditLeft} />
       <View pointerEvents="box-none" style={styles.controls}>
         <NorthButton ref={north} camera={camera} style={styles.north} />
         <MapButtons palette={p}>
@@ -104,9 +106,9 @@ export function MapControls({ camera, north, me, location, onLocate, onNear, onI
 }
 
 /** How far the sheet below, with its rounded top, covers the map. */
-const SHEET = 16;
+export const SHEET = 16;
 /** What shows of the bar above the sheet. */
-const BAR = 48;
+export const BAR = 48;
 
 const l = theme.light;
 const styles = StyleSheet.create({

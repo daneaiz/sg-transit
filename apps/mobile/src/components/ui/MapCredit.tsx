@@ -14,7 +14,7 @@ const READ_MS = 5000;
  * Whose map it is: OpenStreetMap asks for this on every map that uses it. Slides to a new `bottom`, clear of what covers the map
  * there, and fades out once it has been on screen long enough to read.
  */
-export function MapCredit({ bottom = 8 }: { bottom?: number }) {
+export function MapCredit({ bottom = 8, left = 12 }: { bottom?: number; left?: number }) {
   const p = usePalette();
   const still = useReducedMotion();
   const [up] = useState(() => new Animated.Value(-bottom));
@@ -40,7 +40,7 @@ export function MapCredit({ bottom = 8 }: { bottom?: number }) {
   }, [up, bottom, still]);
   if (gone) return null;
   return (
-    <Animated.View pointerEvents="none" style={[styles.place, { opacity: seen, transform: [{ translateY: up }] }]}>
+    <Animated.View pointerEvents="none" style={[styles.place, { left, opacity: seen, transform: [{ translateY: up }] }]}>
       <Text style={[styles.credit, { color: p.mute, backgroundColor: `${p.bg}cc` }]} accessibilityLabel={`Map data ${OSM_ATTRIBUTION}`}>
         {OSM_ATTRIBUTION}
       </Text>
@@ -49,7 +49,7 @@ export function MapCredit({ bottom = 8 }: { bottom?: number }) {
 }
 
 const styles = StyleSheet.create({
-  place: { position: 'absolute', left: 12, bottom: 0 },
+  place: { position: 'absolute', bottom: 0 },
   credit: {
     paddingHorizontal: 5, paddingVertical: 1, borderRadius: 3, overflow: 'hidden', fontSize: 11,
   },

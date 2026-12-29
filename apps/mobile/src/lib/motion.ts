@@ -20,11 +20,11 @@ export const SETTLE = Easing.bezier(0.2, 0.8, 0.2, 1);
  */
 export type Move = 'push' | 'pop' | 'rise' | 'sink' | 'fade';
 
-export type HomeStage = 'loading' | 'home' | 'planner' | 'ride' | 'result' | 'pack';
+export type HomeStage = 'loading' | 'home' | 'planner' | 'ride' | 'result' | 'pack' | 'welcome';
 
 export function homeMove(from: HomeStage, to: HomeStage): Move {
-  // The pack comes and goes on its own, and its sticker carries over to the others.
-  if (from === 'loading' || from === 'pack') return 'fade';
+  // The pack comes and goes on its own, and its sticker carries over to the others. The welcome fades from its dark ground.
+  if (from === 'loading' || from === 'pack' || from === 'welcome') return 'fade';
   if (to === 'home') return 'sink';
   if (to === 'planner' || to === 'ride') return 'rise';
   return 'fade';

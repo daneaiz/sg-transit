@@ -29,8 +29,10 @@ import { LoadingDots } from '../ui/Loading';
 import { Press } from '../ui/Press';
 import { LevelBar } from '../ui/Progress';
 import { Text } from '../ui/Text';
+import { HomeTip, TIP_LEFT } from '../welcome/HomeTip';
 import { LevelNews } from './LevelNews';
 import { Liner } from './Liner';
+import { BAR, SHEET } from './MapControls';
 import { SideQuests } from './SideQuests';
 import type { QuestMapProps } from './QuestMap';
 
@@ -50,10 +52,14 @@ type Props = {
   onNewLevel(): void;
   /** It has been read. */
   onNewLevelGone(): void;
+  /** They have just come from the welcome story. */
+  fresh: boolean;
+  /** Its last word, on where to begin, was tapped away. */
+  onSettled(): void;
 };
 
 /** The game board: Singapore lit up by the stops collected, what to aim for, and where to start. */
-export function QuestHome({ collection: c, onPlan, onProfile, newLevel, onNewLevel, onNewLevelGone }: Props) {
+export function QuestHome({ collection: c, onPlan, onProfile, newLevel, onNewLevel, onNewLevelGone, fresh, onSettled }: Props) {
   const p = usePalette();
   const { colors } = useMapLook();
   const insets = useSafeAreaInsets();
@@ -75,6 +81,7 @@ export function QuestHome({ collection: c, onPlan, onProfile, newLevel, onNewLev
     count: quests.length, looking: searching, located: !!device, unavailable,
   });
   const lastPlace = useLastPlace();
+  const off = state === 'ask' || state === 'denied';
   const [drawer, setDrawer] = useState(false);
   const closeDrawer = useCallback(() => setDrawer(false), []);
 
@@ -90,6 +97,7 @@ export function QuestHome({ collection: c, onPlan, onProfile, newLevel, onNewLev
             top={statsHeight}
             location={state}
             onLocate={() => request().then(() => locate())}
+            creditLeft={fresh ? TIP_LEFT : undefined}
           />
         ) : null}
         <View
@@ -128,6 +136,7 @@ export function QuestHome({ collection: c, onPlan, onProfile, newLevel, onNewLev
             <LevelNews level={newLevel} points={c.points} onPress={onNewLevel} onGone={onNewLevelGone} />
           </View>
         ) : null}
+        <HomeTip shown={fresh && state !== 'unknown'} off={off} bottom={SHEET + (off ? BAR : 0) - 3} onClose={onSettled} />
       </View>
 
       <View style={[styles.sheet, { backgroundColor: p.bg }]}>

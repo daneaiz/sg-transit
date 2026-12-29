@@ -26,6 +26,8 @@ export type QuestMapProps = {
   location: LocationState;
   /** Looks for the phone, asking for permission if need be. */
   onLocate(): Promise<Point | null>;
+  /** How far in the map's credit starts, when something is in its place. */
+  creditLeft?: number;
 };
 
 /** About a kilometre and a half across: the streets and stops within a walk. */
@@ -44,7 +46,7 @@ export default function QuestMap(props: QuestMapProps) {
   return <Board key={map.mode} {...props} map={map} />;
 }
 
-function Board({ lit, stations, me, lastPlace, top, location, onLocate, map }: QuestMapProps & { map: ReturnType<typeof useMapLook> }) {
+function Board({ lit, stations, me, lastPlace, top, location, onLocate, creditLeft, map }: QuestMapProps & { map: ReturnType<typeof useMapLook> }) {
   const { look, colors } = map;
   const camera = useRef<CameraRef>(null);
   const north = useRef<NorthRef>(null);
@@ -127,7 +129,7 @@ function Board({ lit, stations, me, lastPlace, top, location, onLocate, map }: Q
         </Map>
       ) : null}
       <MapVeil ready={ready} colors={colors} top={top} />
-      <MapControls camera={camera} north={north} me={me} location={location} onLocate={onLocate} onNear={nearMe} onIsland={wholeIsland} />
+      <MapControls camera={camera} north={north} me={me} location={location} onLocate={onLocate} onNear={nearMe} onIsland={wholeIsland} creditLeft={creditLeft} />
     </View>
   );
 }

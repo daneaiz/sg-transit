@@ -16,6 +16,8 @@ export const SOUNDS = {
   sticker: [bell(79, 0, 0.7, 0.6), bell(86, 0.05, 0.7, 0.35)],
   xp: [...run(CLIMB, COUNT_S / 13, 0.09, 0.35), bell(91, COUNT_S, 1.1, 0.6), bell(84, COUNT_S, 1.1, 0.5)],
   level: [...run([67, 72, 76, 79], 0.15, 0.8, 0.5), bell(84, 0.62, 1.8, 0.6), bell(79, 0.62, 1.8, 0.4), bell(76, 0.62, 1.8, 0.35)],
+  // One for each stop lit in the welcome story: STOP_MS in apps/mobile/src/lib/welcome.ts.
+  stops: run([72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96, 98], 0.43, 0.5, 0.4, 1.1),
   quest: run([76, 79, 84], 0.11, 0.6, 0.5, 1.1),
   // Ride
   ready: run([72, 79], 0.16, 0.7, 0.5, 1),

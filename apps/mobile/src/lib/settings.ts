@@ -12,12 +12,15 @@ export type Settings = {
   loudness: Record<SoundGroup, Loudness>;
   /** Keys of the goals taken off Home. Each comes back only as a different one. */
   hiddenGoals: string[];
+  /** The welcome story has been seen, or was never needed. */
+  welcomed: boolean;
 };
 
 const KEY = 'settings.v1';
 const LOOKS: Look[] = ['phone', 'light', 'dark'];
 const FIRST: Settings = {
   look: 'phone', vibration: true, sounds: { rewards: true, ride: true, taps: true }, loudness: readLoudness(null), hiddenGoals: [],
+  welcomed: false,
 };
 
 const flag = (saved: unknown, first: boolean) => (typeof saved === 'boolean' ? saved : first);
@@ -36,6 +39,7 @@ function read(raw: string | null): Settings {
       },
       loudness: readLoudness(saved?.loudness),
       hiddenGoals: Array.isArray(saved?.hiddenGoals) ? saved.hiddenGoals.map(String) : FIRST.hiddenGoals,
+      welcomed: flag(saved?.welcomed, FIRST.welcomed),
     };
   } catch {
     return FIRST;

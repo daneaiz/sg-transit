@@ -13,15 +13,17 @@ import { Planner } from './trip/Planner';
 import { RideView } from './trip/RideView';
 import { TripResult } from './trip/TripResult';
 import { Stage } from './ui/Stage';
+import { Welcome } from './welcome/Welcome';
 import { usePalette } from '../hooks/usePalette';
 import type { TripResultData } from '../hooks/questStore';
 import { useQuest } from '../hooks/useQuest';
-import { useMode } from '../hooks/useSettings';
+import { changeSettings, useMode, useSettings } from '../hooks/useSettings';
 import { earnedBadges, heldSticker, type EarnedSticker } from '../lib/badges';
 import { homeMove, type HomeStage } from '../lib/motion';
 import { onPlanTo } from '../lib/planTo';
-import { onReplayPack } from '../lib/replayPack';
+import { onReplayPack, onReplayWelcome } from '../lib/replay';
 import { swapStopsView } from '../lib/stopsView';
+import { needsWelcome } from '../lib/welcome';
 
 /** How long to wait for the saved trip before showing the quest anyway. */
 const LOAD_WAIT_MS = 2000;
@@ -48,6 +50,18 @@ export function HomeScreen() {
   const [packed, setPacked] = useState(false);
   const [replay, setReplay] = useState(false);
   const insets = useSafeAreaInsets();
+  const { welcomed } = useSettings();
+  // Whether the welcome is showing. Settled once, when the saved trips are in: erasing them later does not bring it back.
+  const [telling, setTelling] = useState<boolean | null>(null);
+  if (telling === null && (ready || waited)) setTelling(ready && !trip && !lastResult && needsWelcome(welcomed, collection));
+  // It was just over, so Home says where to begin.
+  const [fresh, setFresh] = useState(false);
+
+  // Those who played before there was a welcome do not need it.
+  const played = ready && !welcomed && !needsWelcome(false, collection);
+  useEffect(() => {
+    if (played) changeSettings({ welcomed: true });
+  }, [played]);
 
   // Don't flash the quest while a saved trip may still be loading, but never wait forever.
   useEffect(() => {
@@ -70,6 +84,7 @@ export function HomeScreen() {
     setGoing(to);
     setPlans((n) => n + 1);
     setAhead(later);
+    setFresh(false);
     setTripAdded(false);
     setPlanning(true);
   };
@@ -114,6 +129,14 @@ export function HomeScreen() {
     setTab('badges');
   }), [collection]);
 
+  // And tell the welcome again.
+  useEffect(() => onReplayWelcome(() => {
+    setPlanning(false);
+    setStickers([]);
+    setTab('quest');
+    setTelling(true);
+  }), []);
+
   const closeResult = (closed: TripResultData) => {
     const got = earnedBadges(closed.newBadges);
     setNewLevel(closed.level?.to ?? null);
@@ -127,10 +150,10 @@ export function HomeScreen() {
   };
 
   // A trip, from planning to its result, has the screen to itself.
-  const stage: HomeStage = !ready && !waited ? 'loading' : lastResult ? 'result' : packed ? 'pack' : trip ? 'ride' : planning ? 'planner' : 'home';
+  const stage: HomeStage = !ready && !waited ? 'loading' : lastResult ? 'result' : packed ? 'pack' : trip ? 'ride' : telling ? 'welcome' : planning ? 'planner' : 'home';
 
-  // The pack is dark whichever look is chosen. The screen's own setting is the one an iPhone goes by.
-  const clock = mode === 'dark' || stage === 'pack' ? 'light' : 'dark';
+  // The pack and the welcome are dark whichever look is chosen. The screen's own setting is the one an iPhone goes by.
+  const clock = mode === 'dark' || stage === 'pack' || stage === 'welcome' ? 'light' : 'dark';
   useEffect(() => navigation.setOptions({ statusBarStyle: clock }), [navigation, clock]);
 
   const panel = (shown: Tab) => {
@@ -144,6 +167,8 @@ export function HomeScreen() {
           // Its place is at the top of Me.
           onNewLevel={() => choose('me')}
           onNewLevelGone={() => setNewLevel(null)}
+          fresh={fresh}
+          onSettled={() => setFresh(false)}
         />
       );
     }
@@ -178,6 +203,16 @@ export function HomeScreen() {
         ) : null;
       case 'pack':
         return <StickerPack stickers={stickers} replay={replay} onDone={() => setPacked(false)} />;
+      case 'welcome':
+        return (
+          <Welcome
+            onDone={() => {
+              changeSettings({ welcomed: true });
+              setFresh(true);
+              setTelling(false);
+            }}
+          />
+        );
       case 'ride':
         return <RideView />;
       case 'planner':
