@@ -307,10 +307,11 @@ function Rider({ at, jumpKm, guess, guessed, flat, onFacing, ref }: {
   useImperativeHandle(ref, () => ({
     see: (now) => setLie((was) => (was.bearing === now.bearing && was.pitch === now.pitch ? was : now)),
   }), []);
-  const { facing, known: faces } = useFacing(!guess);
+  const { facing, known: faces, sure } = useFacing(!guess);
+  // The map turns along even when the compass is unsure. The arrow is only for when it is not.
   useEffect(() => onFacing(faces ? facing : null), [onFacing, faces, facing]);
   const turn = onScreen(useChase(facing, 0.5, !faces), lie.bearing, lie.pitch);
-  const arrow = useFade(faces);
+  const arrow = useFade(sure);
   const { lat, lng } = useGlide(at, FOLLOW_MS, jumpKm);
   const [known] = useState(() => guessed.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }));
   const [scaleY] = useState(() => flat.interpolate({ inputRange: [0, 1], outputRange: [LEANT, 1] }));

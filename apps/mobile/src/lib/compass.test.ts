@@ -1,4 +1,4 @@
-import { facingOf, onScreen, shortWay, turnedEnough } from './compass';
+import { facingOf, isSure, keepWatching, RETRY_MS, onScreen, shortWay, turnedEnough } from './compass';
 
 describe('facingOf', () => {
   it('goes by true north, and by the magnet until that is known', () => {
@@ -6,9 +6,78 @@ describe('facingOf', () => {
     expect(facingOf({ trueHeading: -1, magHeading: 89, accuracy: 1 })).toBe(89);
     expect(facingOf({ trueHeading: 360, magHeading: 0, accuracy: 3 })).toBe(0);
   });
-  it('says nothing when the compass is unsure', () => {
-    expect(facingOf({ trueHeading: 90, magHeading: 90, accuracy: 0 })).toBeNull();
+  it('still gives a direction when the compass is unsure, and says so', () => {
+    expect(facingOf({ trueHeading: 90, magHeading: 90, accuracy: 0 })).toBe(90);
+    expect(isSure({ trueHeading: 90, magHeading: 90, accuracy: 0 })).toBe(false);
+    expect(isSure({ trueHeading: 90, magHeading: 90, accuracy: 1 })).toBe(true);
+  });
+  it('says nothing without a direction', () => {
     expect(facingOf({ trueHeading: -1, magHeading: -1, accuracy: 3 })).toBeNull();
+  });
+});
+
+describe('keepWatching', () => {
+  const reading = { trueHeading: 90, magHeading: 90, accuracy: 3 };
+  function setUp() {
+    const watches: { read(r: typeof reading): void; fail(): void; remove: jest.Mock }[] = [];
+    const watch = jest.fn(async (read: (r: typeof reading) => void, fail: () => void) => {
+      const remove = jest.fn();
+      watches.push({ read, fail, remove });
+      return { remove };
+    });
+    const onReading = jest.fn();
+    return { watches, watch, onReading, stop: keepWatching(watch, onReading) };
+  }
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('starts again after the compass fails, as iOS never does by itself', async () => {
+    const { watches, watch, onReading } = setUp();
+    await jest.advanceTimersByTimeAsync(0);
+    watches[0].read(reading);
+    watches[0].fail();
+    expect(onReading).toHaveBeenLastCalledWith(null);
+    await jest.advanceTimersByTimeAsync(RETRY_MS);
+    expect(watch).toHaveBeenCalledTimes(2);
+    expect(watches[0].remove).toHaveBeenCalledTimes(1);
+    watches[1].read(reading);
+    expect(onReading).toHaveBeenLastCalledWith(reading);
+  });
+  it('starts again once for each failure, and hears no more from the watch before', async () => {
+    const { watches, watch, onReading } = setUp();
+    await jest.advanceTimersByTimeAsync(0);
+    watches[0].fail();
+    watches[0].fail();
+    await jest.advanceTimersByTimeAsync(RETRY_MS * 3);
+    expect(watch).toHaveBeenCalledTimes(2);
+    watches[0].read(reading);
+    expect(onReading).not.toHaveBeenCalledWith(reading);
+  });
+  it('removes a watch that failed before it was handed over', async () => {
+    const remove = jest.fn();
+    const watch = jest.fn(async (_: unknown, fail: () => void) => { fail(); return { remove }; });
+    const stop = keepWatching(watch, jest.fn());
+    await jest.advanceTimersByTimeAsync(0);
+    expect(remove).toHaveBeenCalledTimes(1);
+    stop();
+  });
+  it('stays stopped', async () => {
+    const { watches, watch, onReading, stop } = setUp();
+    await jest.advanceTimersByTimeAsync(0);
+    watches[0].fail();
+    stop();
+    onReading.mockClear();
+    await jest.advanceTimersByTimeAsync(RETRY_MS * 3);
+    watches[0].read(reading);
+    expect(watch).toHaveBeenCalledTimes(1);
+    expect(watches[0].remove).toHaveBeenCalledTimes(1);
+    expect(onReading).not.toHaveBeenCalled();
+  });
+  it('removes a watch that comes only after stopping', async () => {
+    const { watches, stop } = setUp();
+    stop();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(watches[0].remove).toHaveBeenCalledTimes(1);
   });
 });
 
