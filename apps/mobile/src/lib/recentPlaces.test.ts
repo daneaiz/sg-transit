@@ -50,8 +50,8 @@ describe('what is saved, as destinations', () => {
     expect(offers[0].km).toBeCloseTo(2.17, 1);
   });
 
-  it('marks only what is under 200 m away as too close', () => {
-    const offers = savedToOffer([place('Here', 1.3017), place('There', 1.3019)], [stop('1', 1.3)], { lat: 1.3, lng: 103.8 }, []);
+  it('marks only what is under 300 m away as too close', () => {
+    const offers = savedToOffer([place('Here', 1.3026), place('There', 1.3028)], [stop('1', 1.3)], { lat: 1.3, lng: 103.8 }, []);
     expect(offers.map((o) => [o.name.toUpperCase(), o.close])).toEqual([['THERE', false], ['HERE', true], ['1', true]]);
   });
 
@@ -81,10 +81,10 @@ describe('stops to look up again', () => {
   });
 });
 
-it('calls two ends too close under 200 m apart, and never while one is unknown', () => {
+it('calls two ends too close under 300 m apart, and never while one is unknown', () => {
   const here = { lat: 1.3, lng: 103.8 };
-  expect(tooClose(here, { lat: 1.3017, lng: 103.8 })).toBe(true);
-  expect(tooClose(here, { lat: 1.3019, lng: 103.8 })).toBe(false);
+  expect(tooClose(here, { lat: 1.3026, lng: 103.8 })).toBe(true);
+  expect(tooClose(here, { lat: 1.3028, lng: 103.8 })).toBe(false);
   expect(tooClose(null, here)).toBe(false);
   expect(tooClose(here, null)).toBe(false);
 });

@@ -66,7 +66,7 @@ export function savedNearest(stops: BusStop[], from: Point | null, recent: Place
 }
 
 /** Closer than this, a trip there makes no sense. */
-const CLOSE_KM = 0.2;
+const CLOSE_KM = 0.3;
 
 /** Whether two ends are too close for a trip. Not while either is unknown. */
 export const tooClose = (a: Point | null, b: Point | null): boolean => a !== null && b !== null && distanceKm(a, b) < CLOSE_KM;
