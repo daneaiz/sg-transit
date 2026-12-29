@@ -17,6 +17,9 @@
       "bundleIdentifier": "sg.transportapp.dev",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
       }
     },
     "android": {
@@ -52,6 +55,7 @@
           "locationAlwaysPermission": false
         }
       ],
+      "expo-notifications",
       "expo-dev-client",
       [
         "expo-audio",

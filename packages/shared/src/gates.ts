@@ -10,7 +10,7 @@ const NEAR_GATE_KM = 0.25;
 /** Where the map has no paths, they are taken to be this much longer than a straight line. A guess. */
 const WINDING = 1.3;
 /** The pace of the trip plans. */
-const WALK_KM_PER_MINUTE = 0.072;
+export const WALK_KM_PER_MINUTE = 0.072;
 /** Closer than this, the gate is as good as at the stop. */
 const THERE_KM = 0.02;
 /** Asking about a shortcut makes sense when a straight line would save this much. */

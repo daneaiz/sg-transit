@@ -110,6 +110,22 @@ export function BookmarkIcon({ size = 22, color, filled }: Drawn & { filled?: bo
   );
 }
 
+/** A bell: outlined, or filled when `filled`. The fill lies under the outline, in the same shape. */
+export function BellIcon({ size = 22, color, filled }: Drawn & { filled?: boolean }) {
+  const u = size / 24;
+  return (
+    <View style={{ width: size, height: size }}>
+      {filled ? (
+        <>
+          <View style={[styles.abs, { left: 6 * u, top: 2 * u, width: 12 * u, height: 13 * u, borderTopLeftRadius: 6 * u, borderTopRightRadius: 6 * u, backgroundColor: color }]} />
+          <View style={[styles.abs, { left: 4 * u, top: 13 * u, width: 16 * u, height: 4 * u, borderTopLeftRadius: 2 * u, borderTopRightRadius: 2 * u, backgroundColor: color }]} />
+        </>
+      ) : null}
+      <View style={styles.abs}><Icon name="bell" size={size} color={color} /></View>
+    </View>
+  );
+}
+
 const STICKER = require('../../../assets/images/icon-sticker.png');
 const STICKER_OUTLINE = require('../../../assets/images/icon-sticker-outline.png');
 

@@ -1,6 +1,7 @@
 import type {
   AlertsResponse,
   ArrivalsResponse,
+  BusAlertRequest,
   NoticesResponse,
   PlaceResult,
   Point,
@@ -25,8 +26,8 @@ const place = (p: Point) => `${Number(p.lat.toFixed(4))},${Number(p.lng.toFixed(
 /** The server was reached, but could not answer. Anything else thrown means it was not reached. */
 export class ServerError extends Error {}
 
-async function get<T>(path: string, timeout = TIMEOUT_MS): Promise<T> {
-  const res = await fetch(`${baseUrl()}${path}`, { signal: AbortSignal.timeout(timeout) });
+async function get<T>(path: string, timeout = TIMEOUT_MS, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${baseUrl()}${path}`, { ...init, signal: AbortSignal.timeout(timeout) });
   if (!res.ok) {
     let detail = '';
     try {
@@ -48,4 +49,9 @@ export const api = {
   tripPlans: (from: Point, to: Point) =>
     get<TripPlansResponse>(`/api/onemap/trip?from=${place(from)}&to=${place(to)}`, TRIP_TIMEOUT_MS),
   walk: (from: Point, to: Point) => get<StreetWalk>(`/api/onemap/walk?from=${place(from)}&to=${place(to)}`),
+  /** Has the server watch a bus and tell the phone. Returns an id, for the two below. */
+  askBusAlert: async (alert: BusAlertRequest) =>
+    (await get<{ id: string }>('/api/bus-alert', TIMEOUT_MS, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(alert) })).id,
+  busAlertOn: async (id: string) => (await get<{ on: boolean }>(`/api/bus-alert/${encodeURIComponent(id)}`)).on,
+  stopBusAlert: (id: string) => get<{ on: boolean }>(`/api/bus-alert/${encodeURIComponent(id)}`, TIMEOUT_MS, { method: 'DELETE' }),
 };

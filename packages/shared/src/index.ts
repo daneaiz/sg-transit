@@ -16,3 +16,4 @@ export * from "./direction";
 export * from "./tripMachine";
 export * from "./farAway";
 export * from "./sampleRide";
+export * from "./busAlert";

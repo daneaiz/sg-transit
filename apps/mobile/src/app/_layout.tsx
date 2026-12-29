@@ -2,6 +2,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
+import { AlertTaps } from '../components/AlertTaps';
 import { FONT_FILES, ICON_FONTS } from '../lib/fonts';
 import { usePalette } from '../hooks/usePalette';
 import { useMode, useSettingsReady } from '../hooks/useSettings';
@@ -19,6 +20,7 @@ export default function RootLayout() {
     <>
       {/* For pop-ups. Each screen has its own, below: left to itself it goes by the phone, not by the look chosen here. */}
       <StatusBar style={clock} />
+      <AlertTaps />
       {/* Each screen draws its own top. */}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.bg }, statusBarStyle: clock }}>
         <Stack.Screen name="index" options={{ title: 'Quest' }} />

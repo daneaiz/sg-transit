@@ -14,3 +14,6 @@ apps/mobile/.env
 dist/
 /apps/mobile/android
 /apps/mobile/ios
+
+# made by workflow at build
+/apps/api/app/.well-known

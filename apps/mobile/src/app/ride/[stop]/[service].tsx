@@ -5,14 +5,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   findStop, ridePlan, rideReward, seenKey, stops, stopsBefore, type TripPlan,
 } from '@transport/shared';
+import { AlertButton } from '../../../components/AlertButton';
 import { NextBuses } from '../../../components/NextBuses';
 import { SpotTop } from '../../../components/SpotPicture';
 import { StopTimeline } from '../../../components/trip/StopTimeline';
 import { Toast } from '../../../components/trip/Toast';
 import { BackLink, Button } from '../../../components/ui/Button';
+import { Icon } from '../../../components/ui/Icons';
 import { Plate } from '../../../components/ui/Plate';
+import { Press } from '../../../components/ui/Press';
 import { SaveButton } from '../../../components/ui/SaveButton';
 import { Text } from '../../../components/ui/Text';
+import { useBusAlert } from '../../../hooks/useBusAlert';
 import { useNextBus } from '../../../hooks/useNextBus';
 import { usePalette } from '../../../hooks/usePalette';
 import { questStore, useQuest } from '../../../hooks/useQuest';
@@ -48,6 +52,10 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
   const next = useNextBus(from.code, leg.service, destination);
 
   const { toast, say, clear } = useToast();
+  const alert = useBusAlert({
+    stop: spot, code: from.code, service: leg.service, to: destination, next: next.row?.operating ? next.row.next : [],
+    known: next.row !== undefined && !next.stale && !next.missing, now: next.now, say,
+  });
   const bus: SavedBus = { service: leg.service, end: leg.stops[leg.stops.length - 1].code, stop: from.code };
   const saved = useSavedList(savedBuses).items.some((b) => busKey(b) === busKey(bus));
   const save = async () => {
@@ -82,7 +90,13 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
           <SaveButton name={`bus ${leg.service}`} on={saved} onPress={() => void save()} />
         </View>
         <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>to {leg.towards}</Text>
-        <Text style={[styles.from, { color: p.mute }]}>from {from.name}</Text>
+        <Press
+          onPress={() => router.push(`/stop/${from.code}`)} accessibilityRole="button" accessibilityLabel={`From ${from.name}. All buses at this stop`}
+          hitSlop={8} style={styles.from}
+        >
+          <Text style={[styles.fromText, { color: p.mute }]}>from {from.name}</Text>
+          <Icon name="chevron-right" size={18} color={p.mute} />
+        </Press>
         <View style={styles.times}><NextBuses {...next} /></View>
         <Text style={[styles.earn, { color: p.mute }]}>
           <Text style={[styles.xp, { color: p.ink }]}>Up to {points} XP.</Text> Get off anywhere and keep the XP for the part you ride.
@@ -95,7 +109,7 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
       <View style={[styles.side, styles.actions, { paddingBottom: 8 + insets.bottom }]}>
         {failed ? <Text style={[styles.failed, { color: p.ink }]}>Couldn&apos;t start the ride. Try again.</Text> : null}
         <Button label="Ride this bus" onPress={() => void start()} />
-        <Button plain label="All buses at this stop" onPress={() => router.push(`/stop/${from.code}`)} />
+        <AlertButton {...alert} />
       </View>
     </View>
   );
@@ -106,7 +120,8 @@ const styles = StyleSheet.create({
   side: { paddingHorizontal: 20 },
   plate: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 10 },
   title: { fontSize: 25, lineHeight: 30, fontWeight: '700' },
-  from: { marginTop: 2, fontSize: 17 },
+  from: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2, marginTop: 2 },
+  fromText: { flexShrink: 1, fontSize: 17 },
   times: { marginTop: 14 },
   earn: { marginTop: 14, marginBottom: 6, fontSize: 16, lineHeight: 21 },
   xp: { fontWeight: '700' },

@@ -7,6 +7,7 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./busAlert": "./src/busAlert.ts",
     "./services": "./src/services.ts",
     "./types": "./src/types.ts"
   },
