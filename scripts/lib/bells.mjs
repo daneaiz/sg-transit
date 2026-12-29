@@ -31,7 +31,8 @@ export const SOUNDS = {
 
 /** What rings in a bell: how many times its note, how loud, and for how much of its length. */
 const PARTIALS = [[1, 1, 1], [2, 0.45, 0.7], [3.01, 0.18, 0.4], [5.4, 0.07, 0.18]];
-const LEVEL = 0.42;
+/** As loud as the loudest sound can be without distortion. The app plays them softer: apps/mobile/src/lib/loudness.ts. */
+const LEVEL = 0.546;
 const ATTACK_S = 0.004;
 const QUIET = 0.0005;
 /** Lets the last bell fade to nothing, as a sound cut short clicks. */

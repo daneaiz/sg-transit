@@ -1,5 +1,6 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { AppState } from 'react-native';
+import { volumeOf, type Loudness } from './loudness';
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 /** Made by scripts/build-sounds.mjs. */
@@ -37,10 +38,10 @@ const players = new Map<string, AudioPlayer>();
 let set = false;
 
 /**
- * Which groups may be heard. Those are loaded at once, so that the first of each is not late. None is until this is
+ * Which groups may be heard, and how loud each sound is. Those are loaded at once, so that the first of each is not late. None is until this is
  * first called, with what the rider chose.
  */
-export function allowSounds(groups: Record<SoundGroup, boolean>): void {
+export function allowSounds(groups: Record<SoundGroup, boolean>, loudness: Record<Sound, Loudness>): void {
   allowed = groups;
   if (!set && GROUPS.some((g) => groups[g])) {
     set = true;
@@ -50,9 +51,10 @@ export function allowSounds(groups: Record<SoundGroup, boolean>): void {
   for (const g of GROUPS) {
     if (!groups[g]) continue;
     for (const [name, file] of Object.entries(SOUNDS[g])) {
-      if (players.has(name)) continue;
       try {
-        players.set(name, createAudioPlayer(file));
+        const player = players.get(name) ?? createAudioPlayer(file);
+        players.set(name, player);
+        player.volume = volumeOf(loudness[name as Sound]);
       } catch {
         // Sound is a nicety: a phone that refuses carries on without.
       }

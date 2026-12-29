@@ -9,9 +9,9 @@ const store = createSettingsStore(AsyncStorage);
 
 let applied: Settings['look'] = 'phone';
 store.subscribe(() => {
-  const { look, vibration, sounds } = store.get();
+  const { look, vibration, sounds, loudness } = store.get();
   allowHaptics(vibration);
-  if (store.isReady()) allowSounds(sounds);
+  if (store.isReady()) allowSounds(sounds, loudness);
   // The phone's own parts, such as the keyboard and alerts, follow too. A browser has no such switch.
   if (look !== applied && Platform.OS !== 'web') Appearance.setColorScheme(look === 'phone' ? 'auto' : look);
   applied = look;

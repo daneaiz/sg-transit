@@ -30,6 +30,7 @@ export default function RootLayout() {
         <Stack.Screen name="gates" options={{ title: 'Saved shortcuts' }} />
         <Stack.Screen name="add-gate" options={{ title: 'Add a shortcut', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="sounds" options={{ title: 'Sounds' }} />
       </Stack>
     </>
   );

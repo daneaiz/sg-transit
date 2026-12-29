@@ -10,8 +10,8 @@ type Props = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
   /** Sinks a little under the finger, for buttons and cards. Otherwise it only dims, for rows and words. */
   sinks?: boolean;
-  /** What a tap sounds like. */
-  sound?: Sound;
+  /** What a tap sounds like. Null for none. */
+  sound?: Sound | null;
 };
 
 /** Anything to tap: answers the finger at once, and lets go softly. */
@@ -32,7 +32,7 @@ export function Press({ style, sinks, sound = 'tap', onPress, onPressIn, onPress
       unstable_pressDelay={sinks ? 0 : 50}
       {...rest}
       onPress={onPress && ((e) => {
-        play(sound);
+        if (sound) play(sound);
         onPress(e);
       })}
       onPressIn={(e) => {

@@ -1,5 +1,6 @@
 import type { KeyValueStorage } from '../hooks/favouritesStore';
-import type { SoundGroup } from './sounds';
+import { readLoudness, type Loudness } from './loudness';
+import type { Sound, SoundGroup } from './sounds';
 
 /** phone: light or dark, as the phone is. */
 export type Look = 'phone' | 'light' | 'dark';
@@ -7,13 +8,17 @@ export type Settings = {
   look: Look; vibration: boolean;
   /** The groups of sounds that are on. */
   sounds: Record<SoundGroup, boolean>;
+  /** How loud each sound is, kept while its group is off. */
+  loudness: Record<Sound, Loudness>;
   /** Keys of the goals taken off Home. Each comes back only as a different one. */
   hiddenGoals: string[];
 };
 
 const KEY = 'settings.v1';
 const LOOKS: Look[] = ['phone', 'light', 'dark'];
-const FIRST: Settings = { look: 'phone', vibration: true, sounds: { rewards: true, ride: true, taps: true }, hiddenGoals: [] };
+const FIRST: Settings = {
+  look: 'phone', vibration: true, sounds: { rewards: true, ride: true, taps: true }, loudness: readLoudness(null), hiddenGoals: [],
+};
 
 const flag = (saved: unknown, first: boolean) => (typeof saved === 'boolean' ? saved : first);
 
@@ -29,6 +34,7 @@ function read(raw: string | null): Settings {
         ride: flag(saved?.sounds?.ride, FIRST.sounds.ride),
         taps: flag(saved?.sounds?.taps, FIRST.sounds.taps),
       },
+      loudness: readLoudness(saved?.loudness),
       hiddenGoals: Array.isArray(saved?.hiddenGoals) ? saved.hiddenGoals.map(String) : FIRST.hiddenGoals,
     };
   } catch {
