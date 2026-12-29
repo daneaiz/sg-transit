@@ -4,7 +4,8 @@ import { stations, theme, type MapColors } from '@transport/shared';
 // OpenStreetMap in the app's own colours, for every map. LTA's and OneMap's stops, stations and exits are only ever drawn over
 // it: never merge OpenStreetMap data into ours, or its licence asks for the result to be shared.
 
-export const OSM_ATTRIBUTION = 'OpenFreeMap © OpenMapTiles © OpenStreetMap';
+/** OpenFreeMap, which serves the map, does not need naming here: Settings does. */
+export const OSM_ATTRIBUTION = '© OpenMapTiles © OpenStreetMap';
 
 export type MapMode = 'light' | 'dark';
 export const mapColors = (mode: MapMode): MapColors => (mode === 'dark' ? theme.mapDark : theme.map);
