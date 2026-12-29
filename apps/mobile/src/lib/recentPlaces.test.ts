@@ -1,7 +1,7 @@
 import { findStop, stops, type PlaceResult } from '@transport/shared';
 import type { KeyValueStorage } from '../hooks/favouritesStore';
 import { stopAsPlace } from './search';
-import { createRecentStore, savedNearest, savedToOffer, stopOf, withRecent } from './recentPlaces';
+import { createRecentStore, savedNearest, savedToOffer, stopOf, tooClose, withRecent } from './recentPlaces';
 
 const place = (building: string, lat = 1.3): PlaceResult => ({ building, address: `${building} RD`, postcode: '', lat, lng: 103.8 });
 const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((n) => place(n));
@@ -79,4 +79,12 @@ describe('stops to look up again', () => {
     expect(savedNearest([far, exitA, exitC], exitC, [stopAsPlace(exitC)]).map((s) => s.stop)).toEqual([exitA, far]);
     expect(savedNearest([far, exitA], null, [])).toEqual([{ stop: far, km: null }, { stop: exitA, km: null }]);
   });
+});
+
+it('calls two ends too close under 200 m apart, and never while one is unknown', () => {
+  const here = { lat: 1.3, lng: 103.8 };
+  expect(tooClose(here, { lat: 1.3017, lng: 103.8 })).toBe(true);
+  expect(tooClose(here, { lat: 1.3019, lng: 103.8 })).toBe(false);
+  expect(tooClose(null, here)).toBe(false);
+  expect(tooClose(here, null)).toBe(false);
 });

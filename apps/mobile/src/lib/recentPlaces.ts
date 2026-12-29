@@ -68,6 +68,9 @@ export function savedNearest(stops: BusStop[], from: Point | null, recent: Place
 /** Closer than this, a trip there makes no sense. */
 const CLOSE_KM = 0.2;
 
+/** Whether two ends are too close for a trip. Not while either is unknown. */
+export const tooClose = (a: Point | null, b: Point | null): boolean => a !== null && b !== null && distanceKm(a, b) < CLOSE_KM;
+
 export type Offer = {
   key: string;
   name: string;
@@ -83,7 +86,7 @@ export type Offer = {
 export function savedToOffer(places: PlaceResult[], stops: BusStop[], from: Point | null, recent: PlaceResult[]): Offer[] {
   const measured = (o: Omit<Offer, 'km' | 'close'>): Offer => {
     const km = from ? distanceKm(o.place, from) : null;
-    return { ...o, km, close: km !== null && km < CLOSE_KM };
+    return { ...o, km, close: tooClose(o.place, from) };
   };
   const all = [
     ...places.filter((pl) => !recent.some((r) => same(r, pl)))

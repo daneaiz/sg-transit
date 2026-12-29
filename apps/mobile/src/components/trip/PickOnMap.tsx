@@ -13,6 +13,7 @@ import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icons';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
+import { Toast, type ToastMessage } from './Toast';
 
 /** Expo Go has no map to pick on. */
 export const canPickOnMap = StopMap !== null;
@@ -31,7 +32,7 @@ const LIFTED: Hint = { title: 'Let go to drop the pin', detail: 'It lands on the
 const EMPTY: Hint = { title: 'Drag the map, or tap a stop', detail: 'The pin lands on the nearest stop or station.' };
 
 /** A map to pick one end of the trip on: move it under the pin, or tap a stop or station, then the button. */
-export function PickOnMap({ end, first, me, location, onLocate, onPick, onClose }: {
+export function PickOnMap({ end, first, me, location, onLocate, onPick, onClose, toast, onToastGone }: {
   end: 'start' | 'destination';
   /** What the pin is on to begin with. */
   first: Picked;
@@ -41,6 +42,8 @@ export function PickOnMap({ end, first, me, location, onLocate, onPick, onClose 
   onLocate(): Promise<Point | null>;
   onPick(pl: PlaceResult): void;
   onClose(): void;
+  toast: ToastMessage | null;
+  onToastGone(): void;
 }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
@@ -72,6 +75,7 @@ export function PickOnMap({ end, first, me, location, onLocate, onPick, onClose 
             }}
           />
         ) : null}
+        <Toast navy toast={toast} onGone={onToastGone} />
       </View>
       <MapPanel picked={picked} me={me} hint={lifted ? LIFTED : EMPTY}>
         <View style={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 10 }}>

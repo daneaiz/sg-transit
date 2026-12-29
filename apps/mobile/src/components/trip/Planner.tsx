@@ -21,6 +21,7 @@ import { picker, QUEST_LINERS } from '../../lib/liners';
 import { NUMBERS_FROM } from '../../lib/mapLayers';
 import { nightWords } from '../../lib/nightTrips';
 import { placeKey } from '../../lib/savedThings';
+import { tooClose } from '../../lib/recentPlaces';
 import { calmCase, createRequestGate, placeName, localStopResults, shouldSearchPlaces, stopAsPlace } from '../../lib/search';
 import { play } from '../../lib/sounds';
 import { closestPicked } from '../../lib/stationMap';
@@ -233,23 +234,37 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
     setMapEnd(end);
     setMapOpen(true);
   };
-  const pickedOnMap = (pl: PlaceResult) => {
+  const closeMap = () => {
+    // A message on the map would show again on the list.
+    clear();
     setMapOpen(false);
-    if (mapEnd === 'start') pickStart(pl);
-    else pickPlace(pl);
+  };
+  const pickedOnMap = (pl: PlaceResult) => {
+    if (mapEnd === 'start' ? pickStart(pl) : pickPlace(pl)) closeMap();
   };
 
-  /** null: from where the phone is. */
-  const pickStart = (pl: PlaceResult | null) => {
+  /** Turns down a trip too short to make, and says so. */
+  const tooShort = (a: Point | null, b: Point | null) => {
+    const short = tooClose(a, b);
+    if (short) say('Distance too short to be a quest');
+    return short;
+  };
+  /** null: from where the phone is. false: not picked. */
+  const pickStart = (pl: PlaceResult | null): boolean => {
+    if (tooShort(pl ?? near, place)) return false;
     setStart(pl);
     setChangingStart(false);
     setFromQuery('');
     setStarts((n) => n + 1);
+    return true;
   };
-  const pickPlace = (pl: PlaceResult) => {
+  /** false: not picked. */
+  const pickPlace = (pl: PlaceResult): boolean => {
+    if (tooShort(start ?? near, pl)) return false;
     void recentPlaces.add(pl);
     setPlace(pl);
     setToQuery('');
+    return true;
   };
   const roughAt = rough === 'rough' && device && inSingapore(device) ? device : null;
   const choosingStart = changingStart || (!start && device === null);
@@ -278,7 +293,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
         </>
       );
     }
-    if (!place) return <WhereTo from={start ?? near} liner={liner} onPick={pickPlace} say={say} />;
+    if (!place) return <WhereTo from={start ?? near} liner={liner} onPick={pickPlace} />;
     if (choosingStart) return <Note text="Choose where to start from." />;
     if (search.status === 'error') {
       return (
@@ -402,7 +417,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
       id={mapOpen ? 'map' : chosen && place ? 'detail' : 'list'}
       move={(from, to) => (to === 'map' ? 'rise' : from === 'map' ? 'sink' : to === 'detail' ? 'push' : 'pop')}
       render={(shown) => (shown === 'map' ? (
-        <PickOnMap end={mapEnd} first={mapEnd === 'start' ? startsAt : null} me={device ?? null} location={state} onLocate={() => locate(true)} onPick={pickedOnMap} onClose={() => setMapOpen(false)} />
+        <PickOnMap end={mapEnd} first={mapEnd === 'start' ? startsAt : null} me={device ?? null} location={state} onLocate={() => locate(true)} onPick={pickedOnMap} onClose={closeMap} toast={toast} onToastGone={clear} />
       ) : shown === 'detail' ? detail() : list())}
     />
   );

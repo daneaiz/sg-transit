@@ -6,7 +6,7 @@ import { usePalette } from '../../hooks/usePalette';
 import { recentPlaces, useRecentPlaces } from '../../hooks/useRecentPlaces';
 import { savedPlaces, useSavedList } from '../../hooks/useSaved';
 import { stopsWithin, type Located } from '../../lib/locationCheck';
-import { savedToOffer } from '../../lib/recentPlaces';
+import { savedToOffer, tooClose } from '../../lib/recentPlaces';
 import { savedEntries } from '../../lib/saved';
 import { byVisit, placeKey } from '../../lib/savedThings';
 import { placeDetail, placeName } from '../../lib/search';
@@ -19,9 +19,9 @@ import { SectionHead, type HeadIcon } from '../ui/SectionHead';
 import { Text } from '../ui/Text';
 
 /** Where to go, before anything is typed: the places last picked, then what is saved, farthest first. A line of cheer when there are neither. */
-export function WhereTo({ from, liner, onPick, say }: {
+export function WhereTo({ from, liner, onPick }: {
   /** Where the trip starts, once that is known well enough. */
-  from: Point | null; liner: string; onPick(pl: PlaceResult): void; /** Shows a short message. */ say(text: string): void;
+  from: Point | null; liner: string; /** Also gets those too close by. */ onPick(pl: PlaceResult): void;
 }) {
   const recent = useRecentPlaces();
   const { codes } = useFavourites();
@@ -43,7 +43,13 @@ export function WhereTo({ from, liner, onPick, say }: {
         <View style={styles.section}>
           <ClearableHead title="Recent" icon="clock" label="Clear recent places" onClear={() => void recentPlaces.clear()} />
           {recent.map((pl) => (
-            <Row key={placeKey(pl)} title={placeName(pl)} detail={placeDetail(pl)} onPress={() => onPick(pl)} />
+            <Row
+              key={placeKey(pl)}
+              title={placeName(pl)}
+              detail={tooClose(pl, at) ? CLOSE_BY : placeDetail(pl)}
+              dim={tooClose(pl, at)}
+              onPress={() => onPick(pl)}
+            />
           ))}
         </View>
       ) : null}
@@ -56,10 +62,10 @@ export function WhereTo({ from, liner, onPick, say }: {
               <Row
                 key={o.key}
                 title={o.name}
-                detail={o.close ? "You're close by to this 👀" : o.detail}
+                detail={o.close ? CLOSE_BY : o.detail}
                 far={o.km === null ? undefined : formatKm(o.km)}
                 dim={o.close}
-                onPress={() => (o.close ? say('Distance too short to be a quest') : onPick(o.place))}
+                onPress={() => onPick(o.place)}
               />
             ))}
           </Appear>
@@ -70,6 +76,7 @@ export function WhereTo({ from, liner, onPick, say }: {
 }
 
 const FEW = 5;
+const CLOSE_BY = "You're close by to this 👀";
 const MOVED_KM = 0.1;
 
 /** Every stop where a rider of uncertain position may be. Without distances, which would be guesses. */
