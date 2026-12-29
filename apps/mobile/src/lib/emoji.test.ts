@@ -26,6 +26,11 @@ describe('createEmojiStore', () => {
     await store.load();
     expect(store.get()).toBe(FIRST_EMOJI);
   });
+  it('gives the new smile to a rider who had picked the old one', async () => {
+    const store = createEmojiStore(fakeStorage('🙂'));
+    await store.load();
+    expect(store.get()).toBe('😄');
+  });
   it('keeps one chosen while loading, saves it and says so', async () => {
     const storage = fakeStorage('🦊');
     const store = createEmojiStore(storage);

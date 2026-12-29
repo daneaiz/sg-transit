@@ -17,10 +17,10 @@ it('cuts a line into pieces that share out the way', () => {
   expect(b).toMatchObject({ length: 10, turn: Math.PI / 2, from: 0.75, to: 1 });
 });
 
-it('has twelve stops in order, from one end of the line to the other', () => {
+it('has six stops in order, from one end of the line to the other', () => {
   const at = RIDE.stops.map((s) => s.at);
-  expect(at).toHaveLength(12);
-  expect([at[0], at[11]]).toEqual([0, 1]);
+  expect(at).toHaveLength(6);
+  expect([at[0], at[5]]).toEqual([0, 1]);
   expect([...at].sort((a, b) => a - b)).toEqual(at);
 });
 

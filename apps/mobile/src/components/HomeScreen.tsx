@@ -1,5 +1,5 @@
 import { router, useNavigation } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BadgesPanel } from './BadgesPanel';
@@ -8,11 +8,12 @@ import { QuestHome } from './quest/QuestHome';
 import { StickerPack } from './quest/StickerPack';
 import { openOnTrips, SavedPanel, type Going } from './SavedPanel';
 import { StatsPanel } from './StatsPanel';
-import { TabBar, type Tab } from './TabBar';
+import { TabBar } from './TabBar';
 import { Planner } from './trip/Planner';
 import { RideView } from './trip/RideView';
 import { TripResult } from './trip/TripResult';
 import { Stage } from './ui/Stage';
+import { TabTip } from './welcome/TabTip';
 import { Welcome } from './welcome/Welcome';
 import { usePalette } from '../hooks/usePalette';
 import type { TripResultData } from '../hooks/questStore';
@@ -22,7 +23,8 @@ import { earnedBadges, heldSticker, type EarnedSticker } from '../lib/badges';
 import { homeMove, type HomeStage } from '../lib/motion';
 import { onPlanTo } from '../lib/planTo';
 import { onReplayPack, onReplayWelcome } from '../lib/replay';
-import { swapStopsView } from '../lib/stopsView';
+import { getStopsView, onStopsView, swapStopsView } from '../lib/stopsView';
+import { NEW_TABS, tabTip, type Tab } from '../lib/tabTips';
 import { needsWelcome } from '../lib/welcome';
 
 /** How long to wait for the saved trip before showing the quest anyway. */
@@ -50,7 +52,7 @@ export function HomeScreen() {
   const [packed, setPacked] = useState(false);
   const [replay, setReplay] = useState(false);
   const insets = useSafeAreaInsets();
-  const { welcomed } = useSettings();
+  const { welcomed, unopened } = useSettings();
   // Whether the welcome is showing. Settled once, when the saved trips are in: erasing them later does not bring it back.
   const [telling, setTelling] = useState<boolean | null>(null);
   if (telling === null && (ready || waited)) setTelling(ready && !trip && !lastResult && needsWelcome(welcomed, collection));
@@ -79,6 +81,15 @@ export function HomeScreen() {
   useEffect(() => {
     if (riding) setPlanning(false);
   }, [riding]);
+
+  // The tab Nyala is explaining, as it was opened for the first time.
+  const [tipped, setTipped] = useState<Tab | null>(null);
+  const onMap = useSyncExternalStore(onStopsView, getStopsView) === 'map';
+  const seenNow = unopened.includes(tab);
+  useEffect(() => {
+    // However it was opened: after a trip, say, where the stickers need no explaining.
+    if (seenNow) changeSettings({ unopened: unopened.filter((t) => t !== tab) });
+  }, [seenNow, unopened, tab]);
 
   const plan = (to?: Going, later = false) => {
     setGoing(to);
@@ -112,6 +123,9 @@ export function HomeScreen() {
   const choose = (next: Tab) => {
     // Tapped again, Explore goes between its list and its map.
     if (next === 'explore' && tab === 'explore') swapStopsView();
+    // Tapped again, or left, a tab has been understood.
+    setTipped(unopened.includes(next) ? next : null);
+    if (next !== 'quest') setFresh(false);
     // A new level waits for the map, which comes after the stickers.
     if (tab === 'quest') setNewLevel(null);
     setTab(next);
@@ -134,6 +148,7 @@ export function HomeScreen() {
     setPlanning(false);
     setStickers([]);
     setTab('quest');
+    setTipped(null);
     setTelling(true);
   }), []);
 
@@ -207,7 +222,7 @@ export function HomeScreen() {
         return (
           <Welcome
             onDone={() => {
-              changeSettings({ welcomed: true });
+              changeSettings({ welcomed: true, unopened: NEW_TABS });
               setFresh(true);
               setTelling(false);
             }}
@@ -220,8 +235,15 @@ export function HomeScreen() {
       case 'home':
         return (
           <View style={[styles.fill, { backgroundColor: p.bg }]}>
-            <Stage id={tab} move={() => 'fade'} render={panel} />
-            <TabBar tab={tab} onChange={choose} />
+            <View style={styles.fill}>
+              <Stage id={tab} move={() => 'fade'} render={panel} />
+              <TabTip
+                tab={tipped === tab ? tipped : null}
+                words={tipped && tabTip(tipped, { onMap, held: collection.badges.length > 0 })}
+                onClose={() => setTipped(null)}
+              />
+            </View>
+            <TabBar tab={tab} unopened={unopened} onChange={choose} />
           </View>
         );
     }

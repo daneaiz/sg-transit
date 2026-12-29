@@ -2,7 +2,7 @@ import type { KeyValueStorage } from '../hooks/favouritesStore';
 
 /** The pictures a rider can go by, with their names for screen readers. */
 export const EMOJIS: { emoji: string; name: string }[] = [
-  ['🙂', 'Smile'], ['😎', 'Sunglasses'], ['🤓', 'Glasses'], ['🥳', 'Party'], ['😴', 'Sleepy'], ['🤠', 'Cowboy hat'],
+  ['😄', 'Smile'], ['😎', 'Sunglasses'], ['🤓', 'Glasses'], ['🥳', 'Party'], ['😴', 'Sleepy'], ['🤠', 'Cowboy hat'],
   ['🦁', 'Lion'], ['🦦', 'Otter'], ['🐱', 'Cat'], ['🐶', 'Dog'], ['🦊', 'Fox'], ['🐼', 'Panda'],
   ['🐯', 'Tiger'], ['🐵', 'Monkey'], ['🐸', 'Frog'], ['🐧', 'Penguin'], ['🦉', 'Owl'], ['🦜', 'Parrot'],
   ['🐢', 'Turtle'], ['🐙', 'Octopus'], ['🦄', 'Unicorn'], ['🐲', 'Dragon'], ['🤖', 'Robot'], ['👻', 'Ghost'],

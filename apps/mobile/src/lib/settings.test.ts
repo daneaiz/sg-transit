@@ -15,7 +15,7 @@ it('starts as the phone is, with vibration on', async () => {
   expect(store.isReady()).toBe(false);
   await store.load();
   expect(store.isReady()).toBe(true);
-  expect(store.get()).toEqual({ look: 'phone', vibration: true, sounds, loudness, hiddenGoals: [], welcomed: false });
+  expect(store.get()).toEqual({ look: 'phone', vibration: true, sounds, loudness, hiddenGoals: [], welcomed: false, unopened: [] });
 });
 
 it('keeps a change for next time, leaving the other setting alone', async () => {
@@ -23,7 +23,7 @@ it('keeps a change for next time, leaving the other setting alone', async () => 
   await createSettingsStore(s).change({ vibration: false });
   const next = createSettingsStore(s);
   await next.load();
-  expect(next.get()).toEqual({ look: 'dark', vibration: false, sounds, loudness, hiddenGoals: [], welcomed: false });
+  expect(next.get()).toEqual({ look: 'dark', vibration: false, sounds, loudness, hiddenGoals: [], welcomed: false, unopened: [] });
 });
 
 it('keeps which sounds are on, and turns on any it has no word of', async () => {
@@ -57,7 +57,7 @@ it('uses what it can of a damaged save', async () => {
   for (const [raw, look, vibration] of [['{oops', 'phone', true], ['{"look":"pink","vibration":false}', 'phone', false], ['3', 'phone', true]] as const) {
     const store = createSettingsStore(fakeStorage(raw));
     await store.load();
-    expect(store.get()).toEqual({ look, vibration, sounds, loudness, hiddenGoals: [], welcomed: false });
+    expect(store.get()).toEqual({ look, vibration, sounds, loudness, hiddenGoals: [], welcomed: false, unopened: [] });
   }
 });
 
@@ -79,4 +79,15 @@ it('remembers that the welcome was seen', async () => {
   const next = createSettingsStore(s);
   await next.load();
   expect(next.get().welcomed).toBe(true);
+});
+
+it('remembers which tabs are still to be opened, and only real ones', async () => {
+  const s = fakeStorage();
+  await createSettingsStore(s).change({ unopened: ['saved', 'me'] });
+  const next = createSettingsStore(s);
+  await next.load();
+  expect(next.get().unopened).toEqual(['saved', 'me']);
+  const odd = createSettingsStore(fakeStorage('{"unopened":["me","quest","shop"]}'));
+  await odd.load();
+  expect(odd.get().unopened).toEqual(['me']);
 });

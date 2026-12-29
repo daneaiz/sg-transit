@@ -1,6 +1,7 @@
 import type { KeyValueStorage } from '../hooks/favouritesStore';
 import { readLoudness, type Loudness } from './loudness';
 import type { SoundGroup } from './sounds';
+import { NEW_TABS, type Tab } from './tabTips';
 
 /** phone: light or dark, as the phone is. */
 export type Look = 'phone' | 'light' | 'dark';
@@ -14,13 +15,15 @@ export type Settings = {
   hiddenGoals: string[];
   /** The welcome story has been seen, or was never needed. */
   welcomed: boolean;
+  /** Tabs still to be opened for the first time, by someone who came in through the welcome. */
+  unopened: Tab[];
 };
 
 const KEY = 'settings.v1';
 const LOOKS: Look[] = ['phone', 'light', 'dark'];
 const FIRST: Settings = {
   look: 'phone', vibration: true, sounds: { rewards: true, ride: true, taps: true }, loudness: readLoudness(null), hiddenGoals: [],
-  welcomed: false,
+  welcomed: false, unopened: [],
 };
 
 const flag = (saved: unknown, first: boolean) => (typeof saved === 'boolean' ? saved : first);
@@ -40,6 +43,7 @@ function read(raw: string | null): Settings {
       loudness: readLoudness(saved?.loudness),
       hiddenGoals: Array.isArray(saved?.hiddenGoals) ? saved.hiddenGoals.map(String) : FIRST.hiddenGoals,
       welcomed: flag(saved?.welcomed, FIRST.welcomed),
+      unopened: NEW_TABS.filter((t) => Array.isArray(saved?.unopened) && saved.unopened.includes(t)),
     };
   } catch {
     return FIRST;
