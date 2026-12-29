@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  bestGate, emptyCollection, gateSide, goesRound, otherWalk, planWithGates, startTrip, throughGate, tripStep, withGate,
+  bestGate, emptyCollection, gateSide, couldCut, otherWalk, planWithGates, startTrip, throughGate, tripStep, withGate,
   type Gate, type TripLeg, type TripPlan,
 } from "../src";
 
@@ -28,10 +28,12 @@ describe("gateSide", () => {
   });
 });
 
-describe("goesRound", () => {
-  it("asks only about walks with a real detour", () => {
-    expect(goesRound(out)).toBe(true);
-    expect(goesRound(walk(home, busStop, 0.25, 4))).toBe(false);
+describe("couldCut", () => {
+  it("asks only where a straight line would save two minutes", () => {
+    expect(couldCut(out)).toBe(true);
+    expect(couldCut(walk(home, busStop, 0.25, 4))).toBe(false);
+    // Round a few public blocks: not much of a detour, but people cut between them.
+    expect(couldCut(walk(home, at(0.415, 0), 0.64, 9))).toBe(true);
   });
 });
 
@@ -78,7 +80,7 @@ describe("otherWalk", () => {
     const round = otherWalk(l)!;
     expect(round).toMatchObject({ km: 0.543, minutes: 8, line: out.line });
     expect(round.gate).toBeUndefined();
-    expect(goesRound(round)).toBe(false);
+    expect(couldCut(round)).toBe(false);
     expect(otherWalk(round)).toEqual(l);
     expect(otherWalk(out)).toBeNull();
   });

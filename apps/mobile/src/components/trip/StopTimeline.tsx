@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 import { theme } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import type { TimelineStop } from '../../lib/rideView';
@@ -9,6 +8,7 @@ import { FADE, FootFade } from '../ui/FootFade';
 import { Glow } from '../ui/Glow';
 import { Icon } from '../ui/Icons';
 import { Text } from '../ui/Text';
+import { Blink, useBlink } from './Blink';
 
 type Props = {
   stops: TimelineStop[];
@@ -82,8 +82,8 @@ export function StopRows({ stops, color, riding = false, earning = true, guess =
                     { borderColor: next && !guess ? theme.alertDeep : reached || s.current ? p.ink : gone ? p.line : p.mute, backgroundColor: here ? p.bg : lit ? theme.accent : s.current && !riding ? p.ink : p.bg },
                   ]}
                 />
-                {here ? <Blink on={on} color={earning ? theme.accent : p.ink} /> : null}
-                {next ? <Blink on={on} color={guess ? theme.light.mute : theme.alert} /> : null}
+                {here ? <Blink on={on} size={DOT} edge={EDGE} color={earning ? theme.accent : p.ink} /> : null}
+                {next ? <Blink on={on} size={DOT} edge={EDGE} color={guess ? theme.light.mute : theme.alert} /> : null}
               </Pop>
             </View>
             <Text
@@ -106,25 +106,6 @@ export function StopRows({ stops, color, riding = false, earning = true, guess =
   );
 }
 
-/** Fills a stop's dot while on. */
-const Blink = ({ on, color }: { on: boolean; color: string }) => <View style={[styles.blink, { backgroundColor: color, opacity: on ? 1 : 0 }]} />;
-
-/** On and off at once, over and over, starting on. Stays on with Reduce Motion, or when not active. */
-function useBlink(active: boolean): boolean {
-  const still = useReducedMotion();
-  const [on, setOn] = useState(true);
-  useEffect(() => {
-    if (still || !active) return;
-    const id = setInterval(() => setOn((was) => !was), BLINK_MS);
-    return () => {
-      clearInterval(id);
-      setOn(true);
-    };
-  }, [still, active]);
-  return on;
-}
-
-const BLINK_MS = 600;
 export const ROW = 38;
 const DOT = 15;
 const EDGE = 3;
@@ -138,9 +119,6 @@ const styles = StyleSheet.create({
   below: { position: 'absolute', bottom: 0, height: ROW / 2, width: 3 },
   dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: EDGE },
   glow: { position: 'absolute', top: 0, left: 0 },
-  blink: {
-    position: 'absolute', left: EDGE, top: EDGE, width: DOT - EDGE * 2, height: DOT - EDGE * 2, borderRadius: DOT / 2 - EDGE,
-  },
   name: { flex: 1, fontSize: 17 },
   gone: { opacity: 0.65 },
   lit: { flexDirection: 'row', alignItems: 'center', gap: 5 },

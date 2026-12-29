@@ -3,9 +3,11 @@ import { StyleSheet, View } from 'react-native';
 import { theme, type TripLeg } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import { legLabel, legStops, lineColor } from '../../lib/tripPlanner';
+import { Glow } from '../ui/Glow';
 import { ShortcutIcon } from '../ui/Icons';
 import { LegPlate } from '../ui/Plate';
 import { Text } from '../ui/Text';
+import { Blink, useBlink } from './Blink';
 
 type Props = {
   legs: TripLeg[];
@@ -13,22 +15,24 @@ type Props = {
   /** The address of the start, when it is where the rider is. */
   address?: string | null;
   to: string;
+  /** On the way: still at the first place, which blinks yellow, or past it, when the next one blinks red. */
+  now?: 'here' | 'next';
   /** More to show under a leg. */
   extra?(leg: TripLeg, index: number): ReactNode;
 };
 
 /** The journey top to bottom: places as dots on a line, and between them how to get to the next one. */
-export function JourneyTimeline({ legs, from, address, to, extra }: Props) {
+export function JourneyTimeline({ legs, from, address, to, now, extra }: Props) {
   return (
     <View>
-      <Place name={from} />
+      <Place name={from} blinks={now === 'here' ? 'here' : undefined} />
       {legs.map((leg, i) => {
         const last = i === legs.length - 1;
         return (
           // Not a View: places must be siblings of the legs to sit above their lines.
           <Fragment key={i}>
             <Leg leg={leg} address={i === 0 ? address : null}>{extra?.(leg, i)}</Leg>
-            <Place name={last ? to : leg.towards} end={last} />
+            <Place name={last ? to : leg.towards} end={last} blinks={i === 0 && now === 'next' ? 'next' : undefined} />
           </Fragment>
         );
       })}
@@ -36,12 +40,18 @@ export function JourneyTimeline({ legs, from, address, to, extra }: Props) {
   );
 }
 
-function Place({ name, end }: { name: string; end?: boolean }) {
+function Place({ name, end, blinks }: { name: string; end?: boolean; blinks?: 'here' | 'next' }) {
   const p = usePalette();
+  const on = useBlink(!!blinks);
+  const look = blinks === 'next' ? { borderColor: theme.alertDeep, backgroundColor: p.bg } : end ? styles.end : { borderColor: p.ink, backgroundColor: p.bg };
   return (
     <View style={styles.place}>
       <View style={styles.rail}>
-        <View style={[styles.dot, end ? styles.end : { borderColor: p.ink, backgroundColor: p.bg }]} />
+        <View>
+          {blinks === 'here' ? <View style={[styles.glow, { opacity: on ? 1 : 0 }]}><Glow size={DOT} /></View> : null}
+          <View style={[styles.dot, look]} />
+          {blinks ? <Blink on={on} size={DOT} edge={EDGE} color={blinks === 'here' ? theme.accent : theme.alert} /> : null}
+        </View>
       </View>
       <Text style={[styles.name, { color: p.ink }]}>{name}</Text>
     </View>
@@ -85,6 +95,8 @@ function Leg({ leg, address, children }: { leg: TripLeg; address?: string | null
 
 /** How far a leg's line runs on under the place above and below it. */
 const REACH = 13;
+const DOT = 16;
+const EDGE = 4;
 /** Enough for a tall leg: those that do not fit are cut off. */
 const WALK_DOTS = 20;
 
@@ -92,7 +104,8 @@ const styles = StyleSheet.create({
   // Above the lines, which run on beneath the dots.
   place: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 26, zIndex: 1 },
   rail: { width: 20, alignItems: 'center' },
-  dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 4 },
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: EDGE },
+  glow: { position: 'absolute', top: 0, left: 0 },
   end: { borderColor: theme.alert, backgroundColor: theme.alert },
   name: { flex: 1, fontSize: 17, fontWeight: '600' },
   leg: { flexDirection: 'row', gap: 16 },

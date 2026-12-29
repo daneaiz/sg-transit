@@ -2,7 +2,7 @@ import {
   boardingStep, emptyCollection, startTrip, tripStep, type BoardingState,
   type ActiveTrip, type Collection, type Fix, type TripEffect, type TripEvent, type TripLeg, type TripMode, type TripStop,
 } from '@transport/shared';
-import { atStop, findingStop, resultHeadline,
+import { atStop, atWalkStart, findingStop, resultHeadline,
   advanceLabel, arrivedLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, fitCamera, followBearing, tripBounds, tripEnds, noFixFallback,
   noXpNote, passedLines, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, mapLabels, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
@@ -479,6 +479,21 @@ describe('guessing where a train is', () => {
     expect(guessNote('granted')).toContain('No GPS down here');
     expect(guessNote('denied')).toContain('Location is off');
   });
+});
+
+describe('atWalkStart', () => {
+  const t = start(emptyCollection(), walk); // 5 minutes for 1 km
+  const fix = (km: number, accuracy = 10) => ({ lat: 1.3 + km * KM_LAT, lng: 103.8, accuracy, speed: 0, at: T0 + 60_000 });
+  it('is until the rider has walked off', () => {
+    expect(atWalkStart(t, fix(0.03), T0 + 60_000)).toBe(true);
+    expect(atWalkStart(t, fix(0.08), T0 + 60_000)).toBe(false);
+  });
+  it('goes by the pace without a good location', () => {
+    expect(atWalkStart(t, null, T0 + 5_000)).toBe(true);
+    expect(atWalkStart(t, null, T0 + 60_000)).toBe(false);
+    expect(atWalkStart(t, fix(0.03, 5000), T0 + 60_000)).toBe(false);
+  });
+  it('is not on a ride', () => expect(atWalkStart(start(), fix(0), T0)).toBe(false));
 });
 
 describe('atStop', () => {

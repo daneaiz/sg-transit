@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  boardingStep, directionStep, etaLabel, gateSide, goesRound, isRide, lineColor, mergeServices, otherWalk, otherWay, pointAtKm, stopServices,
+  boardingStep, directionStep, etaLabel, gateSide, couldCut, isRide, lineColor, mergeServices, otherWalk, otherWay, pointAtKm, stopServices,
   type ActiveTrip, type BoardingState, type DirectionState, type Fix, type TripLeg,
 } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
@@ -19,7 +19,7 @@ import { useToast } from '../../hooks/useToast';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  arrivedLabel, atStop, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, mapLabels, passedLines, rideButtons, rideSummary,
+  arrivedLabel, atStop, atWalkStart, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, mapLabels, passedLines, rideButtons, rideSummary,
   timelineStops, tripLit, walkOver, wayNotice,
 } from '../../lib/rideView';
 import { DRAWER, firstShown } from '../../lib/stopDrawer';
@@ -198,7 +198,7 @@ export function RideView() {
 
   // Only the end of the trip that is not a stop can be in an estate.
   const side = leg.mode === 'walk' && !sample && TripMap ? gateSide(trip.plan, trip.leg) : null;
-  const askGate = side !== null && goesRound(leg);
+  const askGate = side !== null && couldCut(leg);
   const swapped = side && otherWalk(leg);
   const swapWalk = () => {
     if (swapped) void dispatch({ type: 'changeWalk', leg: trip.leg, walk: swapped, now: clockNow() });
@@ -226,6 +226,7 @@ export function RideView() {
       legs={trip.plan.legs.slice(trip.leg)}
       from={trip.leg === 0 ? 'Start' : leg.stops[0].name}
       to={trip.to}
+      now={atWalkStart(trip, fix, now) ? 'here' : 'next'}
     />
   ) : <StopRows {...timeline} />;
 

@@ -12,8 +12,8 @@ const WINDING = 1.3;
 const WALK_KM_PER_MINUTE = 0.072;
 /** Closer than this, the gate is as good as at the stop. */
 const THERE_KM = 0.02;
-/** A walk that goes this much out of its way may have a gate the map does not know. */
-const DETOUR_KM = 0.12;
+/** Asking about a shortcut makes sense when a straight line would save this much. */
+const WORTH_MINUTES = 2;
 /** Two gates closer than this are the same one. */
 const SAME_GATE_KM = 0.015;
 
@@ -34,10 +34,10 @@ export function gateSide(plan: TripPlan, index: number): GateSide | null {
   return index === 0 ? "start" : index === plan.legs.length - 1 ? "end" : null;
 }
 
-/** Whether the walk loops round so far that asking about a gate makes sense. */
-export function goesRound(leg: TripLeg): boolean {
+/** Whether a shortcut could save enough to ask about one. Between public blocks people walk almost straight. */
+export function couldCut(leg: TripLeg): boolean {
   const [start, end] = [leg.stops[0], leg.stops[leg.stops.length - 1]];
-  return !leg.gate && !leg.other && leg.km - distanceKm(start, end) * WINDING >= DETOUR_KM;
+  return !leg.gate && !leg.other && leg.minutes - Math.ceil(distanceKm(start, end) / WALK_KM_PER_MINUTE) >= WORTH_MINUTES;
 }
 
 /** The walk through the gate, given its part along the streets. null when it does not save a minute. */

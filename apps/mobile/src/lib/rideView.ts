@@ -236,6 +236,13 @@ export function atStop(t: ActiveTrip, now: number): boolean {
   return km - stop.km <= near || distanceKm(pointAtKm(leg, km), stop) <= near;
 }
 
+/** On a walk and still where it starts. Goes by the pace of the plan when there is no good location. */
+export function atWalkStart(t: ActiveTrip, fix: Fix | null, now: number): boolean {
+  const leg = t.plan.legs[t.leg];
+  if (leg.mode !== 'walk') return false;
+  return (fix && isGoodFix(fix, now) ? distanceKm(fix, leg.stops[0]) : currentKm(t, now)) <= AT_STOP_KM.bus;
+}
+
 /** Which ride buttons apply now: the same rules the trip machine uses. */
 export function rideButtons(t: ActiveTrip, now: number): { canNext: boolean; showMyStop: boolean; riding: boolean } {
   const leg = t.plan.legs[t.leg], s = t.legs[t.leg];
