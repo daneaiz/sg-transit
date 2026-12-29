@@ -31,7 +31,7 @@ import { Button } from '../ui/Button';
 import { Confirm } from '../ui/Confirm';
 import { Fold } from '../ui/Fold';
 import { FootFade } from '../ui/FootFade';
-import { GateIcon, Icon, StopSignIcon } from '../ui/Icons';
+import { Icon, ShortcutIcon, StopSignIcon } from '../ui/Icons';
 import { LoadingDots } from '../ui/Loading';
 import { LegPlate } from '../ui/Plate';
 import { Press } from '../ui/Press';
@@ -319,16 +319,16 @@ export function RideView() {
         <Fold>{notice ? <TripNotice {...notice} onPress={() => void goOtherWay()} /> : null}</Fold>
         <Fold already={askGate}>{askGate ? (
           <Press sinks onPress={addGate} accessibilityRole="button" style={[styles.gate, { backgroundColor: p.panel }]}>
-            <GateIcon size={24} color={p.ink} />
+            <ShortcutIcon size={24} color={p.ink} />
             <View style={styles.gateWords}>
-              <Text style={[styles.gateAsk, { color: p.ink }]}>Know a shorter way {side === 'end' ? 'in' : 'out'}?</Text>
-              <Text style={[styles.gateWhy, { color: p.mute }]}>Show us the gate, skip the detour.</Text>
+              <Text style={[styles.gateAsk, { color: p.ink }]}>Know a shorter way?</Text>
+              <Text style={[styles.gateWhy, { color: p.mute }]}>Show us where you cut through.</Text>
             </View>
             <Icon name="chevron-right" size={18} color={p.ink} />
           </Press>
         ) : null}</Fold>
         <Fold already={!!swapped}>{swapped ? (
-          <Button plain label={leg.gate ? 'Gate closed? Walk the long way' : 'Gate open after all? Use it'} onPress={swapWalk} />
+          <Button plain label={leg.gate ? 'Shortcut blocked? Walk the long way' : 'Use your shortcut after all'} onPress={swapWalk} />
         ) : null}</Fold>
         {/* The banner says so too, unless the trip started without location and has it now. */}
         {trip.noPoints && state === 'granted' && !boardGate.noFixes

@@ -46,7 +46,7 @@ export type TripLeg = {
   /** The other way to make the same walk: round by the streets, or back through the gate. */
   other?: Omit<TripLeg, "other">;
 };
-/** A way in or out of an estate that maps do not know. name: "Gate on Marine Parade Rd". near: the closest bus stop. */
+/** A spot where the rider cuts through that maps do not know: between blocks, or a side gate. The screens say "shortcut". name: "Shortcut on Marine Parade Rd". near: the closest bus stop. */
 export type Gate = { lat: number; lng: number; name: string; near: string };
 /** leaveAt: when to set off, in ms, when known. */
 export type TripPlan = { minutes: number; walkMinutes: number; changes: number; legs: TripLeg[]; leaveAt?: number };

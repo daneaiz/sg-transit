@@ -1,13 +1,13 @@
 import { StyleSheet, View } from 'react-native';
 import { usePalette } from '../hooks/usePalette';
-import { GateIcon } from './ui/Icons';
+import { ShortcutIcon } from './ui/Icons';
 
-/** A saved gate on a map. */
+/** A saved shortcut on a map. */
 export function GateMark() {
   const p = usePalette();
   return (
-    <View accessible accessibilityLabel="Your gate" style={[styles.mark, { backgroundColor: p.button, borderColor: p.onButton }]}>
-      <GateIcon size={14} color={p.onButton} />
+    <View accessible accessibilityLabel="Your shortcut" style={[styles.mark, { backgroundColor: p.button, borderColor: p.onButton }]}>
+      <ShortcutIcon size={14} color={p.onButton} />
     </View>
   );
 }

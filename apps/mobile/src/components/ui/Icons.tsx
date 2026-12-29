@@ -48,21 +48,18 @@ export function StopSignIcon({ size = 22, color }: Drawn) {
   );
 }
 
-/** A gate in a fence. */
-export function GateIcon({ size = 22, color }: Drawn) {
+/** An arrow cutting between two blocks. */
+export function ShortcutIcon({ size = 22, color }: Drawn) {
   const u = size / 24;
-  const w = size > 16 ? Math.max(2, 2 * u) : 2.4 * u;
-  const bar = { position: 'absolute' as const, borderRadius: w / 2, backgroundColor: color };
-  const post = (x: number, top: number, end: number) => <View style={[bar, { left: x * u - w / 2, top: top * u, width: w, height: (end - top) * u }]} />;
-  const rail = (y: number) => <View style={[bar, { left: 4 * u, top: y * u - w / 2, width: 16 * u, height: w }]} />;
+  const part = (left: number, top: number, width: number, height: number, round: number) =>
+    ({ position: 'absolute' as const, left: left * u, top: top * u, width: width * u, height: height * u, borderRadius: round * u, backgroundColor: color });
   return (
     <View style={{ width: size, height: size }}>
-      {post(4, 4, 22)}
-      {post(20, 4, 22)}
-      {post(9.3, 8, 17)}
-      {post(14.7, 8, 17)}
-      {rail(8)}
-      {rail(17)}
+      <View style={part(2, 2, 8, 8, 2)} />
+      <View style={part(14, 14, 8, 8, 2)} />
+      <View style={[part(-0.5, 10.8, 25, 2.4, 1.2), { transform: [{ rotate: '-45deg' }] }]} />
+      <View style={part(11.8, 2.8, 9.4, 2.4, 1.2)} />
+      <View style={part(18.8, 2.8, 2.4, 9.4, 1.2)} />
     </View>
   );
 }

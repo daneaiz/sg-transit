@@ -24,7 +24,7 @@ const GateMap: ComponentType<GateMapProps> | null = inExpoGo
 /** How far the panel lies over the map. */
 const LAP = 16;
 
-/** Puts a gate on the map. Opens at lat, lng when given, else where the phone is. */
+/** Puts a shortcut on the map. Opens at lat, lng when given, else where the phone is. */
 export default function AddGateRoute() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
@@ -47,7 +47,7 @@ export default function AddGateRoute() {
     setProblem(null);
     if (await addGate(spot.at)) return goBack();
     setBusy(null);
-    setProblem("Couldn't save the gate. Try again.");
+    setProblem("Couldn't save the shortcut. Try again.");
   };
   const standing = async () => {
     if (busy) return;
@@ -69,19 +69,19 @@ export default function AddGateRoute() {
         <BackLink over label="Back" onPress={goBack} />
       </View>
       <View style={[styles.panel, { backgroundColor: p.bg, paddingBottom: insets.bottom + 10 }]}>
-        <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Where’s the gate?</Text>
-        <Text style={[styles.text, { color: p.mute }]}>Move the map until the pin sits on it.</Text>
+        <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Where do you cut through?</Text>
+        <Text style={[styles.text, { color: p.mute }]}>Move the map until the pin sits on the spot.</Text>
         <Fold>{problem ? <Text accessibilityLiveRegion="polite" style={[styles.problem, { color: p.ink }]}>{problem}</Text> : null}</Fold>
         <View style={styles.buttons}>
           <Button
-            label={busy === 'saving' ? 'Saving' : spot && !close ? 'Zoom in to save' : 'Save gate'}
+            label={busy === 'saving' ? 'Saving' : spot && !close ? 'Zoom in to save' : 'Save shortcut'}
             disabled={!close || busy === 'saving'}
             after={busy === 'saving' ? <LoadingDots color={p.mute} /> : null}
             onPress={() => void save()}
           />
           <Button
             plain
-            label={busy === 'finding' ? 'Finding you' : 'I’m standing at the gate'}
+            label={busy === 'finding' ? 'Finding you' : 'I’m standing there now'}
             disabled={busy !== null}
             after={busy === 'finding' ? <LoadingDots color={p.mute} /> : null}
             onPress={() => void standing()}

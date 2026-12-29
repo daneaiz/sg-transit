@@ -6,7 +6,7 @@ import type { Gate } from '@transport/shared';
 import { Toast } from '../components/trip/Toast';
 import { BackLink, Button } from '../components/ui/Button';
 import { GlideList } from '../components/ui/GlideList';
-import { GateIcon } from '../components/ui/Icons';
+import { ShortcutIcon } from '../components/ui/Icons';
 import { Note } from '../components/ui/Note';
 import { Press } from '../components/ui/Press';
 import { Text } from '../components/ui/Text';
@@ -15,11 +15,11 @@ import { usePalette } from '../hooks/usePalette';
 import { useSavedList } from '../hooks/useSaved';
 import { useToast } from '../hooks/useToast';
 import { inExpoGo } from '../lib/expoGo';
-import { gateKey } from '../lib/gates';
+import { gateKey, gateTitle } from '../lib/gates';
 import { goBack } from '../lib/goBack';
 import { restored } from '../lib/savedThings';
 
-/** The gates saved, to take out or add to. */
+/** The shortcuts saved, to take out or add to. */
 export default function GatesRoute() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
@@ -29,7 +29,7 @@ export default function GatesRoute() {
   const remove = async (gate: Gate) => {
     const index = items.indexOf(gate);
     if (await savedGates.update((l) => l.filter((g) => gateKey(g) !== gateKey(gate)))) {
-      say('Gate removed', () => void savedGates.update((l) => restored(l, gate, index, gateKey)));
+      say('Shortcut removed', () => void savedGates.update((l) => restored(l, gate, index, gateKey)));
     }
   };
   return (
@@ -38,25 +38,25 @@ export default function GatesRoute() {
       <View style={styles.fill}>
         <ScrollView style={styles.fill} contentContainerStyle={styles.page}>
           <View style={styles.side}>
-            <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Saved gates</Text>
-            <Text style={[styles.lead, { color: p.mute }]}>Trips that start or end near a gate use it when it’s shorter.</Text>
+            <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Saved shortcuts</Text>
+            <Text style={[styles.lead, { color: p.mute }]}>Trips that start or end near a shortcut use it when it’s quicker.</Text>
           </View>
           <GlideList
             items={rows}
             render={({ gate }) => <Row gate={gate} onRemove={() => void remove(gate)} />}
           />
           {ready && items.length === 0 ? (
-            <Note boxed title="No gates yet" text="Got a side gate the map doesn’t know about? Add it and skip the long way round." />
+            <Note boxed title="No shortcuts yet" text="Cut through the void deck? Slip out a side gate? Add the spot and skip the long way round." />
           ) : null}
           <Text style={[styles.side, styles.foot, { color: p.mute }]}>
-            Your gates stay on this phone. To plan a walk, we send only where the gate is and where you’re headed. Times through a gate are our best guess.
+            Your shortcuts stay on this phone. To plan a walk, we send only where the shortcut is and where you’re headed. Walking times by shortcut are our best guess.
           </Text>
         </ScrollView>
         <Toast low toast={toast} onGone={clear} />
       </View>
       {inExpoGo ? null : (
         <View style={[styles.side, styles.actions, { paddingBottom: insets.bottom + 10 }]}>
-          <Button label="Add a gate" onPress={() => router.push('/add-gate')} />
+          <Button label="Add a shortcut" onPress={() => router.push('/add-gate')} />
         </View>
       )}
     </View>
@@ -67,12 +67,12 @@ function Row({ gate, onRemove }: { gate: Gate; onRemove(): void }) {
   const p = usePalette();
   return (
     <View style={[styles.row, { borderBottomColor: p.line }]}>
-      <GateIcon size={24} color={p.ink} />
+      <ShortcutIcon size={24} color={p.ink} />
       <View style={styles.words}>
-        <Text style={[styles.name, { color: p.ink }]}>{gate.name}</Text>
+        <Text style={[styles.name, { color: p.ink }]}>{gateTitle(gate)}</Text>
         {gate.near ? <Text style={[styles.near, { color: p.mute }]}>Near {gate.near}</Text> : null}
       </View>
-      <Press onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${gate.name}`} style={styles.remove}>
+      <Press onPress={onRemove} accessibilityRole="button" accessibilityLabel={`Remove ${gateTitle(gate)}`} style={styles.remove}>
         <Text style={[styles.removeText, { color: p.ink }]}>Remove</Text>
       </Press>
     </View>

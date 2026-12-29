@@ -1,4 +1,4 @@
-import { gateName, gateNews, isGate } from './gates';
+import { gateName, gateNews, gateTitle, isGate } from './gates';
 
 describe('isGate', () => {
   it('knows a gate from anything else', () => {
@@ -9,8 +9,17 @@ describe('isGate', () => {
 
 describe('gateName', () => {
   it('goes by the road, when that is known', () => {
-    expect(gateName('Marine Parade Rd')).toBe('Gate on Marine Parade Rd');
-    expect(gateName(null)).toBe('Your gate');
+    expect(gateName('Marine Parade Rd')).toBe('Shortcut on Marine Parade Rd');
+    expect(gateName(null)).toBe('Your shortcut');
+  });
+});
+
+describe('gateTitle', () => {
+  it('calls the first ones shortcuts too', () => {
+    const at = { lat: 1.31, lng: 103.93, near: '' };
+    expect(gateTitle({ ...at, name: 'Gate on Circuit Rd' })).toBe('Shortcut on Circuit Rd');
+    expect(gateTitle({ ...at, name: 'Your gate' })).toBe('Your shortcut');
+    expect(gateTitle({ ...at, name: 'Shortcut on Circuit Rd' })).toBe('Shortcut on Circuit Rd');
   });
 });
 

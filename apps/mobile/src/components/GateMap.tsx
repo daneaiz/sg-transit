@@ -8,7 +8,7 @@ import { useMapLook } from '../hooks/useMapLook';
 import { usePalette } from '../hooks/usePalette';
 import { locateTarget } from '../lib/mapData';
 import { MeMark } from './MeMark';
-import { GateIcon } from './ui/Icons';
+import { ShortcutIcon } from './ui/Icons';
 import { MapCredit } from './ui/MapCredit';
 import { MapVeil } from './ui/MapVeil';
 
@@ -74,7 +74,7 @@ function Board({ ref, start, me, foot, onRest, map }: GateMapProps & { map: Retu
       <View pointerEvents="none" style={styles.middle}>
         {/* Its foot stands on the middle of the map. */}
         <View style={styles.pin}>
-          <View style={[styles.head, { backgroundColor: p.button, borderColor: p.onButton }]}><GateIcon size={26} color={p.onButton} /></View>
+          <View style={[styles.head, { backgroundColor: p.button, borderColor: p.onButton }]}><ShortcutIcon size={26} color={p.onButton} /></View>
           <View style={[styles.stalk, { backgroundColor: p.button }]} />
         </View>
       </View>

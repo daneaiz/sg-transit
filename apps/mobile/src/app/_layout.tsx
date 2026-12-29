@@ -27,8 +27,8 @@ export default function RootLayout() {
         <Stack.Screen name="stop-map/[code]" options={{ title: 'Where the stop is', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="add-place" options={{ title: 'Add a place' }} />
         <Stack.Screen name="find-stop" options={{ title: 'Find a bus stop', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="gates" options={{ title: 'Saved gates' }} />
-        <Stack.Screen name="add-gate" options={{ title: 'Add a gate', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="gates" options={{ title: 'Saved shortcuts' }} />
+        <Stack.Screen name="add-gate" options={{ title: 'Add a shortcut', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       </Stack>
     </>

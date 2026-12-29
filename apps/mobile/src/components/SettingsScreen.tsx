@@ -68,7 +68,7 @@ export function SettingsScreen() {
           {state === 'granted' || state === 'imprecise' ? (
             <Row name="Location check" value="How sure is it?" onPress={() => setOpen('location')} />
           ) : null}
-          <Row name="Saved gates" value={gates > 0 ? String(gates) : 'None yet'} onPress={() => router.push('/gates')} />
+          <Row name="Saved shortcuts" value={gates > 0 ? String(gates) : 'None yet'} onPress={() => router.push('/gates')} />
           <Row name="Map and bus data" value="Credits" onPress={() => setOpen('credits')} />
           {collection.badges.length > 0 ? (
             <Row

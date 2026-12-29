@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { theme, type TripLeg } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import { legLabel, legStops, lineColor } from '../../lib/tripPlanner';
-import { GateIcon } from '../ui/Icons';
+import { ShortcutIcon } from '../ui/Icons';
 import { LegPlate } from '../ui/Plate';
 import { Text } from '../ui/Text';
 
@@ -68,8 +68,8 @@ function Leg({ leg, address, children }: { leg: TripLeg; address?: string | null
         {address ? <Text style={[styles.soft, { color: p.mute }]}>{address}</Text> : null}
         {walk ? (
           <View style={styles.walk}>
-            {leg.gate ? <GateIcon size={17} color={p.mute} /> : null}
-            <Text style={[styles.soft, styles.walkText, { color: p.mute }]}>{legLabel(leg)}{leg.gate ? ', through your gate' : ''}</Text>
+            {leg.gate ? <ShortcutIcon size={17} color={p.mute} /> : null}
+            <Text style={[styles.soft, styles.walkText, { color: p.mute }]}>{legLabel(leg)}{leg.gate ? ', by your shortcut' : ''}</Text>
           </View>
         ) : (
           <View accessible accessibilityLabel={`${legLabel(leg)}, ${legStops(leg)}, ${leg.minutes} min`} style={styles.ride}>
