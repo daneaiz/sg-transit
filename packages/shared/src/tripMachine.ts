@@ -46,6 +46,8 @@ export const FIX_FRESH_MS = 30_000;
  */
 const END_KM = 0.3;
 const ON_LINE_KM = 0.05;
+/** A walk's place along its way moves on only by this much: location wanders a little, and the map turns with it. */
+const WANDER_KM = 0.015;
 /** Share of a leg's planned minutes that must pass before "This is my stop" counts the whole leg. */
 const PLAUSIBLE_SHARE = 0.3;
 /** Between fixes a bus on a ride may have gone this fast: how far on to look after the phone was locked. */
@@ -158,9 +160,14 @@ class Step {
     const lastFixAt = this.t.lastFixAt;
     this.t.lastFixAt = f.at;
     if (this.leg.ride) return this.rideFix(f, now, lastFixAt);
-    if (this.walking) return nearEnd(this.leg, f) ? this.endLeg(now) : this.t;
-
     const s = this.state;
+    if (this.walking) {
+      if (nearEnd(this.leg, f)) return this.endLeg(now);
+      const { km } = snapOnLine(this.leg, f, s.km);
+      if (Math.abs(km - s.km) >= WANDER_KM) s.km = km;
+      return this.t;
+    }
+
     // The time estimate may have moved reached on past the last fix: search on from there.
     const snap = snapOnLine(this.leg, f, Math.max(s.km, this.leg.stops[s.reached].km));
     s.km = snap.km;
@@ -190,14 +197,21 @@ class Step {
   }
 
   private tick(now: number): ActiveTrip | null {
-    const s = this.state;
     // Never on a ride: one the rider forgot to end would go on collecting stops.
     if (this.vehicleRiding && !this.leg.ride && locationLost(this.t, now)) {
       this.reach(timeIndex(this.leg, lastKnown(this.t), now));
     }
     if (now - this.t.startedAt >= EXPIRE_MS) return this.endEarly();
-    if (this.walking && now - s.startedAt! >= this.leg.minutes * 60_000) return this.endLeg(now);
+    // With location the walk ends where it ends, however long it takes.
+    if (this.walking && locationLost(this.t, now) && this.walkedByTime(now)) return this.endLeg(now);
     return this.t;
+  }
+
+  /** What was left of the walk from the last place known would be done by now. */
+  private walkedByTime(now: number): boolean {
+    const last = lastKnown(this.t);
+    const left = this.leg.km > 0 ? 1 - last.km / this.leg.km : 1;
+    return now - last.at >= left * this.leg.minutes * 60_000;
   }
 
   private myStop(now: number): ActiveTrip | null {

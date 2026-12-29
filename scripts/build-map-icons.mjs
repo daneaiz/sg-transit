@@ -1,4 +1,4 @@
-// Draws the plates behind station numbers and exit letters on the Explore map, its pin, and the arrow on the rider's dot, as apps/mobile/assets/map/*.png.
+// Draws the plates behind station numbers and exit letters on the Explore map, its pin, the mark of a shortcut, and the arrow on the rider's dot, as apps/mobile/assets/map/*.png.
 // Run `node scripts/build-map-icons.mjs` after changing a colour here or a line in packages/shared/src/mrt.ts.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
@@ -104,6 +104,22 @@ function pin({ fill, stem, edge, hole }) {
   }];
 }
 
+/** A shortcut's mark: an arrow cutting between two blocks, on a grid of 24 shown 14 wide, in a circle with an edge. As ShortcutIcon in the app. */
+const MARK = { size: 28, edge: 2.5, icon: 14, blocks: [[2, 2], [14, 14]], lines: [[4, 20, 20, 4], [13, 4, 20, 4], [20, 4, 20, 11]] };
+
+function shortcut({ pin: fill, hole }) {
+  const [inner, outer] = [rgb(fill), rgb(hole)];
+  const { size, edge, icon, blocks, lines } = MARK;
+  const mid = size / 2;
+  return [size, size, (px, py) => {
+    const far = Math.hypot(px - mid, py - mid);
+    if (far > mid) return null;
+    if (far > mid - edge) return outer;
+    const [x, y] = [px, py].map((v) => ((v - mid) * 24) / icon + 12);
+    return lines.some((l) => toLine(x, y, l) <= 1.2) || blocks.some(([l, t]) => inBox(x - l, y - t, 8, 8, 0, 2)) ? outer : inner;
+  }];
+}
+
 /** Points up, just clear of the rider's dot. 48 square, with the dot in the middle, to turn around it. */
 const FACING = { size: 48, tip: 4.4, foot: 10.4, half: 4.8, round: 0.9 };
 
@@ -127,6 +143,7 @@ for (const [mode, m] of Object.entries(MODES)) {
   write(`exit-${mode}`, plate({ width: 18, height: 18, radius: 5, border: 4 / 3, fill: m.exit, edge: m.edge }));
   write(`picked-exit-${mode}`, plate({ width: 28, height: 28, radius: 7, border: 2, fill: m.picked, edge: m.pickedEdge }));
   write(`pin-${mode}`, pin({ fill: m.pin, stem: m.stem, edge: m.edge, hole: m.hole }));
+  write(`shortcut-${mode}`, shortcut(m));
   for (const [line, fill] of [...lines, ["LRT", LRT]]) {
     write(`plate-${line.toLowerCase()}-${mode}`, plate({ width: 40, height: 20, radius: 5, border: 4 / 3, fill, edge: m.edge }));
   }

@@ -223,6 +223,19 @@ describe("walk legs", () => {
     expect(effects).toEqual([]);
   });
 
+  it("wait for a slow walker while there is location, and go on from where it was lost", () => {
+    const long = leg("walk", "", pt(0, 0), pt(1, 0), [0, 1], 10, "W");
+    const seen = (km: number, min: number) => ({ type: "fix" as const, fix: fixOn(long, km, T0 + min * MIN), now: T0 + min * MIN });
+    const slow = run(startTrip(plan(long, bus), "X", T0, emptyCollection()), seen(0.2, 5), seen(0.5, 12), { type: "tick", now: T0 + 12 * MIN }).trip!;
+    expect(slow.legs[0]).toMatchObject({ status: "riding" });
+    expect(slow.legs[0].km).toBeCloseTo(0.5);
+    // Wandering a few metres does not count as moving.
+    expect(run(slow, seen(0.51, 12.1)).trip!.legs[0].km).toBeCloseTo(0.5, 6);
+    // Half of it is left, so 5 minutes.
+    expect(run(slow, { type: "tick", now: T0 + 16.9 * MIN }).trip!.legs[0].status).toBe("riding");
+    expect(run(slow, { type: "tick", now: T0 + 17 * MIN }).trip!.legs[0].status).toBe("done");
+  });
+
   it("finish on a good fix near their end", () => {
     const now = T0 + 11 * MIN;
     const { trip } = run(onWalk(), { type: "fix", fix: fixOn(walk, 0.28, now), now });

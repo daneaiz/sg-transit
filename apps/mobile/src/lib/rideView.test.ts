@@ -4,7 +4,7 @@ import {
 } from '@transport/shared';
 import { atStop, atWalkStart, findingStop, resultHeadline,
   advanceLabel, arrivedLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, fitCamera, followBearing, tripBounds, tripEnds, noFixFallback,
-  noXpNote, passedLines, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, mapLabels, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
+  noXpNote, passedLines, placeOnFoot, resultFacts, riddenParts, rideSummary, guessing, guessKm, guessNote, kmRidden, mapLabels, timelineStops, rideLabels, tripLinesGeoJSON, tripLit, walkOver, wayNotice,
 } from './rideView';
 
 // Stops 1 km apart heading north from (1.30, 103.80).
@@ -478,6 +478,33 @@ describe('guessing where a train is', () => {
   it('says why', () => {
     expect(guessNote('granted')).toContain('No GPS down here');
     expect(guessNote('denied')).toContain('Location is off');
+  });
+});
+
+describe('a walk on the map', () => {
+  const t = start(emptyCollection(), walk, bus); // 5 minutes for 1 km
+  const MIN = 60_000;
+  const fix = (km: number, at: number, accuracy = 10) => ({ lat: 1.3 + km * KM_LAT, lng: 103.8005, accuracy, speed: 0, at });
+  it('puts the rider where the phone is, on foot and waiting but not on board', () => {
+    expect(placeOnFoot(t, fix(0.3, T0), T0)).toEqual({ lat: 1.3 + 0.3 * KM_LAT, lng: 103.8005 });
+    expect(placeOnFoot(t, fix(0.3, T0, 80), T0)).toBeNull();
+    expect(placeOnFoot(t, fix(0.3, T0), T0 + MIN)).toBeNull();
+    expect(placeOnFoot(t, null, T0)).toBeNull();
+    const waiting = run(t, { type: 'arrived', now: T0 });
+    expect(placeOnFoot(waiting, fix(0.95, T0), T0)).not.toBeNull();
+    expect(placeOnFoot(run(waiting, { type: 'board', at: T0, evidence: 'moving' }), fix(0.95, T0), T0)).toBeNull();
+  });
+  it('goes on from the last place seen, as a guess after half a minute', () => {
+    const seen = run(t, { type: 'fix', fix: fix(0.2, T0 + 3 * MIN), now: T0 + 3 * MIN });
+    expect(guessing(seen, T0 + 3 * MIN + 29_000)).toBe(false);
+    expect(guessing(seen, T0 + 4 * MIN)).toBe(true);
+    expect(currentKm(seen, T0 + 4 * MIN)).toBeCloseTo(0.4);
+    expect(guessKm(seen, T0 + 4 * MIN)).toBeCloseTo(0.4);
+  });
+  it('waits half a minute for the first location', () => {
+    expect(guessing(t, T0 + 29_000)).toBe(false);
+    expect(guessing(t, T0 + 30_000)).toBe(true);
+    expect(guessNote('granted', true)).toBe("No GPS right now, so we're guessing where you are from a normal walking pace.");
   });
 });
 

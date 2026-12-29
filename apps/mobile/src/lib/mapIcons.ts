@@ -4,6 +4,12 @@ import type { MapMode } from './osmStyle';
 
 export const FACING_ICON = { facing: require('../../assets/map/facing.png') as number };
 
+/** A shortcut of the rider's, as GateMark draws it. */
+export const SHORTCUT_ICONS: Record<MapMode, Record<string, number>> = {
+  light: { 'shortcut-light': require('../../assets/map/shortcut-light.png') },
+  dark: { 'shortcut-dark': require('../../assets/map/shortcut-dark.png') },
+};
+
 /** The names are those that exploreLook asks for. */
 export const MAP_ICONS: Record<MapMode, Record<string, number>> = {
   light: {

@@ -19,7 +19,7 @@ import { useToast } from '../../hooks/useToast';
 import { useTripClock } from '../../hooks/useTripClock';
 import { useTripLocation } from '../../hooks/useTripLocation';
 import {
-  arrivedLabel, atStop, atWalkStart, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, mapLabels, passedLines, rideButtons, rideSummary,
+  arrivedLabel, atStop, atWalkStart, advanceLabel, boardHint, boardingGate, boardingLeg, changingTrains, currentKm, endTripBody, findingStop, followBearing, guessing, guessKm, guessNote, kmRidden, mapLabels, passedLines, placeOnFoot, rideButtons, rideSummary,
   timelineStops, tripLit, walkOver, wayNotice,
 } from '../../lib/rideView';
 import { DRAWER, firstShown } from '../../lib/stopDrawer';
@@ -171,10 +171,10 @@ export function RideView() {
   const arrived = arrivedLabel(trip);
   const summary = rideSummary(trip, collection, boardGate.ready);
   const buttons = rideButtons(trip, now);
-  // In a tunnel the train moves on by the time, until location is back.
+  // In a tunnel the train moves on by the time, until location is back. So does a walk.
   const guess = guessing(trip, now);
   const km = guess ? guessKm(trip, now) : currentKm(trip, now);
-  const marker = pointAtKm(leg, km);
+  const marker = placeOnFoot(trip, fix, now) ?? pointAtKm(leg, km);
   // No destination: the rider says when it ends, and it can be called off before boarding.
   const ride = isRide(trip);
   const finding = findingStop(granted, lastFixAt, since.at, now);
@@ -226,7 +226,7 @@ export function RideView() {
       legs={trip.plan.legs.slice(trip.leg)}
       from={trip.leg === 0 ? 'Start' : leg.stops[0].name}
       to={trip.to}
-      now={atWalkStart(trip, fix, now) ? 'here' : 'next'}
+      now={atWalkStart(trip, fix, now) ? 'here' : guess ? 'guess' : 'next'}
     />
   ) : <StopRows {...timeline} />;
 
@@ -294,7 +294,7 @@ export function RideView() {
               passed={passed}
               lit={lit}
               labels={mapLabels(trip)}
-              note={guess ? guessNote(state) : null}
+              note={guess ? guessNote(state, leg.mode === 'walk') : null}
               km={kmRidden(trip, km)}
               foot={DRAWER.radius}
             />
@@ -306,7 +306,7 @@ export function RideView() {
         </View>
       ) : (
         <>
-          {guess ? <Text style={[styles.note, { color: p.mute, backgroundColor: p.panel }]}>{guessNote(state)}</Text> : null}
+          {guess ? <Text style={[styles.note, { color: p.mute, backgroundColor: p.panel }]}>{guessNote(state, leg.mode === 'walk')}</Text> : null}
           <Appear key={trip.leg} from={0} style={styles.fill}>
             {leg.mode === 'walk'
               ? <ScrollView style={styles.fill} contentContainerStyle={styles.journey}>{ahead}</ScrollView>

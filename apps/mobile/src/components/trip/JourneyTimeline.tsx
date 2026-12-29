@@ -15,8 +15,8 @@ type Props = {
   /** The address of the start, when it is where the rider is. */
   address?: string | null;
   to: string;
-  /** On the way: still at the first place, which blinks yellow, or past it, when the next one blinks red. */
-  now?: 'here' | 'next';
+  /** On the way: still at the first place, which blinks yellow, or past it, when the next one blinks red. In grey when where the rider is is a guess. */
+  now?: 'here' | 'next' | 'guess';
   /** More to show under a leg. */
   extra?(leg: TripLeg, index: number): ReactNode;
 };
@@ -32,7 +32,7 @@ export function JourneyTimeline({ legs, from, address, to, now, extra }: Props) 
           // Not a View: places must be siblings of the legs to sit above their lines.
           <Fragment key={i}>
             <Leg leg={leg} address={i === 0 ? address : null}>{extra?.(leg, i)}</Leg>
-            <Place name={last ? to : leg.towards} end={last} blinks={i === 0 && now === 'next' ? 'next' : undefined} />
+            <Place name={last ? to : leg.towards} end={last} blinks={i === 0 && now !== 'here' ? now : undefined} />
           </Fragment>
         );
       })}
@@ -40,17 +40,17 @@ export function JourneyTimeline({ legs, from, address, to, now, extra }: Props) 
   );
 }
 
-function Place({ name, end, blinks }: { name: string; end?: boolean; blinks?: 'here' | 'next' }) {
+function Place({ name, end, blinks }: { name: string; end?: boolean; blinks?: Props['now'] }) {
   const p = usePalette();
   const on = useBlink(!!blinks);
-  const look = blinks === 'next' ? { borderColor: theme.alertDeep, backgroundColor: p.bg } : end ? styles.end : { borderColor: p.ink, backgroundColor: p.bg };
+  const look = blinks === 'next' ? { borderColor: theme.alertDeep, backgroundColor: p.bg } : end && !blinks ? styles.end : { borderColor: p.ink, backgroundColor: p.bg };
   return (
     <View style={styles.place}>
       <View style={styles.rail}>
         <View>
           {blinks === 'here' ? <View style={[styles.glow, { opacity: on ? 1 : 0 }]}><Glow size={DOT} /></View> : null}
           <View style={[styles.dot, look]} />
-          {blinks ? <Blink on={on} size={DOT} edge={EDGE} color={blinks === 'here' ? theme.accent : theme.alert} /> : null}
+          {blinks ? <Blink on={on} size={DOT} edge={EDGE} color={BLINKS[blinks]} /> : null}
         </View>
       </View>
       <Text style={[styles.name, { color: p.ink }]}>{name}</Text>
@@ -96,6 +96,7 @@ function Leg({ leg, address, children }: { leg: TripLeg; address?: string | null
 /** How far a leg's line runs on under the place above and below it. */
 const REACH = 13;
 const DOT = 16;
+const BLINKS = { here: theme.accent, next: theme.alert, guess: theme.light.mute };
 const EDGE = 4;
 /** Enough for a tall leg: those that do not fit are cut off. */
 const WALK_DOTS = 20;

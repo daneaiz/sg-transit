@@ -1,4 +1,4 @@
-import { Camera, GeoJSONSource, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
+import { Camera, GeoJSONSource, Images, Layer, Map, Marker } from '@maplibre/maplibre-react-native';
 import type { CameraRef, ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { Animated, Image, StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
@@ -12,10 +12,9 @@ import { useMapLook } from '../../hooks/useMapLook';
 import { usePalette } from '../../hooks/usePalette';
 import { onScreen } from '../../lib/compass';
 import { linesGeoJSON, pointsGeoJSON } from '../../lib/mapData';
-import { FACING_ICON } from '../../lib/mapIcons';
+import { FACING_ICON, SHORTCUT_ICONS } from '../../lib/mapIcons';
 import { MOVE_MS, SETTLE } from '../../lib/motion';
 import { fitCamera, guessNote, tripBounds, tripLinesGeoJSON, tripStopsGeoJSON, type MapLabel } from '../../lib/rideView';
-import { GateMark } from '../GateMark';
 import { Stations } from '../quest/Network';
 import { Reveal } from '../ui/Appear';
 import { Icon, RouteIcon } from '../ui/Icons';
@@ -89,6 +88,7 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
   const lines = useMemo(() => tripLinesGeoJSON(plan, colors), [plan, colors]);
   const dots = useMemo(() => tripStopsGeoJSON(plan), [plan]);
   const done = useMemo(() => linesGeoJSON(passed), [passed]);
+  const shortcuts = useMemo(() => pointsGeoJSON(plan.legs.flatMap((l) => l.gate ?? [])), [plan]);
   const glow = useMemo(() => pointsGeoJSON(lit), [lit]);
   const leg = plan.legs[legIndex];
   const zoom = FOLLOW_ZOOM[leg.mode];
@@ -173,9 +173,14 @@ function Route({ plan, legIndex, waiting, marker, bearing, passed, lit, labels, 
             style={look.tripStop}
           />
         </GeoJSONSource>
-        {plan.legs.map((l, i) => (l.gate ? (
-          <Marker key={`gate-${i}`} id={`gate-${i}`} lngLat={[l.gate.lng, l.gate.lat]} anchor="center"><GateMark /></Marker>
-        ) : null))}
+        {/* A layer, not a marker, so that the name of a stop beside it stays on top. */}
+        <Images images={SHORTCUT_ICONS[map.mode]} />
+        <GeoJSONSource id="trip-shortcuts" data={shortcuts}>
+          <Layer
+            id="trip-shortcut" type="symbol"
+            style={{ iconImage: `shortcut-${map.mode}`, iconAllowOverlap: true, iconIgnorePlacement: true }}
+          />
+        </GeoJSONSource>
         {labels.map((l) => (
           <Marker key={l.key} id={`label-${l.key}`} lngLat={[l.at.lng, l.at.lat]} anchor="bottom" offset={[0, -8]}>
             {/* From far out only the trip's end is named: the others would pile up. */}

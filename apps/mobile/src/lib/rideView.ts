@@ -199,18 +199,25 @@ export function mapLabels(t: ActiveTrip): MapLabel[] {
   return labels;
 }
 
-/** Whether a train's place on the map is a guess, as it is in a tunnel: no good fix has come for a while. */
+/** Whether the place on the map of a train or a walk is a guess, as in a tunnel: no good fix has come for a while. */
 export function guessing(t: ActiveTrip, now: number): boolean {
   const s = t.legs[t.leg];
-  if (t.plan.legs[t.leg].mode !== 'mrt' || s.status !== 'riding') return false;
-  // Boarded by a moving fix: the first one on the line is about to come.
-  const justSeen = s.evidence === 'moving' && now - s.startedAt! < FIX_FRESH_MS;
+  const { mode } = t.plan.legs[t.leg];
+  if (mode === 'bus' || s.status !== 'riding') return false;
+  // Just set off on foot, or boarded by a moving fix: the first one is about to come.
+  const justSeen = (mode === 'walk' || s.evidence === 'moving') && now - s.startedAt! < FIX_FRESH_MS;
   return locationLost(t, now) && !justSeen;
 }
 
 /** Why it is a guess. */
-export const guessNote = (state: LocationState): string =>
-  `${state === 'granted' ? 'No GPS down here' : 'Location is off'}, so we're guessing where you are from the time you boarded.`;
+export const guessNote = (state: LocationState, walking = false): string =>
+  `${state === 'granted' ? `No GPS ${walking ? 'right now' : 'down here'}` : 'Location is off'}, so we're guessing where you are from ${walking ? 'a normal walking pace' : 'the time you boarded'}.`;
+
+/** Where the phone is, when the rider is on foot or waiting: they may cut through, or stop on the way. null on board, or without a good fix. */
+export function placeOnFoot(t: ActiveTrip, fix: Fix | null, now: number): Point | null {
+  const onBoard = isVehicle(t.plan.legs[t.leg]) && t.legs[t.leg].status === 'riding';
+  return fix && !onBoard && isGoodFix(fix, now) ? { lat: fix.lat, lng: fix.lng } : null;
+}
 
 /** Where the timetable puts a train between two fixes: past the station last reached, and not beyond the next. */
 export function guessKm(t: ActiveTrip, now: number): number {
@@ -277,10 +284,8 @@ export function timelineStops(t: ActiveTrip, c: Collection): TimelineStop[] {
 export function currentKm(t: ActiveTrip, now: number): number {
   const leg = t.plan.legs[t.leg], s = t.legs[t.leg];
   if (s.status === 'waiting') return 0;
-  if (!isVehicle(leg)) {
-    const share = (now - s.startedAt!) / (Math.max(leg.minutes, 1) * 60_000);
-    return Math.min(Math.max(share, 0), 1) * leg.km;
-  }
+  // On from the last place seen, at the pace of the plan.
+  if (!isVehicle(leg)) return timeKm(leg, lastKnown(t), now);
   return Math.max(s.km, leg.stops[s.reached].km);
 }
 
