@@ -7,9 +7,11 @@ import { Toast } from '../components/trip/Toast';
 import { BackLink } from '../components/ui/Button';
 import { Icon } from '../components/ui/Icons';
 import { Note } from '../components/ui/Note';
+import { PageTop } from '../components/ui/PageTop';
 import { Text } from '../components/ui/Text';
 import { usePalette } from '../hooks/usePalette';
 import { useToast } from '../hooks/useToast';
+import { lightApp } from '../lib/flavour';
 import { goBack } from '../lib/goBack';
 
 /** Finds places to save, one after another. */
@@ -20,9 +22,13 @@ export default function AddPlaceRoute() {
   const { toast, say, clear } = useToast();
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
+      {lightApp ? <PageTop title="Add a place" back="Saved" onBack={goBack} /> : (
+        <View style={styles.side}>
+          <BackLink label="Saved" onPress={goBack} />
+          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Add a place</Text>
+        </View>
+      )}
       <View style={styles.side}>
-        <BackLink label="Saved" onPress={goBack} />
-        <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Add a place</Text>
         <View style={[styles.search, { backgroundColor: p.panel }]}>
           <Icon name="search" size={20} color={p.mute} />
           <Field label="Find a place" placeholder="Place or postal code" value={query} onChange={setQuery} autoFocus />

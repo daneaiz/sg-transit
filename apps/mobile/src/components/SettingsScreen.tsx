@@ -27,6 +27,7 @@ import { Confirm, DANGER } from './ui/Confirm';
 import { Drawer } from './ui/Drawer';
 import { Icon } from './ui/Icons';
 import { Press } from './ui/Press';
+import { PageTop } from './ui/PageTop';
 import { Text } from './ui/Text';
 import { Toggle } from './ui/Toggle';
 
@@ -46,9 +47,11 @@ export function SettingsScreen() {
 
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      <View style={styles.side}><BackLink label={lightApp ? 'Back' : 'Me'} onPress={goBack} /></View>
+      {lightApp ? <PageTop title="Settings" back="Explore" onBack={goBack} /> : (
+        <View style={styles.side}><BackLink label="Me" onPress={goBack} /></View>
+      )}
       <ScrollView contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + 24 }]}>
-        <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Settings</Text>
+        {lightApp ? null : <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Settings</Text>}
 
         <Text style={[styles.name, styles.look, { color: p.ink }]}>Look</Text>
         <LookPicker look={look} onChange={(next) => { tick(); changeSettings({ look: next }); }} />

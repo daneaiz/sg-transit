@@ -3,10 +3,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LoudnessPicker } from '../components/LoudnessPicker';
 import { BackLink } from '../components/ui/Button';
 import { Fold } from '../components/ui/Fold';
+import { PageTop } from '../components/ui/PageTop';
 import { Text } from '../components/ui/Text';
 import { Toggle } from '../components/ui/Toggle';
 import { usePalette } from '../hooks/usePalette';
 import { changeSettings, useSettings } from '../hooks/useSettings';
+import { lightApp } from '../lib/flavour';
 import { goBack } from '../lib/goBack';
 import { SHOWN_SOUNDS } from '../lib/loudness';
 import { play } from '../lib/sounds';
@@ -18,10 +20,12 @@ export default function SoundsRoute() {
   const { sounds: on, loudness } = useSettings();
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      <View style={styles.side}><BackLink label="Settings" onPress={goBack} /></View>
+      {lightApp ? <PageTop title="Sounds" back="Settings" onBack={goBack} /> : (
+        <View style={styles.side}><BackLink label="Settings" onPress={goBack} /></View>
+      )}
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
         <View style={styles.side}>
-          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Sounds</Text>
+          {lightApp ? null : <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Sounds</Text>}
           <Text style={[styles.lead, { color: p.mute }]}>
             Tap the bars to set how loud, and hear it. Quiet whenever your phone is on silent.
           </Text>

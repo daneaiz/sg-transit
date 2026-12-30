@@ -8,6 +8,7 @@ import { BackLink, Button } from '../components/ui/Button';
 import { GlideList } from '../components/ui/GlideList';
 import { ShortcutIcon } from '../components/ui/Icons';
 import { Note } from '../components/ui/Note';
+import { PageTop } from '../components/ui/PageTop';
 import { Press } from '../components/ui/Press';
 import { Text } from '../components/ui/Text';
 import { savedGates } from '../hooks/useGates';
@@ -15,6 +16,7 @@ import { usePalette } from '../hooks/usePalette';
 import { useSavedList } from '../hooks/useSaved';
 import { useToast } from '../hooks/useToast';
 import { inExpoGo } from '../lib/expoGo';
+import { lightApp } from '../lib/flavour';
 import { gateKey, gateTitle } from '../lib/gates';
 import { goBack } from '../lib/goBack';
 import { restored } from '../lib/savedThings';
@@ -34,11 +36,13 @@ export default function GatesRoute() {
   };
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      <View style={styles.side}><BackLink label="Settings" onPress={goBack} /></View>
+      {lightApp ? <PageTop title="Saved shortcuts" back="Settings" onBack={goBack} /> : (
+        <View style={styles.side}><BackLink label="Settings" onPress={goBack} /></View>
+      )}
       <View style={styles.fill}>
         <ScrollView style={styles.fill} contentContainerStyle={styles.page}>
           <View style={styles.side}>
-            <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Saved shortcuts</Text>
+            {lightApp ? null : <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Saved shortcuts</Text>}
             <Text style={[styles.lead, { color: p.mute }]}>Trips that start or end near a shortcut use it when it’s quicker.</Text>
           </View>
           <GlideList

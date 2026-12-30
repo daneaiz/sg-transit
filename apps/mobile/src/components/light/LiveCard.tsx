@@ -7,9 +7,10 @@ import { useNotice } from '../../hooks/useNotice';
 import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
 import { usePins } from '../../hooks/usePins';
-import { cardBuses, type CardBus } from '../../lib/cardBuses';
+import { cardBuses, moreBuses, type CardBus } from '../../lib/cardBuses';
 import { NO_TIMES, steadyKeys, timesGrey, timesMissing, towards } from '../../lib/stopView';
 import { Appear } from '../ui/Appear';
+import { Icon } from '../ui/Icons';
 import { LoadingLine } from '../ui/Loading';
 import { Plate } from '../ui/Plate';
 import { Press } from '../ui/Press';
@@ -62,7 +63,9 @@ function Stop({ stop, live, me, nearest }: { stop: BusStop; live: boolean; me: P
   const rows = data ? mergeServices(data.services, stopServices[code]) : [];
   const keys = steadyKeys(rows);
   const { pinned } = usePins(code, rows);
-  const buses = cardBuses(rows, pinned, now, SHOWN).map((bus) => {
+  const shown = cardBuses(rows, pinned, now, SHOWN);
+  const more = moreBuses(rows, shown);
+  const buses = shown.map((bus) => {
     const row = rows[bus.index];
     return { ...bus, key: keys[bus.index], to: towards(row, findRoute(row.service, code, row.destination)?.route.stops.at(-1), stops) };
   });
@@ -71,12 +74,12 @@ function Stop({ stop, live, me, nearest }: { stop: BusStop; live: boolean; me: P
   const far = me ? formatKm(distanceKm(me, stop)) : null;
   const spoken = buses.map(({ service, to, next, then }) => (
     `bus ${service}${to ? ` to ${to}` : ''} ${next === 'Arr' ? 'arriving' : `in ${next}`}${then ? `, then ${then}` : ''}`
-  )).join('. ');
+  )).concat(more ?? []).join('. ');
   return (
     <Press
       onPress={() => router.push(`/stop/${code}`)}
       accessibilityRole="button"
-      accessibilityLabel={`${stop.name}, stop ${code}${nearest ? ', nearest to you' : ''}${far ? `, ${far} away` : ''}. ${spoken || (message ?? 'Loading')}`}
+      accessibilityLabel={`${stop.name}, stop ${code}${nearest ? ', nearest to you' : ''}${far ? `, ${far} away` : ''}. ${buses.length > 0 && !missing ? spoken : message ?? 'Loading'}`}
       style={styles.card}
     >
       <View style={styles.head}>
@@ -91,6 +94,12 @@ function Stop({ stop, live, me, nearest }: { stop: BusStop; live: boolean; me: P
       {buses.length > 0 && !missing ? (
         <Appear from={4} style={styles.buses}>
           {buses.map(({ key, to, ...bus }) => <Bus key={key} bus={bus} to={to} old={old} />)}
+          {more ? (
+            <View style={styles.more}>
+              <Text style={[styles.moreText, { color: p.ink }]} maxFontSizeMultiplier={MOST}>{more}</Text>
+              <Icon name="chevron-right" size={16} color={p.ink} />
+            </View>
+          ) : null}
         </Appear>
       ) : message === null ? <LoadingLine text="Loading bus times" style={styles.wait} />
         : <Text style={[styles.message, { color: p.mute }]} maxFontSizeMultiplier={MOST}>{message}</Text>}
@@ -124,9 +133,10 @@ function Bus({ bus, to, old }: { bus: CardBus; to?: string; old: boolean }) {
 }
 
 /** How tall it is unless text is set large. The map goes by it until the card has been measured. */
-export const CARD = 186;
+export const CARD = 214;
 const ROW = 40;
-const TIMES = 6 + SHOWN * ROW;
+const MORE = 28;
+const TIMES = 6 + SHOWN * ROW + MORE;
 /** The width of a time: "15 min". */
 const TIME = 52;
 
@@ -142,6 +152,8 @@ const styles = StyleSheet.create({
   far: { fontSize: 15 },
   buses: { minHeight: TIMES, paddingTop: 6 },
   bus: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: ROW },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: MORE },
+  moreText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
   number: { minWidth: 58, alignItems: 'flex-start' },
   to: { flex: 1, fontSize: 16 },
   next: { alignItems: 'flex-end' },

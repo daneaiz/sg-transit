@@ -12,8 +12,8 @@ export default function SavedRoute() {
   const insets = useSafeAreaInsets();
   const { added } = useLocalSearchParams<{ added?: string }>();
   return (
-    <View style={[styles.fill, { paddingTop: insets.top + 12, backgroundColor: p.bg }]}>
-      <SavedPanel added={added !== undefined} foot={insets.bottom} onPlan={planTrip} onClose={goBack} />
+    <View style={[styles.fill, { backgroundColor: p.bg }]}>
+      <SavedPanel added={added !== undefined} foot={insets.bottom} onPlan={planTrip} onBack={goBack} />
     </View>
   );
 }
