@@ -1,4 +1,5 @@
 import { theme, type MapColors } from '@transport/shared';
+import { EXITS_FROM, pushes, type ExitSize } from './exitPush';
 import { quietInk, STREETS_FROM, STREETS_FULL, type MapMode } from './osmStyle';
 
 // How the line map is drawn, shared by the maps that use it. Values are MapLibre style expressions.
@@ -74,9 +75,8 @@ export type LineLook = ReturnType<typeof lineLook>;
 
 /** From here in, the Explore map names stations with their numbers. */
 export const NUMBERS_FROM = 14.5;
-/** From here in, it shows stops as dots to tap, and further in the station exits. */
+/** From here in, it shows stops as dots to tap. */
 export const STOPS_FROM = 14.3;
-const EXITS_FROM = 15.3;
 /** Until here, stops are drawn as on the home map. */
 export const FAR_STOPS_UNTIL = 15;
 
@@ -103,6 +103,12 @@ export const fading = (gone: boolean) => ({
 });
 
 const badge = (size: number) => ({ textField: ['get', 'code'] as unknown as string, textFont: BOLD, textSize: size, ...anyway });
+
+/** Moves a letter off the ones beside it: see exitPush. */
+const exitOffset = (size: ExitSize, points: number) =>
+  pick('push', pushes(size).map(({ key, x, y }) => [key, ['literal', [x / points, y / points]]]), ['literal', [0, 0]]);
+const EXIT_LETTER = 11;
+const PICKED_LETTER = 15;
 
 /**
  * A station's name and number plates. above: the plates over the station and the name over those. high: the same further up,
@@ -151,10 +157,14 @@ export function exploreLook(mode: MapMode, m: MapColors, faded: boolean) {
     /** Its stem ends in the middle of the stop, which shows around it. */
     pin: { iconImage: `pin-${mode}`, iconAnchor: 'bottom' as const, iconOffset: [0, 3] as [number, number], iconAllowOverlap: true, iconIgnorePlacement: true },
     exit: {
-      ...badge(11), iconImage: `exit-${mode}`, textColor: mode === 'dark' ? '#0f1928' : '#ffffff',
+      ...badge(EXIT_LETTER), iconImage: `exit-${mode}`, iconOffset: exitOffset('small', 1), textOffset: exitOffset('small', EXIT_LETTER),
+      textColor: mode === 'dark' ? '#0f1928' : '#ffffff',
       iconOpacity: strength, textOpacity: strength, iconOpacityTransition: FADE, textOpacityTransition: FADE,
     },
-    pickedExit: { ...badge(15), iconImage: `picked-exit-${mode}`, textColor: theme.map.ink },
+    pickedExit: {
+      ...badge(PICKED_LETTER), iconImage: `picked-exit-${mode}`, iconOffset: exitOffset('picked', 1), textOffset: exitOffset('picked', PICKED_LETTER),
+      textColor: theme.map.ink,
+    },
     ...signLook(mode, m, 'above'),
     exitsFrom: EXITS_FROM,
   };

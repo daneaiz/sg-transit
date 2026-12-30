@@ -99,7 +99,7 @@ function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, 
   const pickedStop = useMemo(() => pointsGeoJSON(stops.filter((s) => s.code === droppedOn)), [droppedOn]);
   const drop = usePinDrop(droppedOn, ready);
   const { pin, land, landNear, moving, rested } = useAim({ aim, ready, camera, onPick });
-  const pickedExits = useMemo(() => exitDots(stationName !== null ? [stationName] : []), [stationName]);
+  const pickedExits = useMemo(() => exitDots(stationName !== null ? [stationName] : [], 'picked'), [stationName]);
 
   // Goes to the rider once, when they are first found, unless they have started looking around.
   const [start] = useState(() => locateTarget(pickedPoint(aim?.first ?? null) ?? me));

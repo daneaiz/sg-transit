@@ -1,6 +1,7 @@
 import {
   distanceKm, findStop, lineColor, linesOf, stationExits, stations, stops as allStops, type BusStop, type Point, type Station, type StationExit,
 } from '@transport/shared';
+import { pushOf, type ExitSize } from './exitPush';
 import { boundsOf } from './mapData';
 import { NUMBERS_FROM } from './mapLayers';
 import { chipText } from './tripPlanner';
@@ -47,9 +48,9 @@ export const stationNumbers = (list: Station[]): Features<{ station: string; cod
   }),
 });
 
-/** Exits as dots, of one station or of every station. */
-export const exitDots = (names: string[]): Features<{ station: string; code: string }> => ({
-  type: 'FeatureCollection', features: names.flatMap((station) => exitsOf(station).map((e) => at(e, { station, code: e.code }))),
+/** Exits as dots, of one station or of every station. size: how large they are drawn. */
+export const exitDots = (names: string[], size: ExitSize = 'small'): Features<{ station: string; code: string; push: string }> => ({
+  type: 'FeatureCollection', features: names.flatMap((station) => exitsOf(station).map((e) => at(e, { station, code: e.code, push: pushOf(e, size) }))),
 });
 
 /** Further from a station than this, which of its exits is closest means nothing. */
