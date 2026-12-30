@@ -8,7 +8,6 @@ import { NEW_TABS, tipPlace, type Tab } from '../../lib/tabTips';
 import { TABS } from '../TabBar';
 import { Reveal } from '../ui/Appear';
 import { FootFade } from '../ui/FootFade';
-import { Icon } from '../ui/Icons';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 import { BELOW, MIDDLE, Nyala } from './Nyala';
@@ -23,7 +22,7 @@ const TROT_MS = 450;
 
 type Words = { title: string; text: string };
 
-/** Nyala on the tab bar, above the tab just opened for the first time, saying what it is for. He trots from one to the next. */
+/** Nyala on the tab bar, above the tab just opened for the first time, saying what it is for. He trots from one to the next. A tap on his words closes them. */
 export function TabTip({ tab, words, onClose }: { /** The tab he is on about; null for none. */ tab: Tab | null; words: Words | null; onClose(): void }) {
   const p = usePalette();
   const dark = useMode() === 'dark';
@@ -75,14 +74,17 @@ export function TabTip({ tab, words, onClose }: { /** The tab he is on about; nu
           <Reveal key={of} from={6} pointerEvents="box-none" style={StyleSheet.absoluteFill}>{of === tab && words ? (
             <>
               {still ? <View style={[styles.cat, { left: middle - CAT * MIDDLE }]}>{cat}</View> : null}
-              <View style={[styles.bubble, { left, width: bubble, backgroundColor: p.button }]}>
+              <Press
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel={`Nyala the cat says: ${words.title}. ${words.text}`}
+                accessibilityHint="Closes this"
+                style={[styles.bubble, { left, width: bubble, backgroundColor: p.button }]}
+              >
                 <View style={[styles.arrow, { left: middle - left - 6, backgroundColor: p.button }]} />
                 <Text style={[styles.title, { color: p.onButton }]}>{words.title}</Text>
                 <Text style={[styles.text, { color: p.onButton }]}>{words.text}</Text>
-                <Press onPress={onClose} accessibilityRole="button" accessibilityLabel="Close this tip" style={styles.close}>
-                  <Icon name="x" size={18} color={p.onButton} />
-                </Press>
-              </View>
+              </Press>
             </>
           ) : null}</Reveal>
         );
@@ -104,9 +106,8 @@ function Shown({ on, children }: { on: boolean; children: ReactNode }) {
 
 const styles = StyleSheet.create({
   cat: { position: 'absolute', left: 0, bottom: -CAT * BELOW },
-  bubble: { position: 'absolute', bottom: OVER, paddingLeft: 16, paddingRight: 44, paddingTop: 12, paddingBottom: 14, borderRadius: 12 },
+  bubble: { position: 'absolute', bottom: OVER, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14, borderRadius: 12 },
   arrow: { position: 'absolute', bottom: -5, width: 12, height: 12, transform: [{ rotate: '45deg' }] },
   title: { fontSize: 17, lineHeight: 22, fontWeight: '700' },
   text: { marginTop: 2, fontSize: 16, lineHeight: 21, fontWeight: '500' },
-  close: { position: 'absolute', right: 0, top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: 0.7 },
 });
