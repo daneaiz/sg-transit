@@ -11,9 +11,9 @@ import { FootFade } from '../ui/FootFade';
 import { Icon } from '../ui/Icons';
 import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
-import { BELOW, Nyala } from './Nyala';
+import { BELOW, MIDDLE, Nyala } from './Nyala';
 
-const CAT = 62;
+const CAT = 58;
 const BUBBLE = 306;
 /** From the tabs up to the bubble, over his ears. */
 const OVER = 71;
@@ -35,7 +35,7 @@ export function TabTip({ tab, words, onClose }: { /** The tab he is on about; nu
   const [step] = useState(() => new Animated.Value(0));
   const out = useRef(false);
 
-  const at = tab === null ? null : place(tab).middle - CAT / 2;
+  const at = tab === null ? null : place(tab).middle - CAT * MIDDLE;
   useEffect(() => {
     if (at === null) {
       out.current = false;
@@ -74,7 +74,7 @@ export function TabTip({ tab, words, onClose }: { /** The tab he is on about; nu
         return (
           <Reveal key={of} from={6} pointerEvents="box-none" style={StyleSheet.absoluteFill}>{of === tab && words ? (
             <>
-              {still ? <View style={[styles.cat, { left: middle - CAT / 2 }]}>{cat}</View> : null}
+              {still ? <View style={[styles.cat, { left: middle - CAT * MIDDLE }]}>{cat}</View> : null}
               <View style={[styles.bubble, { left, width: bubble, backgroundColor: p.button }]}>
                 <View style={[styles.arrow, { left: middle - left - 6, backgroundColor: p.button }]} />
                 <Text style={[styles.title, { color: p.onButton }]}>{words.title}</Text>

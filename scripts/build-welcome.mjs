@@ -1,8 +1,9 @@
-// Draws the pictures of the welcome story as SVG files, in the folder given: Nyala's layers, the island dark and lit, and the town that bus 51 rides through.
-// Run `node scripts/build-welcome.mjs <folder>`, then save each from a browser at 3 times its size, with no background,
+// Draws the pictures of the welcome story in the folder given: Nyala's layers as PNGs, ready for apps/mobile/assets/welcome,
+// and as SVGs the island dark and lit, and the town that bus 51 rides through.
+// Run `node scripts/build-welcome.mjs <folder>`, then save each SVG from a browser at 3 times its size, with no background,
 // as apps/mobile/assets/welcome/*.png. The lit island is a JPEG on #0B1524, as its glow makes a large PNG.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { LAYERS } from "./lib/nyala.mjs";
+import { LAYERS, png } from "./lib/nyala.mjs";
 
 const out = process.argv[2];
 if (!out) throw new Error("say which folder to draw into");
@@ -14,7 +15,8 @@ mkdirSync(out, { recursive: true });
 const save = (name, [x, y, width, height], inner) =>
   writeFileSync(`${out}/${name}.svg`, `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x} ${y} ${width} ${height}">${inner}</svg>`);
 
-for (const [name, inner] of Object.entries(LAYERS)) save(`nyala-${name}`, [0, 0, 120, 144], inner);
+// Big enough for his largest place, 4 points to a pixel on a phone with 3 dots to a point.
+for (const [name, layer] of Object.entries(LAYERS)) writeFileSync(`${out}/nyala-${name}.png`, png(layer, 12));
 
 // The island: every bus stop as a dot.
 {

@@ -136,7 +136,7 @@ export function QuestHome({ collection: c, onPlan, onProfile, newLevel, onNewLev
             <LevelNews level={newLevel} points={c.points} onPress={onNewLevel} onGone={onNewLevelGone} />
           </View>
         ) : null}
-        <HomeTip shown={fresh && state !== 'unknown'} off={off} bottom={SHEET + (off ? BAR : 0) - 3} onClose={onSettled} />
+        <HomeTip shown={fresh && state !== 'unknown'} off={off} bottom={SHEET + (off ? BAR : 0)} onClose={onSettled} />
       </View>
 
       <View style={[styles.sheet, { backgroundColor: p.bg }]}>

@@ -136,7 +136,7 @@ function Rider({ at, trotting, there }: { at: Animated.Value; trotting: boolean;
           ],
         }]}
       >
-        <Nyala size={36} mood="happy" dark />
+        <Nyala size={42} mood="happy" dark />
       </Animated.View>
       <View style={styles.stalk} />
       <View style={styles.you}><Emoji emoji={emoji} size={44} /></View>
@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
     position: 'absolute', left: -9, top: -9, width: 18, height: 18, borderRadius: 9, borderWidth: 2.5,
     borderColor: theme.accentPale, backgroundColor: theme.accent,
   },
-  cat: { position: 'absolute', left: 17, top: -57, transformOrigin: '50% 95%' },
+  cat: { position: 'absolute', left: 17, top: -51, transformOrigin: '50% 100%' },
   stalk: { position: 'absolute', left: -2, top: -16, width: 4, height: 10, backgroundColor: theme.alert },
   you: {
     position: 'absolute', left: -26, top: -66, width: 52, height: 52, borderRadius: 26, borderWidth: 4, borderColor: theme.alert,

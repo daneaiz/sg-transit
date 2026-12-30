@@ -6,7 +6,7 @@ import { Press } from '../ui/Press';
 import { Text } from '../ui/Text';
 import { Nyala } from './Nyala';
 
-const CAT = 62;
+const CAT = 58;
 const LEFT = 12;
 /** Where the words start, clear of him. */
 export const TIP_LEFT = 84;
@@ -35,7 +35,7 @@ export function HomeTip({ shown, off, bottom, onClose }: { shown: boolean; off: 
 const styles = StyleSheet.create({
   place: { position: 'absolute', left: LEFT },
   tip: { flexDirection: 'row', alignItems: 'flex-end', gap: TIP_LEFT - LEFT - CAT },
-  bubble: { marginBottom: 34, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
+  bubble: { marginBottom: 31, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
   arrow: { position: 'absolute', left: -4, bottom: 13, width: 10, height: 10, transform: [{ rotate: '45deg' }] },
   text: { fontSize: 16, lineHeight: 21, fontWeight: '500' },
 });

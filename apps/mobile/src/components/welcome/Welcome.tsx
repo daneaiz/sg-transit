@@ -38,7 +38,7 @@ function useRoom() {
   const words = (width < 375 ? 190 : 165) * Math.min(Math.max(fontScale, 1), MOST);
   const art = height - foot - BUTTON - GAP - words - GAP;
   const scale = artScale(width, art, insets.top);
-  return { width, art, foot, top: insets.top, scale, cat: 80 * Math.min(Math.max(scale.art, 0.75), 1.1) };
+  return { width, art, foot, top: insets.top, scale, cat: 100 * Math.min(Math.max(scale.art, 0.75), 1.1) };
 }
 type Room = ReturnType<typeof useRoom>;
 
@@ -274,7 +274,7 @@ function You() {
         </View>
       ))}
       <View style={styles.you}><Emoji emoji={emoji} size={86} /></View>
-      <View style={styles.beside}><Nyala size={72} mood="up" dark /></View>
+      <View style={styles.beside}><Nyala size={75} mood="up" dark /></View>
     </>
   );
 }
@@ -312,5 +312,5 @@ const styles = StyleSheet.create({
     position: 'absolute', left: 145, top: 310, width: 100, height: 100, borderRadius: 50, borderWidth: 7, borderColor: theme.alert,
     backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center',
   },
-  beside: { position: 'absolute', left: 246, top: 326 },
+  beside: { position: 'absolute', left: 246, top: 346 },
 });
