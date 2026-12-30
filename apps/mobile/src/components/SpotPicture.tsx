@@ -6,6 +6,7 @@ import type { BusStop } from '@transport/shared';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
 import { usePalette } from '../hooks/usePalette';
 import { inExpoGo } from '../lib/expoGo';
+import { lightApp } from '../lib/flavour';
 import { goBack } from '../lib/goBack';
 import type { SpotMapProps } from './SpotMap';
 import { BACK_REACH, BackLink } from './ui/Button';
@@ -21,7 +22,7 @@ export const SpotMap: ComponentType<SpotMapProps> | null = inExpoGo
     require('./SpotMap').default;
 
 /** How tall it is below the clock, and at most how much of the screen it takes. */
-const SIZE = { height: 150, share: 0.25 };
+const SIZE = lightApp ? { height: 196, share: 0.3 } : { height: 150, share: 0.25 };
 
 /** The top of a stop's screen, or of a bus from it: the way back, on a map of where the stop is when there is one to show. */
 export function SpotTop({ stop, bus }: { stop: BusStop | undefined; bus?: ComingBus }) {

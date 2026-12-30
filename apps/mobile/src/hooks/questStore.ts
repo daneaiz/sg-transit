@@ -2,7 +2,7 @@ import {
   applyLeg, catchUp, closeTrip, emptyCollection, levelOf, startTrip, tripStep,
   type ActiveTrip, type Collection, type Point, type TripEffect, type TripEvent, type TripLogEntry, type TripPlan,
 } from '@transport/shared';
-import { resultFacts, riddenParts, type ResultFacts } from '../lib/rideView';
+import { resultFacts, riddenParts, rideTotals, type ResultFacts, type RideTotals } from '../lib/rideView';
 import { SAMPLE_PLAN } from '../lib/samplePlan';
 import type { KeyValueStorage } from './favouritesStore';
 
@@ -18,11 +18,12 @@ const BACKUP_KEYS: Record<string, string> = {
  * What the trip just closed earned. newBadges: the keys of the badge levels this close earned.
  * ridden: the parts of the trip ridden, for the map. level: the new level, when this trip reached one.
  * end: where the plan led to.
- * sample: a sample trip, whose earnings were shown but never saved.
+ * sample: a sample trip, whose earnings were shown but never saved. plan and totals: how it was planned, and what came of it.
  */
 export type TripResultData = {
   entry: TripLogEntry; facts: ResultFacts; ridden: ReturnType<typeof riddenParts>; newBadges: string[];
   end?: Point; level?: { from: number; to: number }; sample?: true;
+  plan: TripPlan; totals: RideTotals;
 };
 
 /** The stored object, or null if the value is missing, corrupt or another version. */
@@ -35,8 +36,11 @@ function parse<T extends { version: 1 }>(raw: string | null): T | null {
   }
 }
 
-/** Collection and active trip. Never writes until both reads have succeeded; a failed read is retried on next access. */
-export function createQuestStore(storage: KeyValueStorage) {
+/**
+ * Collection and active trip. Never writes until both reads have succeeded; a failed read is retried on next access.
+ * collects false: for an app without the game. Trips work the same, but nothing about them is kept once they are over.
+ */
+export function createQuestStore(storage: KeyValueStorage, { collects = true } = {}) {
   let collection = emptyCollection();
   let trip: ActiveTrip | null = null;
   let ready = false;
@@ -99,7 +103,7 @@ export function createQuestStore(storage: KeyValueStorage) {
     trip = startTrip(plan, to, now, collection, opts);
     lastResult = null;
     emit();
-    await save(!opts?.sample);
+    await save(collects && !opts?.sample);
   }
 
   async function dispatch(e: TripEvent): Promise<TripEffect[]> {
@@ -108,14 +112,15 @@ export function createQuestStore(storage: KeyValueStorage) {
     const earlier = trip.legs.flatMap((l): TripEffect[] => (l.award ? [{ type: 'leg', award: l.award }] : []));
     // A sample trip shows what it would earn but never changes the collection, nor writes it.
     const sample = trip.sample === true;
-    const { plan } = trip;
+    const keeps = collects && !sample;
+    const { plan, startedAt } = trip;
     const step = tripStep(trip, e);
     trip = step.trip;
     for (const effect of step.effects) {
-      if (effect.type === 'leg' && !sample) collection = applyLeg(collection, effect.award);
+      if (effect.type === 'leg' && keeps) collection = applyLeg(collection, effect.award);
       if (effect.type === 'close') {
         const had = collection.badges;
-        if (!sample) collection = closeTrip(collection, effect.entry, effect.finishBonus);
+        if (keeps) collection = closeTrip(collection, effect.entry, effect.finishBonus);
         const effects = [...earlier, ...step.effects];
         // The legs' points went in as each one ended.
         const from = levelOf(collection.points - effect.entry.points).level;
@@ -126,14 +131,16 @@ export function createQuestStore(storage: KeyValueStorage) {
           facts: resultFacts(effects),
           ridden: riddenParts(plan, effects),
           ...(last && { end: { lat: last.lat, lng: last.lng } }),
-          ...(!sample && to > from && { level: { from, to } }),
+          ...(keeps && to > from && { level: { from, to } }),
           newBadges: collection.badges.filter((id) => !had.includes(id)),
           ...(sample && { sample: true as const }),
+          plan,
+          totals: rideTotals(plan, effect.rode, startedAt, 'now' in e ? e.now : startedAt),
         };
       }
     }
     emit();
-    await save(!sample);
+    await save(keeps);
     return step.effects;
   }
 

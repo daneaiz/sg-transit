@@ -34,7 +34,11 @@ export type TripEvent =
   | { type: "changeRide"; plan: TripPlan }
   /** The walk under way goes another way between the same two places, as through a gate. leg: which one it is. */
   | { type: "changeWalk"; leg: number; walk: TripLeg; now: number };
-export type TripEffect = { type: "leg"; award: LegAward } | { type: "close"; entry: TripLogEntry; finishBonus: boolean }
+export type TripEffect = { type: "leg"; award: LegAward } | {
+    type: "close"; entry: TripLogEntry; finishBonus: boolean;
+    /** The buses and trains boarded, and the furthest stop reached on each. leg: which of the plan's it is. Known without location too. */
+    rode: { leg: number; reached: number }[];
+  }
   | { type: "toast"; text: string };
 
 const EXPIRE_MS = 6 * 3600_000;
@@ -302,7 +306,9 @@ class Step {
       noPoints: t.noPoints,
       ...(ride && { ride: true as const }),
     };
-    this.effects.push({ type: "close", entry, finishBonus });
+    const rode = t.legs.flatMap(({ startedAt, reached }, leg) =>
+      (t.plan.legs[leg].mode !== "walk" && startedAt !== undefined ? [{ leg, reached }] : []));
+    this.effects.push({ type: "close", entry, finishBonus, rode });
     return null;
   }
 

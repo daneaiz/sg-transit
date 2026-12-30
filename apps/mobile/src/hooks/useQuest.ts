@@ -1,10 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { TripEvent, TripPlan } from '@transport/shared';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { lightApp } from '../lib/flavour';
 import { twoPulses } from '../lib/haptics';
 import { createQuestStore } from './questStore';
 
-export const questStore = createQuestStore(AsyncStorage);
+export const questStore = createQuestStore(AsyncStorage, { collects: !lightApp });
 
 export function useQuest() {
   const ready = useSyncExternalStore(questStore.subscribe, questStore.isReady);
@@ -22,7 +23,8 @@ export function useQuest() {
   const dispatch = useCallback(async (e: TripEvent) => {
     const effects = await questStore.dispatch(e);
     const toast = effects.flatMap((f) => (f.type === 'toast' ? [f.text] : [])).pop();
-    if (toast) {
+    // All of them are about XP.
+    if (toast && !lightApp) {
       setLastToast({ text: toast });
       // A trip that ends here goes straight to its result, which has pulses of its own.
       if (!effects.some((f) => f.type === 'close')) twoPulses();

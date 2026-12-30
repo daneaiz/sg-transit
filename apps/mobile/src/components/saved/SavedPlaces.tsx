@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { theme } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import { savedPlaces, savedText, togglePlace, useSavedList } from '../../hooks/useSaved';
+import { lightApp } from '../../lib/flavour';
 import { tick } from '../../lib/haptics';
 import { shortDate } from '../../lib/leaveTime';
 import { byVisit, placeKey, restored, ticked, type SavedPlace } from '../../lib/savedThings';
@@ -78,15 +79,16 @@ function Place({ saved: { place, visited }, onTick, onOpen, onRemove }: {
   const p = usePalette();
   const name = placeName(place);
   const byTrip = visited?.by === 'trip';
+  const lit = byTrip && !lightApp;
   const detail = visited ? `${byTrip ? 'Finished a trip here' : 'Ticked it yourself'}, ${shortDate(visited.at)}` : placeDetail(place);
   const circle = (
     <View
       style={[
         styles.circle,
-        visited ? { backgroundColor: byTrip ? theme.accent : p.button } : { borderWidth: 2, borderColor: p.mute },
+        visited ? { backgroundColor: lit ? theme.accent : p.button } : { borderWidth: 2, borderColor: p.mute },
       ]}
     >
-      {visited ? <Icon name="check" size={16} color={byTrip ? theme.onAccent : p.onButton} /> : null}
+      {visited ? <Icon name="check" size={16} color={lit ? theme.onAccent : p.onButton} /> : null}
     </View>
   );
   return (

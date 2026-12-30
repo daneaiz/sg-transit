@@ -18,6 +18,9 @@ export const QUEST_LINERS = [
   "Got a stop you've never been to? Today's the day 🚏",
 ];
 
+/** The same on Plan a trip, in the light app. */
+export const PLAN_LINERS = ['Type a place, a bus stop or a postal code. We’ll sort out the rest.'];
+
 /**
  * Picks one of the lines by chance, never the same one twice in a row. Made once, outside the screen, so that it
  * remembers the last one when the screen loads again. random: from 0 up to 1.

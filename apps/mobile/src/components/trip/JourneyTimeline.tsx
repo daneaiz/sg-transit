@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { theme, type TripLeg } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
+import { lightApp } from '../../lib/flavour';
 import { legLabel, legStops, lineColor } from '../../lib/tripPlanner';
 import { Glow } from '../ui/Glow';
 import { ShortcutIcon } from '../ui/Icons';
@@ -15,7 +16,7 @@ type Props = {
   /** The address of the start, when it is where the rider is. */
   address?: string | null;
   to: string;
-  /** On the way: still at the first place, which blinks yellow, or past it, when the next one blinks red. In grey when where the rider is is a guess. */
+  /** On the way: still at the first place, which blinks yellow (navy in the light app), or past it, when the next one blinks red. In grey when where the rider is is a guess. */
   now?: 'here' | 'next' | 'guess';
   /** More to show under a leg. */
   extra?(leg: TripLeg, index: number): ReactNode;
@@ -48,9 +49,9 @@ function Place({ name, end, blinks }: { name: string; end?: boolean; blinks?: Pr
     <View style={styles.place}>
       <View style={styles.rail}>
         <View>
-          {blinks === 'here' ? <View style={[styles.glow, { opacity: on ? 1 : 0 }]}><Glow size={DOT} /></View> : null}
+          {blinks === 'here' && !lightApp ? <View style={[styles.glow, { opacity: on ? 1 : 0 }]}><Glow size={DOT} /></View> : null}
           <View style={[styles.dot, look]} />
-          {blinks ? <Blink on={on} size={DOT} edge={EDGE} color={BLINKS[blinks]} /> : null}
+          {blinks ? <Blink on={on} size={DOT} edge={EDGE} color={blinks === 'here' && lightApp ? p.ink : BLINKS[blinks]} /> : null}
         </View>
       </View>
       <Text style={[styles.name, { color: p.ink }]}>{name}</Text>

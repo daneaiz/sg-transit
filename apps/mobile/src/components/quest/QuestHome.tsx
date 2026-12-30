@@ -3,17 +3,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  LEVEL_SIZE, inSingapore, levelOf, mergeServices, nearestStops, stations, stopServices, stops, theme, type Collection, type Point,
+  LEVEL_SIZE, inSingapore, levelOf, mergeServices, nearestStops, stations, stopServices, stops, theme, type Collection,
 } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
 import { useEmoji } from '../../hooks/useEmoji';
 import { useNotice } from '../../hooks/useNotice';
 import { useNow } from '../../hooks/useNow';
+import { useLastPlace } from '../../hooks/useLastPlace';
 import { useMapLook } from '../../hooks/useMapLook';
 import { usePalette } from '../../hooks/usePalette';
 import { changeSettings, useSettings } from '../../hooks/useSettings';
-import { lastDevicePlace } from '../../lib/deviceLocation';
 import { inExpoGo } from '../../lib/expoGo';
 import { litStations, litStops, nextGoal, shortCount, sideQuestNotes, sideQuests, type SideQuest } from '../../lib/questHome';
 import { timesGrey, timesMissing } from '../../lib/stopView';
@@ -220,19 +220,6 @@ function LevelStat({ points, narrow, onPress }: { points: number; narrow: boolea
   );
 }
 
-const LAST_PLACE_MS = 500;
-
-/** Where the phone last was, for the map to open on. undefined until known, for half a second at most. */
-function useLastPlace(): Point | null | undefined {
-  const [place, setPlace] = useState<Point | null>();
-  useEffect(() => {
-    const settle = (at: Point | null) => setPlace((was) => (was === undefined ? at : was));
-    const id = setTimeout(() => settle(null), LAST_PLACE_MS);
-    void lastDevicePlace().then(settle);
-    return () => clearTimeout(id);
-  }, []);
-  return place;
-}
 
 const TIP_MS = 3000;
 

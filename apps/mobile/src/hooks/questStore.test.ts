@@ -153,6 +153,27 @@ describe('questStore', () => {
     expect(saved(s, COLLECTION).points).toBe(close.entry.points);
   });
 
+  it('without the game, keeps the trip going but nothing of it afterwards', async () => {
+    const s = fakeStorage();
+    const store = createQuestStore(s, { collects: false });
+    await store.start(TWO, 'Home', T0);
+    expect(saved(s, TRIP).to).toBe('Home');
+    await store.dispatch({ type: 'board', at: T0, evidence: 'moving' });
+    await store.dispatch({ type: 'myStop', now: LATER });
+    await store.dispatch({ type: 'board', at: LATER, evidence: 'moving' });
+    await store.dispatch({ type: 'myStop', now: LATER + 8 * 60_000 });
+    expect(store.getTrip()).toBeNull();
+    expect(store.getCollection()).toEqual(emptyCollection());
+    expect(s.data.has(COLLECTION)).toBe(false);
+    const result = store.getLastResult()!;
+    expect(result.plan).toEqual(TWO);
+    expect(result.newBadges).toEqual([]);
+    expect(result.level).toBeUndefined();
+    expect(result.totals).toMatchObject({
+      minutes: 16, stops: 4, rides: [{ mode: 'bus', service: '155' }, { mode: 'bus', service: '7' }],
+    });
+  });
+
   it('stores a discarded trip as null without logging it', async () => {
     const s = fakeStorage();
     const store = createQuestStore(s);

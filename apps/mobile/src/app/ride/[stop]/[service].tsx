@@ -22,6 +22,7 @@ import { usePalette } from '../../../hooks/usePalette';
 import { questStore, useQuest } from '../../../hooks/useQuest';
 import { savedBuses, savedText, toggleBus, useSavedList } from '../../../hooks/useSaved';
 import { useToast } from '../../../hooks/useToast';
+import { lightApp } from '../../../lib/flavour';
 import { goBack } from '../../../lib/goBack';
 import { busKey, type SavedBus } from '../../../lib/savedThings';
 
@@ -98,9 +99,11 @@ function RideScreen({ plan, destination }: { plan: TripPlan; destination?: strin
           <Icon name="chevron-right" size={18} color={p.mute} />
         </Press>
         <View style={styles.times}><NextBuses {...next} /></View>
-        <Text style={[styles.earn, { color: p.mute }]}>
-          <Text style={[styles.xp, { color: p.ink }]}>Up to {points} XP.</Text> Get off anywhere and keep the XP for the part you ride.
-        </Text>
+        {lightApp ? null : (
+          <Text style={[styles.earn, { color: p.mute }]}>
+            <Text style={[styles.xp, { color: p.ink }]}>Up to {points} XP.</Text> Get off anywhere and keep the XP for the part you ride.
+          </Text>
+        )}
       </View>
       <View style={styles.flex}>
         <StopTimeline stops={[...before, ...ahead]} color={p.ink} />

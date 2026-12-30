@@ -15,9 +15,10 @@ import { useRough } from '../../hooks/useRough';
 import { savedPlaces, savedText, togglePlace, useSavedList } from '../../hooks/useSaved';
 import { useToast } from '../../hooks/useToast';
 import { knock } from '../../lib/haptics';
+import { lightApp } from '../../lib/flavour';
 import { leaveText } from '../../lib/leaveTime';
 import { isRough } from '../../lib/locationCheck';
-import { picker, QUEST_LINERS } from '../../lib/liners';
+import { picker, PLAN_LINERS, QUEST_LINERS } from '../../lib/liners';
 import { NUMBERS_FROM } from '../../lib/mapLayers';
 import { nightWords } from '../../lib/nightTrips';
 import { placeKey } from '../../lib/savedThings';
@@ -47,7 +48,7 @@ import { Toast } from './Toast';
 import { RoughNote, Row, StopChoice, WhereTo } from './WhereTo';
 
 const DEBOUNCE_MS = 300;
-const pickLiner = picker(QUEST_LINERS);
+const pickLiner = picker(lightApp ? PLAN_LINERS : QUEST_LINERS);
 /** A stop further than this is not worth naming as the one nearby. */
 const NEAR_KM = 1;
 
@@ -73,7 +74,8 @@ type Props = {
   /** Opened to plan for later, not to leave now. */
   ahead: boolean;
   collection: Collection;
-  onStart(plan: TripPlan, to: string, now: number): Promise<void>;
+  /** ends: where it is from and to, as picked. from null: where the phone is. */
+  onStart(plan: TripPlan, to: string, now: number, ends: { from: PlaceResult | null; to: PlaceResult }): Promise<void>;
   onClose(): void;
   /** A trip was saved for later. */
   onSaved(): void;
@@ -198,9 +200,9 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
   }, [device]);
 
   // Start stays pressable: the store waits for storage itself, and ignores a second start.
-  const startTrip = async (plan: TripPlan, to: string) => {
+  const startTrip = async (plan: TripPlan, to: PlaceResult) => {
     setStartFailed(false);
-    await onStart(plan, to, Date.now());
+    await onStart(plan, placeName(to), Date.now(), { from: start, to });
     if (!questStore.getTrip()) setStartFailed(true);
   };
 
@@ -222,7 +224,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
       failed={startFailed}
       onAllowLocation={() => void request()}
       onBack={() => setChosen(null)}
-      onStart={() => void startTrip(opened.plan, placeName(opened.to))}
+      onStart={() => void startTrip(opened.plan, opened.to)}
       onSaved={onSaved}
     />
   ) : null);
@@ -246,7 +248,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
   /** Turns down a trip too short to make, and says so. */
   const tooShort = (a: Point | null, b: Point | null) => {
     const short = tooClose(a, b);
-    if (short) say('Distance too short to be a quest');
+    if (short) say(lightApp ? 'That’s close enough to walk 👀' : 'Distance too short to be a quest');
     return short;
   };
   /** null: from where the phone is. false: not picked. */
@@ -344,7 +346,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
       </Reveal>
       <View style={{ paddingHorizontal: edge }}>
         <View style={[styles.top, { paddingTop: insets.top + 12 }]}>
-          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>{ahead ? 'Plan a trip quest' : 'Start a trip quest'}</Text>
+          <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>{lightApp ? 'Plan a trip' : ahead ? 'Plan a trip quest' : 'Start a trip quest'}</Text>
           <Press
             onPress={onClose}
             accessibilityRole="button"

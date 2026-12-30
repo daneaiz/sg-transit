@@ -4,14 +4,17 @@ import { useCallback, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { savedGates } from '../hooks/useGates';
+import { eraseKept, useKept } from '../hooks/useKept';
 import { usePalette } from '../hooks/usePalette';
 import { questStore, useQuest } from '../hooks/useQuest';
 import { useSavedList } from '../hooks/useSaved';
 import { changeSettings, useMode, useSettings } from '../hooks/useSettings';
 import { useTripLocation } from '../hooks/useTripLocation';
 import { toEdges } from '../lib/edges';
+import { lightApp } from '../lib/flavour';
 import { goBack } from '../lib/goBack';
 import { tick } from '../lib/haptics';
+import { keptText } from '../lib/kept';
 import { soundsSummary } from '../lib/loudness';
 import { openSettings } from '../lib/openSettings';
 import { replayPack, replayWelcome } from '../lib/replay';
@@ -43,7 +46,7 @@ export function SettingsScreen() {
 
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      <View style={styles.side}><BackLink label="Me" onPress={goBack} /></View>
+      <View style={styles.side}><BackLink label={lightApp ? 'Back' : 'Me'} onPress={goBack} /></View>
       <ScrollView contentContainerStyle={[styles.page, { paddingBottom: insets.bottom + 24 }]}>
         <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Settings</Text>
 
@@ -61,7 +64,7 @@ export function SettingsScreen() {
             }}
           />
           <Row name="Location" value={LOCATION[state]} onPress={() => (state === 'ask' ? void request() : openSettings())} />
-          {state === 'granted' || state === 'imprecise' ? (
+          {!lightApp && (state === 'granted' || state === 'imprecise') ? (
             <Row name="Location check" value="How sure is it?" onPress={() => setOpen('location')} />
           ) : null}
           <Row name="Saved shortcuts" value={gates > 0 ? String(gates) : 'None yet'} onPress={() => router.push('/gates')} />
@@ -77,25 +80,27 @@ export function SettingsScreen() {
               }}
             />
           ) : null}
-          <Row
-            name="Show the welcome again"
-            value="Meet Nyala"
-            onPress={() => {
-              // On Home already as this screen leaves.
-              replayWelcome();
-              goBack();
-            }}
-          />
+          {lightApp ? null : (
+            <Row
+              name="Show the welcome again"
+              value="Meet Nyala"
+              onPress={() => {
+                // On Home already as this screen leaves.
+                replayWelcome();
+                goBack();
+              }}
+            />
+          )}
         </View>
-        <StartOver onAsk={() => setOpen('erase')} />
+        {lightApp ? <LightStartOver onAsk={() => setOpen('erase')} /> : <StartOver onAsk={() => setOpen('erase')} />}
 
         <Text style={[styles.foot, { color: p.mute }]}>
-          Version {Constants.expoConfig?.version ?? '1.0.0'}{'\n'}Your XP, stickers and trips live on this phone only.
+          Version {Constants.expoConfig?.version ?? '1.0.0'}{'\n'}{lightApp ? 'Everything you save stays on this phone.' : 'Your XP, stickers and trips live on this phone only.'}
         </Text>
       </ScrollView>
       {open === 'credits' ? <Credits onClose={close} /> : null}
       {open === 'location' ? <LocationCheck onClose={close} /> : null}
-      {open === 'erase' ? <Erase onClose={close} /> : null}
+      {open === 'erase' ? (lightApp ? <LightErase onClose={close} /> : <Erase onClose={close} />) : null}
     </View>
   );
 }
@@ -128,18 +133,26 @@ function Row({ name, value, onPress }: { name: string; value: string; onPress():
 
 /** Leads to erasing everything, while there is something to erase. */
 function StartOver({ onAsk }: { onAsk(): void }) {
+  const { ready, collection } = useQuest();
+  return ready ? <Over any={losses(collection) !== null} none="No progress to erase yet." onAsk={onAsk} /> : null;
+}
+
+/** The same for what is saved, which is all that the light app keeps. */
+function LightStartOver({ onAsk }: { onAsk(): void }) {
+  const kept = useKept();
+  return kept ? <Over any={keptText(kept) !== null} none="Nothing saved yet, so nothing to erase." onAsk={onAsk} /> : null;
+}
+
+function Over({ any, none, onAsk }: { any: boolean; none: string; onAsk(): void }) {
   const p = usePalette();
   const mode = useMode();
-  const { ready, collection: c } = useQuest();
   const [had, setHad] = useState(false);
-  const any = losses(c) !== null;
   if (any && !had) setHad(true);
-  if (!ready) return null;
   if (!any) {
     return (
       <Appear key="none">
         <Text accessibilityLiveRegion="polite" style={[styles.empty, { color: p.mute }]}>
-          {had ? 'All erased. Fresh start 🌱' : 'No progress to erase yet.'}
+          {had ? 'All erased. Fresh start 🌱' : none}
         </Text>
       </Appear>
     );
@@ -152,24 +165,59 @@ function StartOver({ onAsk }: { onAsk(): void }) {
 }
 
 function Erase({ onClose }: { onClose(): void }) {
+  return (
+    <EraseDrawer
+      lost={losses(questStore.getCollection())}
+      title="Erase your progress?"
+      stays=" Your saved stops stay."
+      stay="Keep my progress"
+      failure="That didn’t work, so nothing was erased. Finish any trip under way, then try again."
+      onErase={async () => {
+        const done = await questStore.erase();
+        // From the first sticker again, so what was taken off Home has its turn again too.
+        if (done) changeSettings({ hiddenGoals: [] });
+        return done;
+      }}
+      onClose={onClose}
+    />
+  );
+}
+
+function LightErase({ onClose }: { onClose(): void }) {
+  const kept = useKept();
+  return (
+    <EraseDrawer
+      lost={kept && keptText(kept)}
+      title="Erase everything you saved?"
+      stay="Keep it all"
+      failure="Some of it couldn’t be erased. Try again."
+      onErase={eraseKept}
+      onClose={onClose}
+    />
+  );
+}
+
+function EraseDrawer({ lost: now, title, stays = '', stay, failure, onErase, onClose }: {
+  /** What goes. */
+  lost: string | null; title: string; /** What does not. */ stays?: string; stay: string; failure: string;
+  /** False when it did not work. */
+  onErase(): Promise<boolean>; onClose(): void;
+}) {
   const mode = useMode();
   // As it was when asked, so the words hold still while the drawer leaves.
-  const [lost] = useState(() => losses(questStore.getCollection()));
+  const [lost] = useState(now);
   const [closing, setClosing] = useState(false);
   const [failed, setFailed] = useState(false);
   const erase = async () => {
-    if (await questStore.erase()) {
-      // From the first sticker again, so what was taken off Home has its turn again too.
-      changeSettings({ hiddenGoals: [] });
-      setClosing(true);
-    } else setFailed(true);
+    if (await onErase()) setClosing(true);
+    else setFailed(true);
   };
   return (
     <Confirm
       name="start over"
-      title="Erase your progress?"
-      body={`This removes your ${lost} from this phone for good. Your saved stops stay.`}
-      stay="Keep my progress"
+      title={title}
+      body={`This removes your ${lost} from this phone for good.${stays}`}
+      stay={stay}
       go="Erase everything"
       closing={closing}
       onStay={() => setClosing(true)}
@@ -178,7 +226,7 @@ function Erase({ onClose }: { onClose(): void }) {
     >
       {failed ? (
         <Text accessibilityLiveRegion="polite" style={[styles.failed, { color: DANGER[mode] }]}>
-          That didn’t work, so nothing was erased. Finish any trip under way, then try again.
+          {failure}
         </Text>
       ) : null}
     </Confirm>

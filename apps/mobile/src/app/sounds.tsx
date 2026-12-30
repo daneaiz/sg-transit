@@ -8,7 +8,7 @@ import { Toggle } from '../components/ui/Toggle';
 import { usePalette } from '../hooks/usePalette';
 import { changeSettings, useSettings } from '../hooks/useSettings';
 import { goBack } from '../lib/goBack';
-import { SOUND_LIST } from '../lib/loudness';
+import { SHOWN_SOUNDS } from '../lib/loudness';
 import { play } from '../lib/sounds';
 
 /** Which groups of sounds are on, and how loud each is. Each plays a sample as it is set. */
@@ -26,7 +26,7 @@ export default function SoundsRoute() {
             Tap the bars to set how loud, and hear it. Quiet whenever your phone is on silent.
           </Text>
         </View>
-        {SOUND_LIST.map(({ group, name, about, sample }) => (
+        {SHOWN_SOUNDS.map(({ group, name, about, sample }) => (
           <View key={group} style={[styles.group, { borderBottomColor: p.line }]}>
             <View style={styles.row}>
               <View style={styles.fill}>

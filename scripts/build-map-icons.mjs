@@ -142,6 +142,8 @@ const write = (name, picture) => {
 for (const [mode, m] of Object.entries(MODES)) {
   write(`exit-${mode}`, plate({ width: 18, height: 18, radius: 5, border: 4 / 3, fill: m.exit, edge: m.edge }));
   write(`picked-exit-${mode}`, plate({ width: 28, height: 28, radius: 7, border: 2, fill: m.picked, edge: m.pickedEdge }));
+  // For the light app, which has no yellow.
+  write(`plain-exit-${mode}`, plate({ width: 28, height: 28, radius: 7, border: 2, fill: m.pin, edge: m.edge }));
   write(`pin-${mode}`, pin({ fill: m.pin, stem: m.stem, edge: m.edge, hole: m.hole }));
   write(`shortcut-${mode}`, shortcut(m));
   for (const [line, fill] of [...lines, ["LRT", LRT]]) {

@@ -1,4 +1,5 @@
 import { theme, type MapColors } from '@transport/shared';
+import { lightApp } from './flavour';
 import { EXITS_FROM, pushes, type ExitSize } from './exitPush';
 import { quietInk, STREETS_FROM, STREETS_FULL, type MapMode } from './osmStyle';
 
@@ -9,7 +10,7 @@ const byZoom = (...stops: Stops) => ['interpolate', ['linear'], ['zoom'], ...sto
 
 const round = { lineCap: 'round', lineJoin: 'round' } as const;
 /** How strong the light around lit things is, and while a picked station has them step back. Low, as it adds up where they are close. */
-const GLOW = { full: 0.4, faded: 0.15 };
+const GLOW = lightApp ? { full: 0, faded: 0 } : { full: 0.4, faded: 0.15 };
 // Lies on the ground, so it flattens as the map tilts.
 const light = { circleColor: theme.accent, circleBlur: 1, circleOpacity: GLOW.full, circlePitchAlignment: 'map' } as const;
 
@@ -27,9 +28,12 @@ export const lineLook = (m: MapColors) => ({
   /** The same, close up too, for when the real streets have not come. */
   onlyStreet: { lineColor: m.road, lineWidth: byZoom([10, 0.7], [12, 2.6], [14, 7]), lineOpacity: 1, ...round },
   stop: { circleColor: m.stop, circleRadius: byZoom([10, 0.4], [12, 1.3], [14, 3], [16, 5]) },
-  /** Yellow with an ink edge: the trip ridden. */
+  /** Yellow with an ink edge: the part of the trip already ridden. Grey where nothing lights up. */
   litEdge: { lineColor: theme.map.edge, lineWidth: byZoom([10, 4], [12, 8], [15, 13]), ...round },
-  lit: { lineColor: theme.accent, lineWidth: byZoom([10, 2.4], [12, 4.8], [15, 8.5]), ...round },
+  lit: { lineColor: lightApp ? theme.map.stop : theme.accent, lineWidth: byZoom([10, 2.4], [12, 4.8], [15, 8.5]), ...round },
+  /** A trip that is over, where nothing lights up: a plain line clear of the ground. */
+  riddenEdge: { lineColor: m.ground, lineWidth: byZoom([10, 4.4], [12, 7.6], [15, 12]), ...round },
+  ridden: { lineColor: m.ink, lineWidth: byZoom([10, 2.4], [12, 4.4], [15, 7]), ...round },
   litStop: {
     circleColor: '#ffffff', circleStrokeColor: m.edge,
     circleRadius: byZoom([10.8, 0], [12, 2.8], [15, 5]), circleStrokeWidth: byZoom([10.8, 0], [12, 1.8], [15, 3]),
@@ -151,9 +155,9 @@ export function exploreLook(mode: MapMode, m: MapColors, faded: boolean) {
       circleRadius: byZoom([STOPS_FROM, 0], [15, 5], [16, 7]), circleStrokeWidth: byZoom([STOPS_FROM, 0], [15, 2.2], [16, 3]), ...dimmed,
     },
     station: { ...inner, circleColor: lit, circleStrokeColor: m.edge },
-    /** In the yellow of its exits. */
+    /** In the colour of its exits. */
     pickedRing: { circleColor: '#ffffff', circleRadius: 11.4, circleStrokeColor: m.edge, circleStrokeWidth: 2.2 },
-    pickedStation: { circleColor: theme.accent, circleRadius: 7.4, circleStrokeColor: m.edge, circleStrokeWidth: 2.3 },
+    pickedStation: { circleColor: lightApp ? m.ink : theme.accent, circleRadius: 7.4, circleStrokeColor: m.edge, circleStrokeWidth: 2.3 },
     /** Its stem ends in the middle of the stop, which shows around it. */
     pin: { iconImage: `pin-${mode}`, iconAnchor: 'bottom' as const, iconOffset: [0, 3] as [number, number], iconAllowOverlap: true, iconIgnorePlacement: true },
     exit: {
@@ -163,7 +167,7 @@ export function exploreLook(mode: MapMode, m: MapColors, faded: boolean) {
     },
     pickedExit: {
       ...badge(PICKED_LETTER), iconImage: `picked-exit-${mode}`, iconOffset: exitOffset('picked', 1), textOffset: exitOffset('picked', PICKED_LETTER),
-      textColor: theme.map.ink,
+      textColor: lightApp && mode === 'light' ? '#ffffff' : theme.map.ink,
     },
     ...signLook(mode, m, 'above'),
     exitsFrom: EXITS_FROM,

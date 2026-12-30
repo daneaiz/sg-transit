@@ -5,6 +5,7 @@ import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
 import { useQuest } from '../../hooks/useQuest';
 import { savedText, savedTrips, toggleTrip, useSavedList } from '../../hooks/useSaved';
+import { lightApp } from '../../lib/flavour';
 import { leaveText } from '../../lib/leaveTime';
 import { dayStart } from '../../lib/notice';
 import { byDay, restored, tripKey, type SavedTrip } from '../../lib/savedThings';
@@ -70,9 +71,10 @@ function Trip({ trip, when, collection, onOpen, onRemove }: {
   const to = placeName(trip.to);
   const from = trip.from ? `From ${placeName(trip.from)}` : 'From wherever you are';
   const { points } = planReward(trip.plan, collection);
-  // From wherever the rider is, the way there is only known on the day, and the XP is a guess.
+  // From wherever the rider is, the way there is only known on the day, and what it comes to is a guess.
   const rides = trip.from ? trip.plan.legs.filter((l) => l.mode !== 'walk') : [];
-  const xp = trip.from ? `${points} XP` : `About ${points} XP`;
+  const worth = lightApp ? `${trip.plan.minutes} min` : `${points} XP`;
+  const xp = trip.from ? worth : `About ${worth}`;
   return (
     <View style={[styles.trip, { borderBottomColor: p.line }]}>
       <Press

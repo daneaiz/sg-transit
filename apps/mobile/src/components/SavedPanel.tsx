@@ -16,6 +16,8 @@ import { Note } from './ui/Note';
 import { SwipeTabs } from './ui/SwipeTabs';
 import { Text } from './ui/Text';
 
+const FOOT = 24;
+
 type Kind = 'stops' | 'buses' | 'trips' | 'places';
 const VIEWS = [
   { key: 'stops', label: 'Stops' },
@@ -36,9 +38,11 @@ export const openOnTrips = () => {
 export type Going = { from: PlaceResult | null; to: PlaceResult };
 
 /** What the rider has saved: stops, buses, trips to come and places to visit. */
-export function SavedPanel({ added, onPlan }: {
+export function SavedPanel({ added, foot = 0, onPlan }: {
   /** A trip was just saved, which led here. */
   added: boolean;
+  /** What lies over the foot of the screen, in points. */
+  foot?: number;
   /** Opens the planner, on a trip if given one. */
   onPlan(going?: Going): void;
 }) {
@@ -68,7 +72,7 @@ export function SavedPanel({ added, onPlan }: {
         page={(key, shown) => (
           <ScrollView
             style={styles.fill}
-            contentContainerStyle={styles.list}
+            contentContainerStyle={{ paddingBottom: FOOT + foot }}
             refreshControl={key === 'stops' || key === 'buses' ? <RefreshControl refreshing={refreshing && shown} onRefresh={onRefresh} /> : undefined}
           >
             {key === 'stops' ? <SavedStops from={from} refreshToken={token} />
@@ -78,7 +82,7 @@ export function SavedPanel({ added, onPlan }: {
           </ScrollView>
         )}
       >
-        <Toast low toast={toast} onGone={clear} />
+        <Toast low inset={foot} toast={toast} onGone={clear} />
       </SwipeTabs>
     </View>
   );
@@ -108,6 +112,5 @@ function SavedStops({ from, refreshToken }: { from: Point | null; refreshToken: 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { marginTop: 20 },
-  list: { paddingBottom: 24 },
   title: { paddingHorizontal: 20, paddingBottom: 4, fontSize: 32, lineHeight: 38, fontWeight: '700' },
 });

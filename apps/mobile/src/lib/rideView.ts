@@ -2,6 +2,7 @@ import {
   bearingAt, canAdvance, distanceKm, FIX_FRESH_MS, formatKm, isGoodFix, lastKnown, legAward, legLine, lineColor, lineUntil, locationLost, pointAtKm, seenKey, stations, stopOnLine, theme, timeIndex, timeKm,
   isRide, type MapColors, type ActiveTrip, type Collection, type DirectionState, type Fix, type Point, type Station, type TripLogEntry, type LegAward, type TripEffect, type TripLeg, type TripPlan,
 } from '@transport/shared';
+import { lightApp } from './flavour';
 import { boundsOf } from './mapData';
 import type { Sound } from './sounds';
 import type { LocationState } from './tripLocation';
@@ -141,7 +142,7 @@ export function wayNotice(
   if (s.wrongWay) {
     const title = 'This bus is going the other way';
     return leg.ride
-      ? { title, message: `It ${goes}. Follow it to collect its stops.`, action: 'Follow this bus' }
+      ? { title, message: `It ${goes}. ${lightApp ? 'Staying on? Follow it instead.' : 'Follow it to collect its stops.'}`, action: 'Follow this bus' }
       : { title, message: `It ${goes}. Get off at the next stop, cross the road and take bus ${leg.service} back.` };
   }
   if (s.wrongSide) {
@@ -165,7 +166,7 @@ export const farNotice = (km: number): { title: string; message: string; action:
 
 /** What ending the trip before its destination comes to. */
 export const endTripBody = (points: number, to: string): string =>
-  `${points > 0 ? `You keep the ${points} XP you’ve earned.` : 'No XP earned yet.'} ${to} can wait.`;
+  lightApp ? `${to} can wait.` : `${points > 0 ? `You keep the ${points} XP you’ve earned.` : 'No XP earned yet.'} ${to} can wait.`;
 
 export const advanceLabel = (leg: TripLeg) => `I'm at the next ${leg.mode === 'bus' ? 'stop' : 'station'}`;
 
@@ -407,6 +408,7 @@ export const rideLabels = (keys: string[]) => keys.map((k) => k.slice(k.indexOf(
 /** The result screen's headline. */
 export function resultHeadline(e: TripLogEntry): string {
   if (e.ride) return `You rode to ${e.to}`;
+  if (lightApp && e.finished) return `You’re at ${e.to}`;
   return e.finished ? `${e.to} reached` : 'You ended the trip early';
 }
 
@@ -446,6 +448,25 @@ export function resultFacts(effects: TripEffect[]): ResultFacts {
     km: awards.reduce((sum, a) => sum + a.km, 0),
     newStops: awards.reduce((sum, a) => sum + a.newStops.length, 0),
     firstRides: awards.filter((a) => a.firstRide).map((a) => a.rideKey),
+  };
+}
+
+/** A trip in numbers. minutes: from its start to its end. rides: the bus or train of each part. line, stops: of each, for the map. */
+export type RideTotals = {
+  minutes: number; stops: number; rides: { mode: TripLeg['mode']; service: string }[]; ways: { line: Point[]; stops: Point[] }[];
+};
+
+/** rode: what was boarded and how far it went, as the machine tells it. Works without location, which the XP does not. */
+export function rideTotals(plan: TripPlan, rode: { leg: number; reached: number }[], startedAt: number, endedAt: number): RideTotals {
+  const parts = rode.map(({ leg, reached }) => ({ leg: plan.legs[leg], reached }));
+  return {
+    minutes: Math.max(1, Math.round((endedAt - startedAt) / 60_000)),
+    stops: parts.reduce((sum, r) => sum + r.reached, 0),
+    rides: parts.map(({ leg }) => ({ mode: leg.mode, service: leg.service })),
+    ways: parts.flatMap(({ leg, reached }) => {
+      const line = lineUntil(leg, leg.stops[reached].km);
+      return line.length > 1 ? [{ line, stops: leg.stops.slice(0, reached + 1).map((s) => stopOnLine(leg, s)) }] : [];
+    }),
   };
 }
 

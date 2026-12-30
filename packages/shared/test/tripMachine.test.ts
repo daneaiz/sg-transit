@@ -316,6 +316,8 @@ describe("the time estimate", () => {
     expect(legFx(end.effects)[0].km).toBe(2);
     const [close] = closeFx(end.effects);
     expect(close.finishBonus).toBe(false);
+    // Boarded, and as far as the ride got: the train after it was never boarded.
+    expect(close.rode).toEqual([{ leg: 0, reached: 3 }]);
     expect(close.entry).toMatchObject({ at: T0, to: "B3", legs: ["bus:155"], km: 2, finished: false, noPoints: false,
       points: legFx(end.effects)[0].points });
   });

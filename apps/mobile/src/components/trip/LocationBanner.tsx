@@ -1,3 +1,4 @@
+import { lightApp } from '../../lib/flavour';
 import { openSettings } from '../../lib/openSettings';
 import type { LocationState } from '../../lib/tripLocation';
 import { Fold } from '../ui/Fold';
@@ -13,7 +14,7 @@ export function LocationBanner({ state, onAllow }: { state: LocationState; onAll
       action: 'Allow location',
       onPress: onAllow,
     },
-    denied: { message: 'Location is off, so trips earn no XP.', action: 'Open Settings', onPress: openSettings },
+    denied: { message: lightApp ? 'Location is off, so trips go by the clock.' : 'Location is off, so trips earn no XP.', action: 'Open Settings', onPress: openSettings },
     imprecise: {
       message: 'Turn on Precise Location so trips can tell when your bus moves.',
       action: 'Open Settings',

@@ -10,6 +10,8 @@ import { putTrip, savedText, savedTrips, toggleTrip, useSavedList } from '../../
 import { useToast } from '../../hooks/useToast';
 import { toEdges } from '../../lib/edges';
 import { inExpoGo } from '../../lib/expoGo';
+import { lightApp } from '../../lib/flavour';
+import { arriveBy, walking } from '../../lib/arrive';
 import { leaveText } from '../../lib/leaveTime';
 import { firstDay } from '../../lib/nightTrips';
 import { newTrip, tripKey } from '../../lib/savedThings';
@@ -96,7 +98,8 @@ export function PlanDetail({ plan, reward, start, address, end, location, later,
   const { width, height } = useWindowDimensions();
   const mapHeight = Math.round(Math.min(insets.top + MAP.height, height * MAP.share));
   const firstBus = plan.legs.findIndex((l) => l.mode === 'bus');
-  const fresh = newOnTheWay(reward);
+  const clock = useNow();
+  const [big, beside] = lightApp ? [arriveBy(plan, clock), ['at the door', walking(plan)].filter(Boolean).join(', ')] : [`${reward.points} XP`, newOnTheWay(reward)];
   const to = placeName(end);
   const { toast, say, clear } = useToast();
   const [asking, setAsking] = useState(false);
@@ -124,8 +127,8 @@ export function PlanDetail({ plan, reward, start, address, end, location, later,
         {later ? <Text style={[styles.leave, { color: p.ink }]}>{leaveText(later, now)}</Text> : null}
         <Text style={[styles.summary, { color: p.mute }]}>{planSummary(plan)}</Text>
         <View style={[styles.reward, { borderColor: p.line }]}>
-          <Text condensed style={[styles.xp, { color: p.ink }]}>{reward.points} XP</Text>
-          {fresh ? <Text style={[styles.fresh, { color: p.mute }]}>{fresh}</Text> : null}
+          <Text condensed style={[styles.xp, { color: p.ink }]}>{big}</Text>
+          {beside ? <Text style={[styles.fresh, { color: p.mute }]}>{beside}</Text> : null}
         </View>
         <AlertBanner />
         <JourneyTimeline

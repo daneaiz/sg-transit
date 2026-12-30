@@ -1,4 +1,5 @@
 import type { MaintenanceNotice } from '@transport/shared';
+import { lightApp } from './flavour';
 
 /** What to say about maintenance now. id: names it and its stage, so hiding one stage leaves the next to show. */
 export type NoticeView = { id: string; on: boolean; title: string; text: string };
@@ -42,7 +43,7 @@ export function noticeNow(notices: MaintenanceNotice[], now: number): NoticeView
     if (now >= from) {
       return {
         id: `${n.from}|on`, on: true, title: 'Bus times may be missing',
-        text: `LTA maintenance until ${endText(until, now)}. Trips and XP still work.`,
+        text: `LTA maintenance until ${endText(until, now)}. ${lightApp ? 'Trips' : 'Trips and XP'} still work.`,
       };
     }
     // The small hours belong to the night before.

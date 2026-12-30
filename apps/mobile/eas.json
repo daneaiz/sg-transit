@@ -9,6 +9,7 @@
       "ios": { "simulator": true }
     },
     "preview": { "distribution": "internal", "environment": "preview", "channel": "preview" },
+    "light": { "distribution": "internal", "environment": "preview", "channel": "light", "env": { "APP_VARIANT": "light" } },
     "production": { "autoIncrement": true }
   }
 }

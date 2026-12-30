@@ -1,6 +1,7 @@
 import { Camera, GeoJSONSource, Layer, Map } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { lightApp } from '../../lib/flavour';
 import { boundsOf, linesGeoJSON, pointsGeoJSON } from '../../lib/mapData';
 import { useMapLoaded } from '../../hooks/useMapLoaded';
 import { useMapLook } from '../../hooks/useMapLook';
@@ -31,8 +32,8 @@ export default function ResultMap({ ridden, top }: ResultMapProps) {
           <Layer id="glow" type="circle" style={look.bigGlow} />
         </GeoJSONSource>
         <GeoJSONSource id="ridden" data={lines}>
-          <Layer id="ridden-edge" type="line" style={look.litEdge} />
-          <Layer id="ridden-line" type="line" style={look.lit} />
+          <Layer id="ridden-edge" type="line" style={lightApp ? look.riddenEdge : look.litEdge} />
+          <Layer id="ridden-line" type="line" style={lightApp ? look.ridden : look.lit} />
         </GeoJSONSource>
         <GeoJSONSource id="ridden-stops" data={stops}>
           <Layer id="ridden-stop" type="circle" style={look.litStop} />

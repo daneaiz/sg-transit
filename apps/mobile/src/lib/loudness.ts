@@ -1,3 +1,4 @@
+import { lightApp } from './flavour';
 import type { Sound, SoundGroup } from './sounds';
 
 /** 1 is the softest. */
@@ -16,6 +17,9 @@ export const SOUND_LIST: { group: SoundGroup; name: string; about: string; usual
   { group: 'taps', name: 'Taps', about: 'Buttons, tabs and saving', usual: 1, sample: 'tap' },
 ];
 
+/** Those with sounds in this app: there is nothing to earn in the light one. */
+export const SHOWN_SOUNDS = SOUND_LIST.filter(({ group }) => !lightApp || group !== 'rewards');
+
 /** The level saved for each group, and its usual one for any without. */
 export function readLoudness(saved: unknown): Record<SoundGroup, Loudness> {
   const from = (typeof saved === 'object' && saved !== null ? saved : {}) as Record<string, unknown>;
@@ -26,7 +30,7 @@ export function readLoudness(saved: unknown): Record<SoundGroup, Loudness> {
 
 /** Which groups are on, in a word or two for Settings. */
 export function soundsSummary(on: Record<SoundGroup, boolean>): string {
-  const names = SOUND_LIST.filter(({ group }) => on[group]).map(({ name }) => name);
-  if (names.length === SOUND_LIST.length) return 'On';
+  const names = SHOWN_SOUNDS.filter(({ group }) => on[group]).map(({ name }) => name);
+  if (names.length === SHOWN_SOUNDS.length) return 'On';
   return names.length === 0 ? 'Off' : names.map((n, i) => (i ? n.toLowerCase() : n)).join(' and ');
 }

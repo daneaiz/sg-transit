@@ -1,3 +1,4 @@
+import { lightApp } from './flavour';
 import type { MapMode } from './osmStyle';
 
 // Drawn by scripts/build-map-icons.mjs.
@@ -14,7 +15,7 @@ export const SHORTCUT_ICONS: Record<MapMode, Record<string, number>> = {
 export const MAP_ICONS: Record<MapMode, Record<string, number>> = {
   light: {
     'exit-light': require('../../assets/map/exit-light.png'),
-    'picked-exit-light': require('../../assets/map/picked-exit-light.png'),
+    'picked-exit-light': lightApp ? require('../../assets/map/plain-exit-light.png') : require('../../assets/map/picked-exit-light.png'),
     'pin-light': require('../../assets/map/pin-light.png'),
     'plate-ns-light': require('../../assets/map/plate-ns-light.png'),
     'plate-ew-light': require('../../assets/map/plate-ew-light.png'),
@@ -26,7 +27,7 @@ export const MAP_ICONS: Record<MapMode, Record<string, number>> = {
   },
   dark: {
     'exit-dark': require('../../assets/map/exit-dark.png'),
-    'picked-exit-dark': require('../../assets/map/picked-exit-dark.png'),
+    'picked-exit-dark': lightApp ? require('../../assets/map/plain-exit-dark.png') : require('../../assets/map/picked-exit-dark.png'),
     'pin-dark': require('../../assets/map/pin-dark.png'),
     'plate-ns-dark': require('../../assets/map/plate-ns-dark.png'),
     'plate-ew-dark': require('../../assets/map/plate-ew-dark.png'),

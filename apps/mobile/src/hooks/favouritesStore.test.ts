@@ -32,6 +32,16 @@ describe('favouritesStore', () => {
     expect(s.data.get('favourites')).toBe('["01012","83139"]');
   });
 
+  it('clear takes out every code, unless the list cannot be read', async () => {
+    const s = fakeStorage('["01012"]', 1);
+    const store = createFavouritesStore(s);
+    expect(await store.clear()).toBe(false);
+    expect(s.data.get('favourites')).toBe('["01012"]');
+    expect(await store.clear()).toBe(true);
+    expect(store.getCodes()).toEqual([]);
+    expect(s.data.get('favourites')).toBe('[]');
+  });
+
   it('does not overwrite saved favourites when the read fails, and retries later', async () => {
     const s = fakeStorage('["01012"]', 1);
     const store = createFavouritesStore(s);

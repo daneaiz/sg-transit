@@ -23,6 +23,7 @@ import {
   timelineStops, tripLit, walkOver, wayNotice,
 } from '../../lib/rideView';
 import { walkLeft } from '../../lib/catchBus';
+import { lightApp } from '../../lib/flavour';
 import { play } from '../../lib/sounds';
 import { DRAWER, firstShown } from '../../lib/stopDrawer';
 import { legLabel } from '../../lib/tripPlanner';
@@ -292,7 +293,7 @@ export function RideView() {
           <Text style={[styles.nextLabel, { color: p.mute }]}>{summary.nextLabel}{sample ? ', sample trip' : ''}</Text>
           {waitingFor
             ? <BoardTime {...next} />
-            : <Text style={[styles.soFar, { color: p.ink }]}>{summary.pointsSoFar} XP so far</Text>}
+            : lightApp ? null : <Text style={[styles.soFar, { color: p.ink }]}>{summary.pointsSoFar} XP so far</Text>}
         </View>
       </View>
 
@@ -355,7 +356,7 @@ export function RideView() {
           <Button plain label={leg.gate ? 'Shortcut blocked? Walk the long way' : 'Use your shortcut after all'} onPress={swapWalk} />
         ) : null}</Fold>
         {/* The banner says so too, unless the trip started without location and has it now. */}
-        {trip.noPoints && state === 'granted' && !boardGate.noFixes
+        {!lightApp && trip.noPoints && state === 'granted' && !boardGate.noFixes
           ? <Text style={[styles.hint, styles.noPoints, { color: p.mute }]}>Location was off, so this trip earns no XP.</Text>
           : null}
         {summary.boardText !== null ? (

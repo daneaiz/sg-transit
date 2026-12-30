@@ -21,7 +21,7 @@ import { useQuest } from '../hooks/useQuest';
 import { changeSettings, useMode, useSettings } from '../hooks/useSettings';
 import { earnedBadges, heldSticker, type EarnedSticker } from '../lib/badges';
 import { homeMove, type HomeStage } from '../lib/motion';
-import { onPlanTo } from '../lib/planTo';
+import { onPlanTrip } from '../lib/planTo';
 import { onReplayPack, onReplayWelcome } from '../lib/replay';
 import { getStopsView, onStopsView, swapStopsView } from '../lib/stopsView';
 import { NEW_TABS, tabTip, type Tab } from '../lib/tabTips';
@@ -101,7 +101,7 @@ export function HomeScreen() {
   };
 
   // A place picked on another screen.
-  useEffect(() => onPlanTo((to) => plan({ from: null, to })), []);
+  useEffect(() => onPlanTrip((going) => plan(going)), []);
 
   const showSaved = () => {
     openOnTrips();

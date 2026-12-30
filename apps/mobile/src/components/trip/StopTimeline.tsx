@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { theme } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
+import { lightApp } from '../../lib/flavour';
 import type { TimelineStop } from '../../lib/rideView';
 import { Appear, Pop } from '../ui/Appear';
 import { FADE, FootFade } from '../ui/FootFade';
@@ -54,18 +55,19 @@ export function StopTimeline(props: Props) {
 }
 
 /**
- * Reached stops in yellow and ticked, new ones marked. The one the ride is at blinks, its glow too, or on the way the next one. Before the ride, the ones the bus has
+ * Reached stops in yellow, or navy in the light app, and ticked, new ones marked. The one the ride is at blinks, its glow too, or on the way the next one. Before the ride, the ones the bus has
  * already left are grey, and the rider's own is filled. Each is ROW high.
  */
 export function StopRows({ stops, color, riding = false, earning = true, guess = false, at = false }: Props) {
   const p = usePalette();
   const current = stops.findIndex((s) => s.current);
   const on = useBlink(riding);
+  const fill = lightApp ? p.ink : theme.accent;
   return (
     <>
       {stops.map((s, i) => {
         const reached = riding && (s.passed || s.current);
-        const lit = reached && earning;
+        const lit = reached && (earning || lightApp);
         const gone = s.passed && !riding;
         const here = riding && at && s.current;
         const next = riding && !at && i === current + 1;
@@ -75,14 +77,14 @@ export function StopRows({ stops, color, riding = false, earning = true, guess =
               {i > 0 ? <View style={[styles.above, { backgroundColor: reached ? color : p.line }]} /> : null}
               {i < stops.length - 1 ? <View style={[styles.below, { backgroundColor: riding && s.passed ? color : p.line }]} /> : null}
               <Pop on={lit} by={1.7}>
-                {lit ? <View style={[styles.glow, { opacity: here && !on ? 0 : 1 }]}><Glow size={DOT} /></View> : null}
+                {lit && !lightApp ? <View style={[styles.glow, { opacity: here && !on ? 0 : 1 }]}><Glow size={DOT} /></View> : null}
                 <View
                   style={[
                     styles.dot,
-                    { borderColor: next && !guess ? theme.alertDeep : reached || s.current ? p.ink : gone ? p.line : p.mute, backgroundColor: here ? p.bg : lit ? theme.accent : s.current && !riding ? p.ink : p.bg },
+                    { borderColor: next && !guess ? theme.alertDeep : reached || s.current ? p.ink : gone ? p.line : p.mute, backgroundColor: here ? p.bg : lit ? fill : s.current && !riding ? p.ink : p.bg },
                   ]}
                 />
-                {here ? <Blink on={on} size={DOT} edge={EDGE} color={earning ? theme.accent : p.ink} /> : null}
+                {here ? <Blink on={on} size={DOT} edge={EDGE} color={earning ? fill : p.ink} /> : null}
                 {next ? <Blink on={on} size={DOT} edge={EDGE} color={guess ? theme.light.mute : theme.alert} /> : null}
               </Pop>
             </View>
@@ -94,11 +96,11 @@ export function StopRows({ stops, color, riding = false, earning = true, guess =
               {s.name}
             </Text>
             {lit ? (
-              <Appear from={0}><View accessible accessibilityLabel={`Lit, ${s.code}`} style={styles.lit}>
+              <Appear from={0}><View accessible accessibilityLabel={`${lightApp ? 'Passed' : 'Lit'}, ${s.code}`} style={styles.lit}>
                 <Icon name="check" size={18} color={theme.done} />
                 <Text style={[styles.label, { color: p.mute }]}>{s.code}</Text>
               </View></Appear>
-            ) : s.isNew ? <Text style={[styles.label, { color: p.mute }]}>New</Text> : null}
+            ) : s.isNew && !lightApp ? <Text style={[styles.label, { color: p.mute }]}>New</Text> : null}
           </View>
         );
       })}

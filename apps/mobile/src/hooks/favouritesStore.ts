@@ -52,8 +52,18 @@ export function createFavouritesStore(storage: KeyValueStorage, key = 'favourite
     if ((await load()) && !codes.includes(code)) await toggle(code);
   }
 
+  /** Takes out every code. False when the list could not be read. */
+  async function clear(): Promise<boolean> {
+    if (!(await load())) return false;
+    codes = [];
+    emit();
+    await storage.setItem(key, '[]').catch(() => {});
+    return true;
+  }
+
   return {
     add,
+    clear,
     getCodes: () => codes,
     load,
     toggle,

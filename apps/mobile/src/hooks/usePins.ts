@@ -4,18 +4,18 @@ import { isPinned, pinsToToggle } from '../lib/pins';
 import { createFavouritesStore } from './favouritesStore';
 import { useCodes } from './useFavourites';
 
-const store = createFavouritesStore(AsyncStorage, 'pinned-buses');
+export const pinStore = createFavouritesStore(AsyncStorage, 'pinned-buses');
 
 /** Every pin, at any stop. */
-export const usePinList = () => useCodes(store);
+export const usePinList = () => useCodes(pinStore);
 
 /** The buses pinned at one stop. `rows` are all the services listed there. */
 export function usePins(stop: string, rows: ServiceRow[]) {
-  const pins = usePinList();
+  const list = usePinList();
   return {
-    pinned: (row: ServiceRow) => isPinned(pins, stop, row, rows),
+    pinned: (row: ServiceRow) => isPinned(list, stop, row, rows),
     togglePin: async (row: ServiceRow) => {
-      for (const pin of pinsToToggle(pins, stop, row, rows)) await store.toggle(pin);
+      for (const pin of pinsToToggle(list, stop, row, rows)) await pinStore.toggle(pin);
     },
   };
 }

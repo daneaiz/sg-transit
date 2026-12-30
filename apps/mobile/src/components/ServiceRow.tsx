@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { POINTS, etaLabel, type ServiceRow as Row } from '@transport/shared';
 import { usePalette } from '../hooks/usePalette';
+import { lightApp } from '../lib/flavour';
 import { tick } from '../lib/haptics';
 import { BusTimes } from './BusTimes';
 import { Pop } from './ui/Appear';
@@ -32,12 +33,13 @@ export function ServiceRow({ row, now, stale, noTimes, to, pin, save, ride }: Pr
   const p = usePalette();
   const due = row.operating && row.next.some((b) => etaLabel(b.eta, now) !== null);
   const spoken = `${row.service}${to ? ` to ${to}` : ''}`;
+  const isNew = !lightApp && !!ride?.isNew;
   const name = (
     <View style={styles.head}>
       <View style={styles.number}><Plate label={row.service} faint={!due && !noTimes} /></View>
       <View style={styles.words}>
         {to ? <Text style={[styles.to, { color: p.ink }]} numberOfLines={2}>To {to}</Text> : null}
-        {ride?.isNew ? <Text style={[styles.first, { color: p.mute }]}>+{POINTS.firstRide} XP first ride</Text> : null}
+        {isNew ? <Text style={[styles.first, { color: p.mute }]}>+{POINTS.firstRide} XP first ride</Text> : null}
       </View>
     </View>
   );
@@ -48,7 +50,7 @@ export function ServiceRow({ row, now, stale, noTimes, to, pin, save, ride }: Pr
         <Press
           onPress={ride.onPress}
           accessibilityRole="button"
-          accessibilityLabel={`Bus ${spoken}. Ride this bus${ride.isNew ? `, first ride earns ${POINTS.firstRide} XP` : ''}`}
+          accessibilityLabel={`Bus ${spoken}. Ride this bus${isNew ? `, first ride earns ${POINTS.firstRide} XP` : ''}`}
           style={styles.row}
         >
           {name}

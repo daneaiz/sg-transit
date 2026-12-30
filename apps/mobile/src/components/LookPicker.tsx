@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { theme } from '@transport/shared';
 import { usePalette } from '../hooks/usePalette';
+import { lightApp } from '../lib/flavour';
 import { QUICK_MS } from '../lib/motion';
 import type { Look } from '../lib/settings';
 import { Press } from './ui/Press';
@@ -94,7 +95,7 @@ const styles = StyleSheet.create({
   road: { position: 'absolute', left: -30, right: -30, height: 6 },
   lit: {
     position: 'absolute', left: '26%', top: 44, width: 11, height: 11, borderRadius: 6, borderWidth: 2,
-    backgroundColor: theme.accent,
+    backgroundColor: lightApp ? '#ffffff' : theme.accent,
   },
   top: { position: 'absolute', top: 8, left: 8, right: 8, height: 14, justifyContent: 'center', paddingLeft: 6, borderRadius: 4 },
   sheet: {

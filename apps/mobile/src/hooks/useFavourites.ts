@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useState } from 'react';
 import { createFavouritesStore } from './favouritesStore';
 
-const store = createFavouritesStore(AsyncStorage);
+export const savedStops = createFavouritesStore(AsyncStorage);
 
 /** The codes in a store, kept up to date. */
 export function useCodes(from: ReturnType<typeof createFavouritesStore>): string[] {
@@ -17,9 +17,9 @@ export function useCodes(from: ReturnType<typeof createFavouritesStore>): string
 }
 
 export function useFavourites() {
-  const codes = useCodes(store);
-  const toggle = useCallback((code: string) => void store.toggle(code), []);
-  const add = useCallback((code: string) => void store.add(code), []);
+  const codes = useCodes(savedStops);
+  const toggle = useCallback((code: string) => void savedStops.toggle(code), []);
+  const add = useCallback((code: string) => void savedStops.add(code), []);
   const isSaved = useCallback((code: string) => codes.includes(code), [codes]);
   return { codes, isSaved, toggle, add };
 }
