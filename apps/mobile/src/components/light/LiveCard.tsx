@@ -36,10 +36,9 @@ export function LiveCard({ code, me, nearest, hint }: {
     return () => clearTimeout(id);
   }, [code]);
   const stop = code === null ? undefined : findStop(stops, code);
-  const look = [styles.card, { backgroundColor: p.bg, boxShadow: `0 1px 0 ${p.edge}` }];
   if (!stop) {
     return (
-      <View style={[look, styles.middle]}>
+      <View style={[styles.card, styles.middle]}>
         {hint ? (
           <Appear key={hint.title} from={0}>
             <Text style={[styles.name, { color: p.ink }]}>{hint.title}</Text>
@@ -49,10 +48,10 @@ export function LiveCard({ code, me, nearest, hint }: {
       </View>
     );
   }
-  return <Stop key={stayed === stop.code ? `live ${stop.code}` : 'passing'} stop={stop} live={stayed === stop.code} me={me} nearest={nearest} look={look} />;
+  return <Stop key={stayed === stop.code ? `live ${stop.code}` : 'passing'} stop={stop} live={stayed === stop.code} me={me} nearest={nearest} />;
 }
 
-function Stop({ stop, live, me, nearest, look }: { stop: BusStop; live: boolean; me: Point | null; nearest: boolean; look: object }) {
+function Stop({ stop, live, me, nearest }: { stop: BusStop; live: boolean; me: Point | null; nearest: boolean }) {
   const p = usePalette();
   const { code } = stop;
   const { data, error, lastSuccess } = useArrivals(live ? code : undefined);
@@ -71,11 +70,10 @@ function Stop({ stop, live, me, nearest, look }: { stop: BusStop; live: boolean;
   }).join('. ');
   return (
     <Press
-      sinks
       onPress={() => router.push(`/stop/${code}`)}
       accessibilityRole="button"
       accessibilityLabel={`${stop.name}, stop ${code}${nearest ? ', nearest to you' : ''}${far ? `, ${far} away` : ''}. ${spoken || (message ?? 'Loading')}`}
-      style={look}
+      style={styles.card}
     >
       <View style={styles.head}>
         <Text style={[styles.name, styles.fill, { color: p.ink }]} maxFontSizeMultiplier={MOST} numberOfLines={1}>{stop.name}</Text>
@@ -117,12 +115,12 @@ function Bus({ bus, to, old }: { bus: CardBus; to?: string; old: boolean }) {
 }
 
 /** How tall it is unless text is set large. The map goes by it until the card has been measured. */
-export const CARD = 134;
+export const CARD = 142;
 const TIMES = 80;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  card: { minHeight: CARD, paddingHorizontal: 16, paddingVertical: 14, borderRadius: theme.radius },
+  card: { minHeight: CARD, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 14 },
   middle: { justifyContent: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { fontSize: 17, lineHeight: 22, fontWeight: '600' },

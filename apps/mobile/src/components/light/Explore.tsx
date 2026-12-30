@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useRef, useState, type ComponentType } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { inSingapore, theme, type Point } from '@transport/shared';
+import { inSingapore, type Point } from '@transport/shared';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
 import { useLastPlace } from '../../hooks/useLastPlace';
 import { useMapLook } from '../../hooks/useMapLook';
@@ -14,9 +14,8 @@ import { openSettings } from '../../lib/openSettings';
 import { AlertBanner } from '../AlertBanner';
 import { NoticeBanner } from '../NoticeBanner';
 import { Button } from '../ui/Button';
-import { BookmarkIcon, Icon, StopSignIcon } from '../ui/Icons';
+import { Icon, StopSignIcon } from '../ui/Icons';
 import { MapButton, MapButtons } from '../ui/MapButton';
-import { Press } from '../ui/Press';
 import { CARD, LiveCard } from './LiveCard';
 import type { LiveMapProps, LiveMapRef } from './LiveMap';
 
@@ -28,7 +27,7 @@ const LiveMap: ComponentType<LiveMapProps> | null = inExpoGo
 const LOOK = { title: 'Drag the map around', text: 'The stop closest to the middle shows up here.' };
 const LOST = { title: 'No stops around here', text: 'Drag back to dry land, or tap the button above to find yourself.' };
 
-/** The light app's first screen: a map to look around on, the stop in its middle with its buses, and the way to everything else. */
+/** The light app's first tab: a map to look around on, the stop in its middle with its buses, and the way to plan a trip. */
 export function Explore({ onPlan }: { onPlan(): void }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
@@ -52,9 +51,7 @@ export function Explore({ onPlan }: { onPlan(): void }) {
     if (at && inSingapore(at)) map.current?.goTo(at);
   };
 
-  const bottom = Math.max(insets.bottom, GAP);
-  const [height, setHeight] = useState(CARD + GAP + BUTTON);
-  const foot = bottom + height;
+  const [foot, setFoot] = useState(CARD + 1 + 2 * GAP + BUTTON);
   // Which stop is nearest is a guess while the rider's place is.
   const nearest = me !== null && device && !isRough(device.accuracy) ? closestStop(me)?.code : undefined;
   // Still looking for the rider, unless they cannot be found.
@@ -83,20 +80,9 @@ export function Explore({ onPlan }: { onPlan(): void }) {
           </MapButton>
         </MapButtons>
       </View>
-      <View style={[styles.foot, { bottom }]} onLayout={(e) => setHeight(Math.round(e.nativeEvent.layout.height))}>
+      <View style={[styles.foot, { backgroundColor: p.bg }]} onLayout={(e) => setFoot(Math.round(e.nativeEvent.layout.height))}>
         <LiveCard code={code} me={me} nearest={code !== null && code === nearest} hint={hadOne ? LOST : looking ? null : LOOK} />
-        <View style={styles.row}>
-          <View style={styles.fill}><Button icon="search" label="Where to?" onPress={onPlan} /></View>
-          <Press
-            sinks
-            onPress={() => router.push('/saved' as '/settings')}
-            accessibilityRole="button"
-            accessibilityLabel="Saved"
-            style={[styles.saved, { backgroundColor: p.bg, boxShadow: `0 1px 0 ${p.edge}` }]}
-          >
-            <BookmarkIcon size={24} color={p.ink} />
-          </Press>
-        </View>
+        <View style={[styles.row, { borderTopColor: p.line }]}><Button icon="search" label="Where to?" onPress={onPlan} /></View>
       </View>
     </View>
   );
@@ -112,7 +98,6 @@ const styles = StyleSheet.create({
   // Clear of the buttons beside them.
   notices: { position: 'absolute', left: 12, right: 16 + ROUND + GAP },
   corner: { position: 'absolute', right: 16 },
-  foot: { position: 'absolute', left: 12, right: 12, gap: GAP },
-  row: { flexDirection: 'row', gap: 10 },
-  saved: { width: BUTTON, height: BUTTON, borderRadius: theme.radius, alignItems: 'center', justifyContent: 'center' },
+  foot: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 16, borderTopRightRadius: 16, overflow: 'hidden' },
+  row: { borderTopWidth: 1, paddingHorizontal: 20, paddingVertical: GAP },
 });

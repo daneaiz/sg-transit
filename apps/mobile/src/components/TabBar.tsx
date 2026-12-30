@@ -4,6 +4,7 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '@transport/shared';
 import { usePalette } from '../hooks/usePalette';
+import { lightApp } from '../lib/flavour';
 import { tick } from '../lib/haptics';
 import { QUICK_MS } from '../lib/motion';
 import type { Tab } from '../lib/tabTips';
@@ -20,6 +21,9 @@ export const TABS = [
   { key: 'me', name: 'Me', icon: 'person' },
 ] as const satisfies { key: Tab; name: string; icon: string }[];
 
+/** The tabs that this app has. */
+const HAS = lightApp ? TABS.filter(({ key }) => key === 'explore' || key === 'saved') : TABS;
+
 export function TabBar({ tab, unopened, onChange }: { tab: Tab; /** Marked with a dot, for someone new. */ unopened: Tab[]; onChange(tab: Tab): void }) {
   const p = usePalette();
   const insets = useSafeAreaInsets();
@@ -28,7 +32,7 @@ export function TabBar({ tab, unopened, onChange }: { tab: Tab; /** Marked with 
       accessibilityRole="tablist"
       style={[styles.bar, { paddingBottom: insets.bottom, backgroundColor: p.bg, borderTopColor: p.line }]}
     >
-      {TABS.map(({ key, name, icon }) => (
+      {HAS.map(({ key, name, icon }) => (
         <Press
           key={key}
           sound="tab"
@@ -38,7 +42,7 @@ export function TabBar({ tab, unopened, onChange }: { tab: Tab; /** Marked with 
           }}
           accessibilityRole="tab"
           accessibilityLabel={unopened.includes(key) ? `${name}, not opened yet` : name}
-          accessibilityHint={key === 'explore' && key === tab ? 'Switches between the list and the map' : undefined}
+          accessibilityHint={!lightApp && key === 'explore' && key === tab ? 'Switches between the list and the map' : undefined}
           accessibilityState={{ selected: key === tab }}
           style={styles.tab}
         >

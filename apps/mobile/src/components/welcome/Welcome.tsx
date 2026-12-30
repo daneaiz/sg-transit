@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { stops, theme } from '@transport/shared';
@@ -10,6 +10,7 @@ import { ART, RIDE, artScale, type WelcomeStep } from '../../lib/welcome';
 import { Appear, Reveal } from '../ui/Appear';
 import { Emoji } from '../ui/Emoji';
 import { Press } from '../ui/Press';
+import { Said } from '../ui/Said';
 import { Stage } from '../ui/Stage';
 import { Text } from '../ui/Text';
 import { BELOW, Nyala } from './Nyala';
@@ -163,14 +164,6 @@ function Page({ room, art, bare, title, text, small, button, onPress, children }
       {children}
     </View>
   );
-}
-
-/** Reads the words of a new page aloud, for a screen reader. */
-function Said({ words }: { words: string | null }) {
-  useEffect(() => {
-    if (words) AccessibilityInfo.announceForAccessibility(words.replace('\n', ' '));
-  }, [words]);
-  return null;
 }
 
 /** The same whichever look is chosen, as the story is always dark. */

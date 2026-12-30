@@ -1,15 +1,20 @@
-import { router, useNavigation } from 'expo-router';
+import { useNavigation } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, BackHandler, Platform, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { PlaceResult } from '@transport/shared';
 import { usePalette } from '../../hooks/usePalette';
 import { useQuest } from '../../hooks/useQuest';
+import { ShownContext } from '../../hooks/useShown';
 import { changeSettings, useMode, useSettings } from '../../hooks/useSettings';
 import { homeMove, type HomeStage } from '../../lib/motion';
 import { onPlanTrip } from '../../lib/planTo';
-import { openOnTrips, type Going } from '../SavedPanel';
+import type { Tab } from '../../lib/tabTips';
+import { openOnTrips, SavedPanel, type Going } from '../SavedPanel';
+import { TabBar } from '../TabBar';
 import { Planner } from '../trip/Planner';
 import { RideView } from '../trip/RideView';
+import { Reveal } from '../ui/Appear';
 import { Stage } from '../ui/Stage';
 import { Explore } from './Explore';
 import { LightResult } from './LightResult';
@@ -18,15 +23,19 @@ import { LightWelcome } from './LightWelcome';
 /** How long to wait for a trip left running before showing the map anyway. */
 const LOAD_WAIT_MS = 2000;
 
-/** What the light app opens on: its map, or whichever part of a trip is under way over it. */
+/** What the light app opens on: its two tabs, or whichever part of a trip is under way over it. */
 export function LightHome() {
   const p = usePalette();
   const mode = useMode();
+  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { ready, trip, collection, start, lastResult, dismissResult } = useQuest();
   const { welcomed } = useSettings();
   const [waited, setWaited] = useState(false);
   const [planning, setPlanning] = useState(false);
+  const [tab, setTab] = useState<Tab>('explore');
+  // A trip was just saved, which led to that tab.
+  const [added, setAdded] = useState(false);
   // A saved trip or place the planner opens on.
   const [going, setGoing] = useState<Going>();
   // Goes up with each planner opened, so that one still open, under other screens, starts afresh.
@@ -46,7 +55,10 @@ export function LightHome() {
   // Once a trip starts the planner is done with, so its end leads back to the map.
   const riding = trip !== null;
   useEffect(() => {
-    if (riding) setPlanning(false);
+    if (!riding) return;
+    setPlanning(false);
+    setAdded(false);
+    setTab('explore');
   }, [riding]);
 
   const plan = (to?: Going) => {
@@ -73,7 +85,12 @@ export function LightHome() {
   const showSaved = () => {
     openOnTrips();
     setPlanning(false);
-    router.push('/saved?added=1' as '/settings');
+    setAdded(true);
+    setTab('saved');
+  };
+  const choose = (next: Tab) => {
+    setAdded(false);
+    setTab(next);
   };
 
   const screen = (shown: HomeStage) => {
@@ -110,7 +127,24 @@ export function LightHome() {
           />
         );
       case 'home':
-        return <Explore onPlan={() => plan()} />;
+        return (
+          <View style={[styles.fill, { backgroundColor: p.bg }]}>
+            <View style={styles.fill}>
+              {/* Stays under Saved, so that the map is as it was left. */}
+              <View
+                style={styles.fill}
+                accessibilityElementsHidden={tab !== 'explore'}
+                importantForAccessibility={tab === 'explore' ? 'auto' : 'no-hide-descendants'}
+              >
+                <ShownContext.Provider value={tab === 'explore'}><Explore onPlan={() => plan()} /></ShownContext.Provider>
+              </View>
+              <Reveal from={0} style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 12, backgroundColor: p.bg }]}>
+                {tab === 'saved' ? <SavedPanel added={added} onPlan={plan} /> : null}
+              </Reveal>
+            </View>
+            <TabBar tab={tab} unopened={NONE} onChange={choose} />
+          </View>
+        );
       default:
         return <View style={[styles.center, { backgroundColor: p.bg }]}><ActivityIndicator color={p.ink} /></View>;
     }
@@ -119,4 +153,9 @@ export function LightHome() {
   return <Stage id={stage} move={homeMove} render={screen} />;
 }
 
-const styles = StyleSheet.create({ center: { flex: 1, alignItems: 'center', justifyContent: 'center' } });
+const NONE: Tab[] = [];
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+});
