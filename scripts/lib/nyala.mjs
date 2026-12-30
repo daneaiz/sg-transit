@@ -1,7 +1,7 @@
 // Nyala, 25 by 21 pixels, in layers that lie on each other. A letter is a colour, a dot is nothing.
 import { deflateSync } from "node:zlib";
 
-/** K outline and eyes, F fur, T stripes, W muzzle and ears, P nose, R collar, Y tag, B tail tip and closed eyes. */
+/** K outline and eyes, F fur, T stripes, W muzzle and ears, P nose, R collar, Y tag, B tail tip, eyebrows and closed eyes. */
 export const COLOURS = { K: "#152238", F: "#E3BC8C", T: "#C9975F", W: "#F8E9D2", P: "#E79AA6", R: "#E14535", Y: "#FED415", B: "#8A5A3C" };
 
 /** The whiskers, H, are the colour of the outline on light ground and cream on dark. */
@@ -60,8 +60,8 @@ const SPRITES = {
     "...KFWFKKKKKKKFWFK.......",
     "...KTFFTFFTFFTFFTK.......",
     "...KFFFFFFTFFFFFFK.......",
-    "...KTTFKFFFFFKFTTK.......",
-    "...KFFKFFFFFFFKFFK.......",
+    "...KTTFBFFFFFBFTTK.......",
+    "...KFFBFFFFFFFBFFK.......",
     "...KTFFKFWPWFKFFTK.......",
     "...KFFFFFFKFFFFFFK.......",
     "...KFFFFFKFKFFFFFK.......",
@@ -175,8 +175,8 @@ const SPRITES = {
     ".........................",
     ".........................",
     ".....FFFFFTFFFFF.........",
-    ".....TFKFFFFFKFT.........",
-    ".....FKFFFFFFFKF.........",
+    ".....TFBFFFFFBFT.........",
+    ".....FBFFFFFFFBF.........",
     ".....FKKKWPWKKKF.........",
     ".........................",
     ".........................",
