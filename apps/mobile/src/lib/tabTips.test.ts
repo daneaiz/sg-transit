@@ -7,11 +7,11 @@ it('has something to say about every tab but Home', () => {
   for (const tab of NEW_TABS) expect(tabTip(tab, fresh)?.text.length).toBeGreaterThan(20);
 });
 
-it('says what the compass does next, and never calls a held sticker grey', () => {
-  expect(tabTip('explore', fresh)?.text).toContain('on a map');
+it('says what the compass does next, and offers a first sticker only to those without one', () => {
+  expect(tabTip('explore', fresh)?.text).toContain('explore by map');
   expect(tabTip('explore', { ...fresh, onMap: true })?.text).toContain('in a list');
-  expect(tabTip('badges', fresh)?.text).toContain('All grey');
-  expect(tabTip('badges', { ...fresh, held: true })?.text).not.toContain('All grey');
+  expect(tabTip('badges', fresh)?.text).toContain('first trip');
+  expect(tabTip('badges', { ...fresh, held: true })?.text).not.toContain('first trip');
 });
 
 it('keeps the bubble on the screen, with Nyala above his tab', () => {

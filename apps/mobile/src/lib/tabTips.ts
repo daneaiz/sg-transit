@@ -8,16 +8,16 @@ export function tabTip(tab: Tab, { onMap, held }: { onMap: boolean; held: boolea
   switch (tab) {
     case 'quest': return null;
     case 'explore':
-      return { title: 'Explore', text: `Stops near you, with live bus times. Tap the compass again to see them ${onMap ? 'in a list' : 'on a map'}.` };
+      return { title: 'Explore', text: `Stops near you, with live bus times. Tap the compass again to ${onMap ? 'see them in a list' : 'explore by map'}.` };
     case 'saved':
-      return { title: 'Saved', text: 'Your usual stops, buses, trips and places. Tap a bookmark anywhere to keep one here.' };
+      return { title: 'Saved', text: 'Your saved stops, buses, trips and places. If you see a bookmark icon, tap it to keep it here.' };
     case 'badges':
       return {
         title: 'Stickers',
-        text: held ? 'The grey ones are still up for grabs. Tap any sticker to see how to earn it.' : 'All grey for now. Finish your first trip and one of these is yours.',
+        text: held ? 'The grey ones are still up for grabs. Tap any sticker to see how to earn it.' : 'Finish your first trip and one of these is yours.',
       };
     case 'me':
-      return { title: 'Me', text: 'Your level, your trips, your face. Tap the face to change it. Settings are behind the gear.' };
+      return { title: 'Me', text: 'Your level, trips and profile emoji. Settings are behind the gear.' };
   }
 }
 

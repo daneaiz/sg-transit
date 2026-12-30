@@ -18,7 +18,7 @@ export function HomeTip({ shown, off, bottom, onClose }: { shown: boolean; off: 
   const p = usePalette();
   const mode = useMode();
   const { width } = useWindowDimensions();
-  const text = off ? 'No location, so your stops stay dark. Buses and trips still work.' : 'Pick somewhere to go. You’ll light the stops on the way.';
+  const text = off ? 'No location, so your stops stay dark. Buses and trips still work.' : 'Pick somewhere to go and light up stops along the way.';
   return (
     <Reveal pointerEvents="box-none" style={[styles.place, { bottom }]}>{shown ? (
       <Press onPress={onClose} accessibilityRole="button" accessibilityLabel={`Nyala the cat says: ${text}`} accessibilityHint="Closes this" style={styles.tip}>

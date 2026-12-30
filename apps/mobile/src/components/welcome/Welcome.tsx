@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
   art: { borderBottomWidth: 1, borderBottomColor: 'transparent' },
   ledge: { borderBottomColor: d.line },
   drawn: { position: 'absolute', width: ART.width, height: ART.height },
-  sitting: { position: 'absolute', left: 20 },
+  sitting: { position: 'absolute', right: 20 },
   words: { position: 'absolute', left: 24, right: 24 },
   title: { color: d.ink, fontSize: 32, lineHeight: 37, fontWeight: '700', letterSpacing: -0.2 },
   count: { fontVariant: ['tabular-nums'] },
