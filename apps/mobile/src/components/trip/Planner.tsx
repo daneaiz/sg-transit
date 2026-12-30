@@ -9,7 +9,7 @@ import { useAddress } from '../../hooks/useAddress';
 import { useDeviceLocation } from '../../hooks/useDeviceLocation';
 import { usePalette } from '../../hooks/usePalette';
 import { questStore } from '../../hooks/useQuest';
-import { withSavedGates } from '../../hooks/useGates';
+import { tripPlans } from '../../hooks/useGates';
 import { recentPlaces } from '../../hooks/useRecentPlaces';
 import { useRough } from '../../hooks/useRough';
 import { savedPlaces, savedText, togglePlace, useSavedList } from '../../hooks/useSaved';
@@ -175,7 +175,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
     }
     searchedFrom.current = origin;
     setSearch({ status: 'searching' });
-    api.tripPlans(origin, place).then(withSavedGates).then(
+    tripPlans(origin, place).then(
       ({ plans, later = [] }) => {
         if (!isCurrent()) return;
         const now = offerablePlans(plans);

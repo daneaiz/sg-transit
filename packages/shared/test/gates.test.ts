@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  bestGate, emptyCollection, gateSide, couldCut, otherWalk, planWithGates, startTrip, throughGate, tripStep, withGate,
+  bestGate, emptyCollection, fromHome, plansByGates, withPlansByGates, gateSide, couldCut, otherWalk, planWithGates, startTrip, throughGate, tripStep, withGate,
   type Gate, type TripLeg, type TripPlan,
 } from "../src";
 
@@ -136,5 +136,56 @@ describe("changeWalk", () => {
   it("does nothing once that walk is over", () => {
     const riding = tripStep(trip, { type: "arrived", now: 1000 }).trip!;
     expect(tripStep(riding, { type: "changeWalk", leg: 0, walk: out, now: 2000 }).trip!.plan).toBe(riding.plan);
+  });
+});
+
+describe("trips by a stop close to a gate", () => {
+  const side = { ...at(0.17, 0.01), code: "2" }; // beside the gate, but a long way round
+  const long = vi.fn(async (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+    const nearGate = [a, b].some((p) => p.lat === gate.lat && p.lng === gate.lng);
+    return { km: nearGate ? 0.02 : 1, line: [[a.lat, a.lng], [b.lat, b.lng]] as [number, number][] };
+  });
+  const ride = (service: string, from: typeof home, code: string): TripLeg => ({
+    ...bus, service, stops: [{ ...stop("Board", from, 0), code }, { ...stop("Off", far, 5), code: "9" }],
+  });
+  const p43 = plan(out, ride("43", busStop, "1"));
+  const byGate = { ...plan(walk(gate, side, 0.02, 1), ride("43", side, "2")), minutes: 26, walkMinutes: 1 };
+
+  it("puts in the walk from home, and leaves earlier for it", async () => {
+    const p = (await fromHome(byGate, "start", home, long))!;
+    expect(p.legs.map((l) => l.mode)).toEqual(["walk", "bus"]);
+    expect(p.legs[0].stops.map((s) => s.name)).toEqual(["Origin", "Board"]);
+    expect(p).toMatchObject({ minutes: 39, walkMinutes: 14, leaveAt: 1_000_000 - 13 * 60_000 });
+  });
+
+  it("adds the walk where the stop is at the gate, and at the end of a trip", async () => {
+    const p = (await fromHome({ ...plan(ride("43", side, "2")), minutes: 20, walkMinutes: 0 }, "end", home, long))!;
+    expect(p.legs.map((l) => l.mode)).toEqual(["bus", "walk"]);
+    expect(p.legs[1].stops.map((s) => s.name)).toEqual(["Off", "Destination"]);
+    expect(p).toMatchObject({ minutes: 34, walkMinutes: 14, leaveAt: 1_000_000 });
+    expect(await fromHome(plan(out), "start", home, long)).toBeNull();
+  });
+
+  it("finds the closer stop, and offers it in place of the other for the same bus", async () => {
+    const search = vi.fn(async () => [byGate]);
+    const more = await plansByGates(home, far, [gate], Promise.resolve([p43]), search, long);
+    expect(search.mock.calls).toEqual([[gate, far]]);
+    expect(more).toHaveLength(1);
+    expect(more[0].legs[0]).toMatchObject({ gate, minutes: 4 });
+    // The long way is still there, for when the gate is locked.
+    expect(otherWalk(more[0].legs[0])!.km).toBe(1);
+    const kept = withPlansByGates([p43], more);
+    expect(kept).toHaveLength(1);
+    expect(kept[0].legs[1].stops[0].code).toBe("2");
+  });
+
+  it("keeps what was found from home when the search fails, finds the same, or no gate is close", async () => {
+    const run = (search: () => Promise<TripPlan[]>, gates = [gate]) => plansByGates(home, far, gates, Promise.resolve([p43]), search, long);
+    expect(await run(() => Promise.reject(new Error("down")))).toEqual([]);
+    expect(await run(async () => [p43])).toEqual([]);
+    const search = vi.fn(async () => [byGate]);
+    expect(await run(search, [{ ...gate, ...at(1, 1) }])).toEqual([]);
+    expect(search).not.toHaveBeenCalled();
+    expect(withPlansByGates([p43], [])).toEqual([p43]);
   });
 });

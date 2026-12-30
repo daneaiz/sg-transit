@@ -1,18 +1,13 @@
-import { busRoutes, distanceKm, stops } from "@transport/shared";
+import { busRoutes, choice, distanceKm, MAX_EXTRA_MINUTES, MAX_PLANS, pickPlans, rides, stops } from "@transport/shared";
 import type { BusStop, Point, TripPlan } from "@transport/shared";
 import { getToken, planTrips, walkingLeg } from "./onemap";
 
 // OneMap gives 3 trips at most for one question, and often leaves out a direct bus that takes a few minutes more. So ask
 // it several questions, and about the direct buses by the stops they call at.
 
-const MAX_PLANS = 8;
 const MAX_DIRECT = 4;
 /** How far a stop of a direct bus may be from either end, in a straight line. */
 const WALK_KM = 0.8;
-/** Trips this much slower than the fastest are not worth offering. */
-const MAX_EXTRA_MINUTES = 30;
-/** A longer walk to the same buses must save more than this. */
-const WORTH_WALKING_MINUTES = 5;
 const LATER_MS = 15 * 60 * 1000;
 // The app gives up after 20 s.
 const PLAN_TIMEOUT_MS = 5500;
@@ -67,10 +62,6 @@ export function directBuses(from: Point, to: Point): DirectBus[] {
   return found.sort((a, b) => a.estimate - b.estimate);
 }
 
-const rides = (plan: TripPlan) => plan.legs.filter((l) => l.mode !== "walk");
-/** Trips on the same buses and trains are the same choice. */
-const choice = (plan: TripPlan) => rides(plan).map((l) => l.service).join(">");
-
 /** The trip on one direct bus, with the walks at both ends, or null when OneMap does not send riders on it now. */
 async function directPlan(from: Point, to: Point, bus: DirectBus, now: Date): Promise<TripPlan | null> {
   // Once the rider has walked to the stop.
@@ -95,29 +86,6 @@ async function directPlan(from: Point, to: Point, bus: DirectBus, now: Date): Pr
     legs: [before, ride, after].filter((l) => l !== null),
     ...(plan.leaveAt === undefined ? {} : { leaveAt: plan.leaveAt - (before?.minutes ?? 0) * 60 * 1000 }),
   };
-}
-
-/** The same buses can be caught at another stop. A later stop only looks faster, as the ride is shorter: walk less instead. */
-const better = (a: TripPlan, b: TripPlan) => {
-  if (Math.abs(a.minutes - b.minutes) > WORTH_WALKING_MINUTES || a.walkMinutes === b.walkMinutes) return a.minutes < b.minutes;
-  return a.walkMinutes < b.walkMinutes;
-};
-
-/** The different choices among the plans, fastest first. Direct buses are the last to be cut. */
-export function pickPlans(plans: TripPlan[]): TripPlan[] {
-  const byChoice = new Map<string, TripPlan>();
-  for (const plan of plans) {
-    const key = choice(plan);
-    const known = byChoice.get(key);
-    if (key && (!known || better(plan, known))) byChoice.set(key, plan);
-  }
-  const faster = (a: TripPlan, b: TripPlan) => a.minutes - b.minutes;
-  const all = [...byChoice.values()].sort(faster);
-  const worthIt = all.filter((p) => p.minutes <= all[0].minutes + MAX_EXTRA_MINUTES);
-  return worthIt
-    .sort((a, b) => Number(a.changes > 0) - Number(b.changes > 0) || faster(a, b))
-    .slice(0, MAX_PLANS)
-    .sort(faster);
 }
 
 /** The first way to leave for each choice, earliest first. */

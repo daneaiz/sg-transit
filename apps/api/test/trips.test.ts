@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TripPlan } from "@transport/shared";
-import { directBuses, firstTrips, nextHours, pickPlans, tripPlans } from "@/lib/trips";
+import { pickPlans, type TripPlan } from "@transport/shared";
+import { directBuses, firstTrips, nextHours, tripPlans } from "@/lib/trips";
 import fixture from "./fixtures/onemap-trip.json";
 
 const LAGOON_VIEW = { lat: 1.31073, lng: 103.93299 };
