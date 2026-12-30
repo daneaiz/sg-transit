@@ -4,13 +4,19 @@ import type { CameraRef, ViewStateChangeEvent } from '@maplibre/maplibre-react-n
 import { useReducedMotion } from 'react-native-reanimated';
 import type { Point } from '@transport/shared';
 import type { AimState } from '../components/AimPin';
-import { SCREEN_MS } from '../lib/motion';
+import { locateTarget } from '../lib/mapData';
+import { SCREEN_MS, SPOT_MS } from '../lib/motion';
 import { closestPicked, pickedPoint, type Picked } from '../lib/stationMap';
 
 type Change = NativeSyntheticEvent<ViewStateChangeEvent>;
 
 /** Where the pin is when the map opens, or as soon as that is known. onLift: the map is being moved, so nothing is picked. */
-export type Aim = { first: Picked; onLift(): void };
+export type Aim = {
+  first: Picked;
+  onLift(): void;
+  /** Where a search led, for the map to go to and the pin to stand on. The one who gives it knows what is there, so nothing is picked. */
+  to?: Point | null;
+};
 
 /** The map can come to rest for a moment between two moves of the same hand. */
 const REST_MS = 120;
@@ -27,6 +33,7 @@ export function useAim({ aim, ready, camera, onPick }: {
 }) {
   const still = useReducedMotion();
   const first = aim?.first ?? null;
+  const to = aim?.to ?? null;
   const [opened] = useState(first);
   const [pin, setPin] = useState<AimState>('none');
   const used = useRef(false);
@@ -35,11 +42,13 @@ export function useAim({ aim, ready, camera, onPick }: {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const land = (picked: Picked, ms = SCREEN_MS, zoom?: number) => {
+    onPick(picked);
+    dropOn(pickedPoint(picked), ms, zoom);
+  };
+  const dropOn = (at: Point | undefined, ms: number, zoom?: number) => {
     clearTimeout(timer.current);
     used.current = true;
     inHand.current = false;
-    onPick(picked);
-    const at = pickedPoint(picked);
     if (!at) return setPin('none');
     const duration = still ? 0 : ms;
     camera.current?.easeTo({ center: [at.lng, at.lat], ...(zoom !== undefined && { zoom }), duration });
@@ -64,6 +73,11 @@ export function useAim({ aim, ready, camera, onPick }: {
       setPin('down');
     } else land(first);
   }, [ready, first]);
+
+  // Comes after the one above, as what was searched for goes before where the trip starts.
+  useEffect(() => {
+    if (ready && to) dropOn(to, SPOT_MS, locateTarget(to).zoom);
+  }, [ready, to]);
 
   /** The closest to a spot, wherever the map is now. false: nothing is near it. */
   const landNear = (at: Point, ms: number, zoom: number) => {

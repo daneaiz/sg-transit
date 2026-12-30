@@ -43,6 +43,8 @@ type Props = {
   foot: number;
   /** The same with a stop picked, where that covers more. */
   stopFoot?: number;
+  /** What lies over the top of the map, in points. */
+  over?: number;
   /** Picks by moving the map under a pin in its middle, as well as by a tap. */
   aim?: Aim;
 };
@@ -63,7 +65,7 @@ export default function StopMap(props: Props) {
   return <Board key={map.mode} {...props} map={map} />;
 }
 
-function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, aim, map }: Props & { map: ReturnType<typeof useMapLook> }) {
+function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, over = 0, aim, map }: Props & { map: ReturnType<typeof useMapLook> }) {
   const p = usePalette();
   const { mode, colors, look } = map;
   const { collection } = useQuest();
@@ -105,10 +107,11 @@ function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, 
   const [start] = useState(() => locateTarget(pickedPoint(aim?.first ?? null) ?? me));
   const settled = useRef(!!aim?.first || (!!me && inSingapore(me)));
   useEffect(() => {
+    if (aim?.to) settled.current = true;
     if (!ready || settled.current || !me || !inSingapore(me)) return;
     settled.current = true;
     camera.current?.flyTo({ ...locateTarget(me), duration: 1000 });
-  }, [ready, me]);
+  }, [ready, me, aim?.to]);
 
   const off = location === 'ask' || location === 'denied';
   async function near() {
@@ -140,9 +143,9 @@ function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, 
     if (!stop || !board.current) return;
     const { width, height } = size.current;
     const [, y] = await board.current.project([stop.lng, stop.lat]);
-    const over = y - (height - stopFoot - CLEAR);
-    if (over <= 0) return;
-    const center = await board.current.unproject([width / 2, height / 2 + over]);
+    const covered = y - (height - stopFoot - CLEAR);
+    if (covered <= 0) return;
+    const center = await board.current.unproject([width / 2, height / 2 + covered]);
     camera.current?.easeTo({ center, duration: SCREEN_MS });
   };
   const pressed = (key: 'station' | 'code'): SourcePress => (e) => {
@@ -231,7 +234,7 @@ function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, 
       {aim ? <AimPin state={pin} mode={mode} /> : null}
 
       <MapVeil ready={ready} colors={colors} />
-      <View pointerEvents="box-none" style={styles.controls}>
+      <View pointerEvents="box-none" style={[styles.controls, { top: over + 16 }]}>
         <MapButtons palette={p}>
           <MapButton label={off ? 'Near me. Location is off' : 'Near me'} faint={off} onPress={() => void near()}>
             {locating ? <ActivityIndicator color={p.ink} /> : <Icon name="crosshair" color={p.ink} />}
@@ -246,6 +249,6 @@ function Board({ picked, onPick, me, location, onLocate, foot, stopFoot = foot, 
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  controls: { position: 'absolute', top: 16, right: 16 },
+  controls: { position: 'absolute', right: 16 },
   north: { marginTop: 10 },
 });

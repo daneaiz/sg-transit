@@ -245,6 +245,14 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
     if (mapEnd === 'start' ? pickStart(pl) : pickPlace(pl)) closeMap();
   };
 
+  /** For the search on the map. Which stops are near is left out while the phone's place is a guess. */
+  const onMap = (query: string, onPick: (pl: PlaceResult) => void) => {
+    if (query.trim()) return <PlaceResults query={query} onPick={onPick} />;
+    return device && inSingapore(device) && state !== 'imprecise' && !isRough(device.accuracy)
+      ? <NearbyStarts from={device} onPick={onPick} />
+      : <Note text="Type a place, bus stop or postal code." />;
+  };
+
   /** Turns down a trip too short to make, and says so. */
   const tooShort = (a: Point | null, b: Point | null) => {
     const short = tooClose(a, b);
@@ -419,7 +427,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
       id={mapOpen ? 'map' : chosen && place ? 'detail' : 'list'}
       move={(from, to) => (to === 'map' ? 'rise' : from === 'map' ? 'sink' : to === 'detail' ? 'push' : 'pop')}
       render={(shown) => (shown === 'map' ? (
-        <PickOnMap end={mapEnd} first={mapEnd === 'start' ? startsAt : null} me={device ?? null} location={state} onLocate={() => locate(true)} onPick={pickedOnMap} onClose={closeMap} toast={toast} onToastGone={clear} />
+        <PickOnMap end={mapEnd} first={mapEnd === 'start' ? startsAt : null} me={device ?? null} location={state} onLocate={() => locate(true)} onPick={pickedOnMap} onClose={closeMap} search={lightApp ? { placeholder: PLACEHOLDER, results: onMap } : undefined} toast={toast} onToastGone={clear} />
       ) : shown === 'detail' ? detail() : list())}
     />
   );

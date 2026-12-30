@@ -11,7 +11,7 @@ import { useToast } from '../../hooks/useToast';
 import { toEdges } from '../../lib/edges';
 import { inExpoGo } from '../../lib/expoGo';
 import { lightApp } from '../../lib/flavour';
-import { arriveBy, walking } from '../../lib/arrive';
+import { arriveWords } from '../../lib/arrive';
 import { leaveText } from '../../lib/leaveTime';
 import { firstDay } from '../../lib/nightTrips';
 import { newTrip, tripKey } from '../../lib/savedThings';
@@ -99,7 +99,7 @@ export function PlanDetail({ plan, reward, start, address, end, location, later,
   const mapHeight = Math.round(Math.min(insets.top + MAP.height, height * MAP.share));
   const firstBus = plan.legs.findIndex((l) => l.mode === 'bus');
   const clock = useNow();
-  const [big, beside] = lightApp ? [arriveBy(plan, clock), ['at the door', walking(plan)].filter(Boolean).join(', ')] : [`${reward.points} XP`, newOnTheWay(reward)];
+  const [big, beside] = lightApp ? arriveWords(plan, clock) : [`${reward.points} XP`, newOnTheWay(reward)];
   const to = placeName(end);
   const { toast, say, clear } = useToast();
   const [asking, setAsking] = useState(false);
@@ -179,7 +179,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12, borderTopWidth: 1, borderBottomWidth: 1,
   },
   xp: { fontSize: 28, lineHeight: 34 },
-  fresh: { fontSize: 16 },
+  fresh: { flexShrink: 1, fontSize: 16 },
   soft: { fontSize: 16, lineHeight: 21 },
   actions: { paddingTop: 12 },
   failed: { marginBottom: 10, fontSize: 16, textAlign: 'center' },

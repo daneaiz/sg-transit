@@ -1,5 +1,5 @@
 import type { TripPlan } from '@transport/shared';
-import { arriveBy, walkAndChanges, walking } from './arrive';
+import { arriveBy, arriveWords, walkAndChanges, walking } from './arrive';
 
 const NOW = Date.parse('2026-12-30T09:41:00+08:00');
 const plan = (more: Partial<TripPlan> = {}): TripPlan => ({ minutes: 17, walkMinutes: 6, changes: 1, legs: [], ...more });
@@ -17,4 +17,11 @@ it('says how much of it is walking', () => {
   expect(walkAndChanges(plan({ changes: 2 }))).toBe('6 min walking, 2 changes');
   expect(walkAndChanges(plan({ changes: 0, walkMinutes: 0 }))).toBe('no changes');
   expect(walking(plan({ walkMinutes: 0 }))).toBeNull();
+});
+
+it('says what the time of arrival depends on', () => {
+  expect(arriveWords(plan(), NOW)).toEqual(['Arrive 9:58am', 'if you leave now,\n6 min walking']);
+  expect(arriveWords(plan({ walkMinutes: 0 }), NOW)).toEqual(['Arrive 9:58am', 'if you leave now']);
+  // One to leave for later says so elsewhere.
+  expect(arriveWords(plan({ leaveAt: NOW + 600_000 }), NOW)).toEqual(['Arrive 10:08am', '6 min walking']);
 });
