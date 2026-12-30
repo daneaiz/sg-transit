@@ -44,8 +44,8 @@ export function PickOnMap({ end, first, me, location, onLocate, onPick, onClose,
   onLocate(): Promise<Point | null>;
   onPick(pl: PlaceResult): void;
   onClose(): void;
-  /** Adds a field to search with, and what it lists. */
-  search?: { placeholder: string; results: MapResults };
+  /** For the field to search with: what it says when empty, and what it lists. */
+  search: { placeholder: string; results: MapResults };
   toast: ToastMessage | null;
   onToastGone(): void;
 }) {
@@ -78,7 +78,7 @@ export function PickOnMap({ end, first, me, location, onLocate, onPick, onClose,
           <View style={styles.fill}>
             {StopMap ? (
               <StopMap
-                picked={picked} me={me} location={location} onLocate={onLocate} foot={LAP} over={search ? SEARCH_REACH : 0}
+                picked={picked} me={me} location={location} onLocate={onLocate} foot={LAP} over={SEARCH_REACH}
                 onPick={(next) => {
                   setPicked(next);
                   setFound(null);
@@ -95,7 +95,7 @@ export function PickOnMap({ end, first, me, location, onLocate, onPick, onClose,
                 }}
               />
             ) : null}
-            <View pointerEvents="none" style={[styles.toast, search && { top: SEARCH_REACH }]}><Toast navy toast={toast} onGone={onToastGone} /></View>
+            <View pointerEvents="none" style={styles.toast}><Toast navy toast={toast} onGone={onToastGone} /></View>
           </View>
           <MapPanel picked={picked} me={me} hint={said}>
             <View style={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 10 }}>
@@ -103,7 +103,7 @@ export function PickOnMap({ end, first, me, location, onLocate, onPick, onClose,
             </View>
           </MapPanel>
         </View>
-        {search ? <MapSearch open={searching} onOpen={setSearching} {...search} onPick={choose} /> : null}
+        <MapSearch open={searching} onOpen={setSearching} {...search} onPick={choose} />
       </View>
     </View>
   );
@@ -111,7 +111,7 @@ export function PickOnMap({ end, first, me, location, onLocate, onPick, onClose,
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  toast: { position: 'absolute', left: 0, right: 0, top: 0 },
+  toast: { position: 'absolute', left: 0, right: 0, top: SEARCH_REACH },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingBottom: 12 },
   title: { flexShrink: 1, fontSize: 26, lineHeight: 32, fontWeight: '700' },
   close: { width: 44, height: 44, marginVertical: -3, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },

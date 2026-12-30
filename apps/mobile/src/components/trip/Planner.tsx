@@ -427,7 +427,7 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
       id={mapOpen ? 'map' : chosen && place ? 'detail' : 'list'}
       move={(from, to) => (to === 'map' ? 'rise' : from === 'map' ? 'sink' : to === 'detail' ? 'push' : 'pop')}
       render={(shown) => (shown === 'map' ? (
-        <PickOnMap end={mapEnd} first={mapEnd === 'start' ? startsAt : null} me={device ?? null} location={state} onLocate={() => locate(true)} onPick={pickedOnMap} onClose={closeMap} search={lightApp ? { placeholder: PLACEHOLDER, results: onMap } : undefined} toast={toast} onToastGone={clear} />
+        <PickOnMap end={mapEnd} first={mapEnd === 'start' ? startsAt : null} me={device ?? null} location={state} onLocate={() => locate(true)} onPick={pickedOnMap} onClose={closeMap} search={{ placeholder: PLACEHOLDER, results: onMap }} toast={toast} onToastGone={clear} />
       ) : shown === 'detail' ? detail() : list())}
     />
   );
