@@ -12,7 +12,9 @@ import { SavedPlaces } from './saved/SavedPlaces';
 import { SavedTrips } from './saved/SavedTrips';
 import { StopCard } from './StopCard';
 import { Toast } from './trip/Toast';
+import { Icon } from './ui/Icons';
 import { Note } from './ui/Note';
+import { Press } from './ui/Press';
 import { SwipeTabs } from './ui/SwipeTabs';
 import { Text } from './ui/Text';
 
@@ -38,13 +40,15 @@ export const openOnTrips = () => {
 export type Going = { from: PlaceResult | null; to: PlaceResult };
 
 /** What the rider has saved: stops, buses, trips to come and places to visit. */
-export function SavedPanel({ added, foot = 0, onPlan }: {
+export function SavedPanel({ added, foot = 0, onPlan, onClose }: {
   /** A trip was just saved, which led here. */
   added: boolean;
   /** What lies over the foot of the screen, in points. */
   foot?: number;
   /** Opens the planner, on a trip if given one. */
   onPlan(going?: Going): void;
+  /** Adds a button to close it, where it is a screen of its own. */
+  onClose?(): void;
 }) {
   const p = usePalette();
   const { device, locate } = useDeviceLocation();
@@ -61,7 +65,14 @@ export function SavedPanel({ added, foot = 0, onPlan }: {
   const from = device && inSingapore(device) ? device : null;
   return (
     <View style={[styles.fill, { backgroundColor: p.bg }]}>
-      <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Saved</Text>
+      <View style={styles.top}>
+        <Text accessibilityRole="header" style={[styles.title, { color: p.ink }]}>Saved</Text>
+        {onClose ? (
+          <Press onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={[styles.close, { backgroundColor: p.panel }]}>
+            <Icon name="x" size={22} color={p.ink} />
+          </Press>
+        ) : null}
+      </View>
       <SwipeTabs
         tabs={VIEWS}
         chosen={view}
@@ -112,5 +123,7 @@ function SavedStops({ from, refreshToken }: { from: Point | null; refreshToken: 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   empty: { marginTop: 20 },
-  title: { paddingHorizontal: 20, paddingBottom: 4, fontSize: 32, lineHeight: 38, fontWeight: '700' },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 4 },
+  close: { width: 44, height: 44, marginVertical: -3, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 32, lineHeight: 38, fontWeight: '700' },
 });

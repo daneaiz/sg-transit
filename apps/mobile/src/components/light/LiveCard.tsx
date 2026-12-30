@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { distanceKm, findStop, formatKm, mergeServices, stops, stopServices, theme, type BusStop, type Point } from '@transport/shared';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { distanceKm, findRoute, findStop, formatKm, mergeServices, stops, stopServices, theme, type BusStop, type Point } from '@transport/shared';
 import { useArrivals } from '../../hooks/useArrivals';
 import { useNotice } from '../../hooks/useNotice';
 import { useNow } from '../../hooks/useNow';
 import { usePalette } from '../../hooks/usePalette';
 import { usePins } from '../../hooks/usePins';
 import { cardBuses, type CardBus } from '../../lib/cardBuses';
-import { NO_TIMES, rowLabels, timesGrey, timesMissing } from '../../lib/stopView';
+import { NO_TIMES, steadyKeys, timesGrey, timesMissing, towards } from '../../lib/stopView';
 import { Appear } from '../ui/Appear';
 import { LoadingLine } from '../ui/Loading';
 import { Plate } from '../ui/Plate';
@@ -17,7 +17,9 @@ import { Text } from '../ui/Text';
 
 /** Stops go by as the map is dragged. Times are only asked for once one has stayed this long. */
 const STAY_MS = 300;
-/** Text grows with the phone's own size up to here: five buses share one line. */
+/** How many buses there is room for. */
+const SHOWN = 3;
+/** Text grows with the phone's own size up to here: each bus keeps to one line. */
 const MOST = 1.3;
 
 /** The stop under the pin, live: how far it is, and its next buses. A tap opens it. */
@@ -58,16 +60,18 @@ function Stop({ stop, live, me, nearest }: { stop: BusStop; live: boolean; me: P
   const now = useNow();
   const old = timesGrey(now, lastSuccess, error);
   const rows = data ? mergeServices(data.services, stopServices[code]) : [];
-  const names = rowLabels(rows, stops);
+  const keys = steadyKeys(rows);
   const { pinned } = usePins(code, rows);
-  const buses = cardBuses(rows, pinned, now);
+  const buses = cardBuses(rows, pinned, now, SHOWN).map((bus) => {
+    const row = rows[bus.index];
+    return { ...bus, key: keys[bus.index], to: towards(row, findRoute(row.service, code, row.destination)?.route.stops.at(-1), stops) };
+  });
   const missing = timesMissing({ data, error }, stopServices[code], now, useNotice(now)?.on ?? false);
   const message = missing ? NO_TIMES : data ? 'No buses due right now' : error ? "Couldn't load bus times" : null;
   const far = me ? formatKm(distanceKm(me, stop)) : null;
-  const spoken = buses.map(({ service, index, next, then }) => {
-    const to = names[index].to ? ` to ${names[index].to}` : '';
-    return `bus ${service}${to} ${next === 'Arr' ? 'arriving' : `in ${next}`}${then ? `, then ${then}` : ''}`;
-  }).join('. ');
+  const spoken = buses.map(({ service, to, next, then }) => (
+    `bus ${service}${to ? ` to ${to}` : ''} ${next === 'Arr' ? 'arriving' : `in ${next}`}${then ? `, then ${then}` : ''}`
+  )).join('. ');
   return (
     <Press
       onPress={() => router.push(`/stop/${code}`)}
@@ -86,7 +90,7 @@ function Stop({ stop, live, me, nearest }: { stop: BusStop; live: boolean; me: P
       </View>
       {buses.length > 0 && !missing ? (
         <Appear from={4} style={styles.buses}>
-          {buses.map((b) => <Bus key={names[b.index].key} bus={b} to={names[b.index].to} old={old} />)}
+          {buses.map(({ key, to, ...bus }) => <Bus key={key} bus={bus} to={to} old={old} />)}
         </Appear>
       ) : message === null ? <LoadingLine text="Loading bus times" style={styles.wait} />
         : <Text style={[styles.message, { color: p.mute }]} maxFontSizeMultiplier={MOST}>{message}</Text>}
@@ -94,33 +98,41 @@ function Stop({ stop, live, me, nearest }: { stop: BusStop; live: boolean; me: P
   );
 }
 
-/** A bus number, its next time, and the one after. Where the same number goes both ways, where it is heading says more than that. */
+/** A bus in a row: its number, where it goes, its next time and the one after. */
 function Bus({ bus, to, old }: { bus: CardBus; to?: string; old: boolean }) {
   const p = usePalette();
+  const { fontScale } = useWindowDimensions();
+  const time = { width: TIME * Math.min(Math.max(fontScale, 1), MOST) };
   const arriving = bus.next === 'Arr' && !old;
   return (
     <View style={styles.bus}>
-      <Plate label={bus.service} faint={old} />
-      <View style={[styles.next, arriving && styles.arriving]}>
-        <Text
-          numberOfLines={1} maxFontSizeMultiplier={MOST}
-          style={[styles.time, arriving ? styles.arrivingText : { color: old ? p.mute : p.ink }]}
-        >
-          {bus.next}
-        </Text>
+      <View style={styles.number}><Plate label={bus.service} faint={old} /></View>
+      <Text numberOfLines={1} maxFontSizeMultiplier={MOST} style={[styles.to, { color: p.ink }]}>{to ?? ''}</Text>
+      <View style={[styles.next, time]}>
+        <View style={arriving && styles.arriving}>
+          <Text
+            numberOfLines={1} maxFontSizeMultiplier={MOST}
+            style={[styles.time, arriving ? styles.arrivingText : { color: old ? p.mute : p.ink }]}
+          >
+            {bus.next}
+          </Text>
+        </View>
       </View>
-      <Text numberOfLines={1} maxFontSizeMultiplier={MOST} style={[styles.then, { color: p.mute }]}>{to ? `to ${to}` : bus.then ?? ' '}</Text>
+      <Text numberOfLines={1} maxFontSizeMultiplier={MOST} style={[styles.then, time, { color: p.mute }]}>{bus.then ?? ''}</Text>
     </View>
   );
 }
 
 /** How tall it is unless text is set large. The map goes by it until the card has been measured. */
-export const CARD = 142;
-const TIMES = 80;
+export const CARD = 186;
+const ROW = 40;
+const TIMES = 6 + SHOWN * ROW;
+/** The width of a time: "15 min". */
+const TIME = 52;
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  card: { minHeight: CARD, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 14 },
+  card: { minHeight: CARD, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 12 },
   middle: { justifyContent: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
@@ -128,14 +140,15 @@ const styles = StyleSheet.create({
   tag: { paddingHorizontal: 7, borderRadius: 4 },
   tagText: { fontSize: 14, lineHeight: 22, fontWeight: '600' },
   far: { fontSize: 15 },
-  buses: { flexDirection: 'row', minHeight: TIMES, paddingTop: 9 },
-  // Five to a line, however few there are.
-  bus: { width: '20%', paddingRight: 6, alignItems: 'flex-start', gap: 3 },
-  next: { minHeight: 22, justifyContent: 'center' },
-  time: { fontSize: 15, lineHeight: 20, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  buses: { minHeight: TIMES, paddingTop: 6 },
+  bus: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: ROW },
+  number: { minWidth: 58, alignItems: 'flex-start' },
+  to: { flex: 1, fontSize: 16 },
+  next: { alignItems: 'flex-end' },
+  time: { fontSize: 16, lineHeight: 21, fontWeight: '700', fontVariant: ['tabular-nums'] },
   arriving: { paddingHorizontal: 7, borderRadius: 4, backgroundColor: theme.arriving },
-  arrivingText: { fontWeight: '700', color: theme.onArriving },
-  then: { fontSize: 15, lineHeight: 18, fontVariant: ['tabular-nums'] },
+  arrivingText: { color: theme.onArriving },
+  then: { fontSize: 15, textAlign: 'right', fontVariant: ['tabular-nums'] },
   wait: { minHeight: TIMES },
   message: { minHeight: TIMES, paddingTop: 12, fontSize: 16 },
 });
