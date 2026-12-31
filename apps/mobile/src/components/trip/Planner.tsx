@@ -375,7 +375,8 @@ export function Planner({ going, ahead, collection, onStart, onClose, onSaved }:
                 name={start ? placeName(start) : 'Your location'}
                 finding={!start && (!device || rough === 'finding')}
                 detail={start || !device ? null : state === 'imprecise' ? 'Not exact: Precise Location is off' : address}
-                stop={nearStop}
+                // Trips can set off from another stop, so it would look out of place over them.
+                stop={cards ? null : nearStop}
                 onChange={() => setChangingStart(true)}
               />
             )}

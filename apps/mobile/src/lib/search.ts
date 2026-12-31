@@ -26,7 +26,7 @@ export function stationAsPlace(s: Station): PlaceResult {
 }
 
 /** A place along a stop's buses, as where a trip ends. */
-export const alongAsPlace = ({ kind, name, codes, lat, lng }: PlaceAlong): PlaceResult =>
+export const alongAsPlace = ({ kind, name, codes, lat, lng }: Omit<PlaceAlong, 'minutes' | 'buses'>): PlaceResult =>
   (kind === 'station' ? stationAsPlace({ name, codes, lat, lng }) : { building: name, address: '', postcode: '', lat, lng });
 
 export const placeName = (pl: PlaceResult) => calmCase(pl.building || pl.address);

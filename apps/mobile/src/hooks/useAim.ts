@@ -16,6 +16,8 @@ export type Aim = {
   onLift(): void;
   /** Where a search led, for the map to go to and the pin to stand on. The one who gives it knows what is there, so nothing is picked. */
   to?: Point | null;
+  /** What the pin drops on once the map rests. Left out: the closest stop or station. */
+  closest?(view: ViewStateChangeEvent): Picked;
 };
 
 /** The map can come to rest for a moment between two moves of the same hand. */
@@ -89,10 +91,12 @@ export function useAim({ aim, ready, camera, onPick }: {
     if (aim && (inHand.current || e.nativeEvent.userInteraction)) lift();
   };
   const rested = (e: Change) => {
-    const { center: [lng, lat], zoom, userInteraction } = e.nativeEvent;
+    // Read now: it is asked for once the map has rested.
+    const view = e.nativeEvent;
+    const { center: [lng, lat], zoom, userInteraction } = view;
     if (!aim || !(inHand.current || userInteraction)) return;
     lift();
-    timer.current = setTimeout(() => land(closestPicked({ lat, lng }, zoom)), REST_MS);
+    timer.current = setTimeout(() => land(aim.closest ? aim.closest(view) : closestPicked({ lat, lng }, zoom)), REST_MS);
   };
   return { pin, land, landNear, moving, rested };
 }

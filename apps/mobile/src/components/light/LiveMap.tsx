@@ -2,18 +2,18 @@ import { Camera, GeoJSONSource, Images, Layer, Map } from '@maplibre/maplibre-re
 import type { CameraRef, ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ComponentProps, type Ref } from 'react';
 import { StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 import { distanceKm, findStop, stations, stops, type Point } from '@transport/shared';
+import { useAim } from '../../hooks/useAim';
 import { useMapLoaded } from '../../hooks/useMapLoaded';
 import { useMapLook } from '../../hooks/useMapLook';
-import { usePinDrop } from '../../hooks/usePinDrop';
-import { locateTarget, pointsGeoJSON } from '../../lib/mapData';
+import { locateTarget } from '../../lib/mapData';
 import { MAP_ICONS } from '../../lib/mapIcons';
 import { exploreLook, FAR_STOPS_UNTIL, NUMBERS_FROM, STOPS_FROM } from '../../lib/mapLayers';
 import { SPOT_MS } from '../../lib/motion';
 import { closestStop, middleStop } from '../../lib/nearMiddle';
 import { osmStyle } from '../../lib/osmStyle';
-import { closestTo, exitDots, findStation, stationDots, stationNumbers, stopDots } from '../../lib/stationMap';
+import { closestTo, exitDots, findStation, stationDots, stationNumbers, stopDots, type Picked } from '../../lib/stationMap';
+import { AimPin } from '../AimPin';
 import { MeMark } from '../MeMark';
 import { Streets } from '../quest/Network';
 import { MapCredit } from '../ui/MapCredit';
@@ -23,7 +23,7 @@ import { NorthButton, type NorthRef } from '../ui/NorthButton';
 type Change = NativeSyntheticEvent<ViewStateChangeEvent>;
 type SourcePress = NonNullable<ComponentProps<typeof GeoJSONSource>['onPress']>;
 
-export type LiveMapRef = { /** Glides to a spot, close in, and picks the stop closest to it. */ goTo(at: Point): void };
+export type LiveMapRef = { /** Glides to the stop closest to a spot, close in, and picks it. */ goTo(at: Point): void };
 export type LiveMapProps = {
   ref?: Ref<LiveMapRef>;
   /** The stop picked: the one closest to the middle of the map, as it moves. */
@@ -46,12 +46,13 @@ const ALL_NUMBERS = stationNumbers(stations);
 const ALL_EXITS = exitDots(stations.map((s) => s.name));
 const FINGER = { top: 12, right: 12, bottom: 12, left: 12 };
 const EXACT = { top: 2, right: 2, bottom: 2, left: 2 };
-/** The map keeps up with the rider in moves of at least this much, until they take it in hand. */
-const MOVED_KM = 0.05;
+/** Another stop has to be this much closer before the map leaves the one it is on, as the rider's place wavers. */
+const CLOSER_KM = 0.02;
 
 /**
- * The map that is the light app's first screen. A pin stands on the stop closest to its middle, and moves from stop to stop as
- * the map is dragged. A tap on a stop or station glides there. Opens on the rider, once they are found.
+ * The map that is the light app's first screen. A pin stays in its middle: it lifts as the map is dragged, and the map then
+ * glides so that it drops on the closest stop. A tap on a stop or station goes there. Opens on the rider's closest stop, once
+ * they are found.
  */
 export default function LiveMap(props: LiveMapProps) {
   const map = useMapLook();
@@ -60,65 +61,78 @@ export default function LiveMap(props: LiveMapProps) {
 
 function Board({ ref, code, onPick, me, start, foot, northTop, map }: LiveMapProps & { map: ReturnType<typeof useMapLook> }) {
   const { mode, colors, look } = map;
-  const still = useReducedMotion();
   const camera = useRef<CameraRef>(null);
   const north = useRef<NorthRef>(null);
   const size = useRef({ width: 0, height: 0 });
   const { ready, finished, onFinished } = useMapLoaded();
   const style = useMemo(() => osmStyle(mode, { stationNamesUntil: NUMBERS_FROM, buildings: true }), [mode]);
   const more = useMemo(() => exploreLook(mode, colors, false), [mode, colors]);
-  const picked = useMemo(() => pointsGeoJSON(stops.filter((s) => s.code === code)), [code]);
 
   // What is picked can be a stop that the map opens on again, as when light turns to dark.
-  const [first] = useState(() => findStop(stops, code ?? '') ?? me ?? start);
-  const [view] = useState(() => locateTarget(first));
-  // In the rider's hand, from their first touch until the map next moves by itself. The end of one move of it says nothing
-  // about whether another follows.
-  const inHand = useRef(false);
-  const [dragging, setDragging] = useState(false);
+  const [first] = useState(() => findStop(stops, code ?? '') ?? (me && closestStop(me)));
+  const [opensOn] = useState<Picked>(() => (first ? { stop: first.code } : null));
+  const [view] = useState(() => locateTarget(first ?? start));
   // Moved, or a stop tapped: from then on it stays where it is put.
   const touched = useRef(code !== null);
   const shown = useRef(code);
-  // Where the map last went for the rider.
-  const middle = useRef<Point | null>(me && first === me ? me : null);
-  const drop = usePinDrop(code, ready, 0, dragging);
+  // The stop the map last went to for the rider.
+  const landed = useRef(first);
+  // In the rider's hand, from their first touch until the pin drops.
+  const inHand = useRef(false);
 
   const pick = (next: string | null) => {
     if (next === shown.current) return;
     shown.current = next;
     onPick(next);
   };
-  const glide = (at: Point, stop: string | null, zoom?: number) => {
-    inHand.current = false;
-    setDragging(false);
-    pick(stop);
-    camera.current?.easeTo({ center: [at.lng, at.lat], ...(zoom !== undefined && { zoom }), duration: still ? 0 : SPOT_MS });
+  const closest = ({ center: [lng, lat], zoom, bearing }: ViewStateChangeEvent): Picked => {
+    const { width, height } = size.current;
+    const stop = middleStop({ center: { lat, lng }, zoom, bearing }, { width, height: height - 2 * foot });
+    return stop && { stop: stop.code };
   };
+  const { pin, land, moving, rested } = useAim({
+    aim: {
+      first: opensOn,
+      onLift: () => {
+        inHand.current = true;
+        touched.current = true;
+      },
+      closest,
+    },
+    ready,
+    camera,
+    onPick: (picked) => {
+      inHand.current = false;
+      pick(picked && 'stop' in picked ? picked.stop : null);
+    },
+  });
 
+  /** Goes to the stop closest to the rider, close in. */
   const goTo = (at: Point) => {
+    const stop = closestStop(at);
+    if (!stop) return;
     touched.current = false;
-    middle.current = at;
-    glide(at, closestStop(at)?.code ?? null, locateTarget(at).zoom);
+    // The map goes there once it has loaded.
+    if (!ready) return pick(stop.code);
+    landed.current = stop;
+    land({ stop: stop.code }, SPOT_MS, locateTarget(stop).zoom);
   };
   useImperativeHandle(ref, () => ({ goTo }));
 
   useEffect(() => {
     if (!me || touched.current) return;
-    if (ready && (!middle.current || distanceKm(middle.current, me) > MOVED_KM)) return goTo(me);
-    // They are found more closely without the map having to move.
-    pick(closestStop(me)?.code ?? null);
+    const stop = closestStop(me), on = landed.current;
+    if (on && stop && distanceKm(me, on) - distanceKm(me, stop) < CLOSER_KM) return pick(on.code);
+    if (ready) return goTo(me);
+    pick(stop?.code ?? null);
   }, [ready, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** While the map is dragged, the card already shows the stop the pin would drop on. */
   const follow = (e: Change) => {
-    const { center: [lng, lat], zoom, bearing, userInteraction } = e.nativeEvent;
-    if (userInteraction && !inHand.current) {
-      inHand.current = true;
-      touched.current = true;
-      setDragging(true);
-    }
+    moving(e);
     if (!inHand.current) return;
-    const { width, height } = size.current;
-    pick(middleStop({ center: { lat, lng }, zoom, bearing }, { width, height: height - 2 * foot })?.code ?? null);
+    const under = closest(e.nativeEvent);
+    pick(under && 'stop' in under ? under.stop : null);
   };
 
   const pressed = (key: 'station' | 'code'): SourcePress => (e) => {
@@ -126,9 +140,10 @@ function Board({ ref, code, onPick, me, start, foot, northTop, map }: LiveMapPro
     const value = closestTo(features, lngLat as [number, number])?.properties?.[key];
     if (value === undefined || value === null) return;
     const at = key === 'station' ? findStation(String(value)) : findStop(stops, String(value));
-    if (!at) return;
+    const stop = at && closestStop(at);
+    if (!stop) return;
     touched.current = true;
-    glide(at, key === 'station' ? closestStop(at)?.code ?? null : String(value));
+    land({ stop: key === 'code' ? String(value) : stop.code }, SPOT_MS);
   };
 
   return (
@@ -148,7 +163,7 @@ function Board({ ref, code, onPick, me, start, foot, northTop, map }: LiveMapPro
           }}
           onRegionDidChange={(e) => {
             north.current?.see(e);
-            follow(e);
+            rested(e);
           }}
         >
           <Camera ref={camera} initialViewState={view} />
@@ -171,10 +186,8 @@ function Board({ ref, code, onPick, me, start, foot, northTop, map }: LiveMapPro
           <GeoJSONSource id="station-titles" data={ALL_STATIONS}>
             <Layer id="station-title" type="symbol" minzoom={NUMBERS_FROM} style={more.name} />
           </GeoJSONSource>
-          <GeoJSONSource id="picked-stop" data={picked}>
-            <Layer id="pin" type="symbol" style={{ ...more.pin, ...drop }} />
-          </GeoJSONSource>
         </Map>
+        <AimPin state={pin} mode={mode} />
         <MapVeil ready={ready} colors={colors} />
       </View>
       <NorthButton ref={north} camera={camera} style={[styles.north, { top: northTop }]} />
